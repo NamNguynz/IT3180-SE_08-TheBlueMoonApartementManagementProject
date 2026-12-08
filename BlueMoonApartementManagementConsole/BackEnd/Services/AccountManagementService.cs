@@ -11,6 +11,9 @@ public interface IAccountManagementService
 {
     Task<IReadOnlyList<AccountDto>> GetAccountsAsync(int actorId, CancellationToken ct = default);
     Task<ManageResult> CreateAsync(int actorId, CreateAccountRequest request, CancellationToken ct = default);
+    Task<ManageResult> GrantRoleAsync(int actorId, int targetId, UserRole role, CancellationToken ct = default);
+    Task<ManageResult> RevokeRoleAsync(int actorId, int targetId, UserRole role, CancellationToken ct = default);
+    Task<ManageResult> AddResidentRoleAsync(int userId, CancellationToken ct = default);
     Task<ManageResult> SetActiveAsync(int actorId, int targetId, bool active, CancellationToken ct = default);
     Task<ManageResult> UnlockAsync(int actorId, int targetId, CancellationToken ct = default);
     Task<ManageResult> ResetPasswordAsync(int actorId, int targetId, CancellationToken ct = default);
@@ -35,7 +38,8 @@ public class AccountManagementService(
         return all.Select(u => new AccountDto(
                 u.Id, u.Username, u.FullName, u.Role.ToString(), u.Status.ToString(),
                 u.IsActive, u.GrantedById, u.LockedUntil,
-                CanManage: CheckManage(byId, actorId, u.Id, out _) == ManageStatus.Success)).ToList();
+                CanManage: CheckManage(byId, actorId, u.Id, out _) == ManageStatus.Success,
+                Roles: u.RoleList.Select(r => r.ToString()).ToList())).ToList();
     }
 
     public async Task<ManageResult> CreateAsync(int actorId, CreateAccountRequest req, CancellationToken ct = default)
@@ -51,18 +55,16 @@ public class AccountManagementService(
             return new(ManageStatus.Invalid, Message: "Tài khoản phải từ 3 đến 50 ký tự.");
         if (fullName.Length is 0 or > 100)
             return new(ManageStatus.Invalid, Message: "Tên người dùng phải từ 1 đến 100 ký tự.");
-        if (!Enum.IsDefined(req.Role))
-            return new(ManageStatus.Invalid, Message: "Vai trò không hợp lệ.");
         if (await users.UsernameExistsAsync(username, ct))
             return new(ManageStatus.Conflict, Message: "Tài khoản này đã tồn tại.");
 
-        // BQT tạo thì không cần duyệt: người tạo là người cấp và người duyệt
+        // Theo mô hình mới, tạo tài khoản chỉ tạo Cư dân; BQT/Kế toán được cấp sau trong cây quyền.
         var tempPassword = GenerateTempPassword();
         var user = new AppUserEntity
         {
             Username = username,
             FullName = fullName,
-            Role = req.Role,
+            Role = UserRole.CU_DAN,
             Status = UserStatus.Approved,
             IsActive = true,
             GrantedById = actor.Id,
@@ -70,14 +72,83 @@ public class AccountManagementService(
             ApprovedAt = DateTimeOffset.UtcNow,
             MustChangePassword = true
         };
+        user.AddRole(UserRole.CU_DAN);
         user.PasswordHash = hasher.HashPassword(user, tempPassword);
 
         await users.AddAsync(user, ct);
         await users.SaveChangesAsync(ct);
 
-        await audit.LogAsync(AuditAction.CreateAccount, actor.Username, actor.Id, user.Id.ToString(), $"Tạo tài khoản {user.Username}, vai trò {user.Role}", ct);
+        await audit.LogAsync(AuditAction.CreateAccount, actor.Username, actor.Id, user.Id.ToString(), $"Tạo tài khoản {user.Username}, vai trò {UserRole.CU_DAN}", ct);
 
         return new(ManageStatus.Success, TempPassword: tempPassword, Id: user.Id);
+    }
+
+    public async Task<ManageResult> GrantRoleAsync(int actorId, int targetId, UserRole role, CancellationToken ct = default)
+    {
+        if (!Enum.IsDefined(role))
+            return new(ManageStatus.Invalid, Message: "Vai trò không hợp lệ.");
+
+        var (status, byId, target) = await CheckAsync(actorId, targetId, ct);
+        if (status != ManageStatus.Success) return new(status);
+
+        if (target!.HasRole(role))
+            return new(ManageStatus.Conflict, Message: "Tài khoản đã có vai trò này.");
+
+        target.AddRole(role);
+        await users.SaveChangesAsync(ct);
+
+        await audit.LogAsync(AuditAction.GrantRole, byId[actorId].Username, actorId,
+            target.Id.ToString(), $"Cấp vai trò {role} cho {target.Username}", ct);
+
+        return new(ManageStatus.Success);
+    }
+
+    public async Task<ManageResult> RevokeRoleAsync(int actorId, int targetId, UserRole role, CancellationToken ct = default)
+    {
+        if (!Enum.IsDefined(role))
+            return new(ManageStatus.Invalid, Message: "Vai trò không hợp lệ.");
+
+        var (status, byId, target) = await CheckAsync(actorId, targetId, ct);
+        if (status != ManageStatus.Success) return new(status);
+
+        if (!target!.HasRole(role))
+            return new(ManageStatus.Conflict, Message: "Tài khoản không có vai trò này.");
+
+        if (!target.RemoveRole(role))
+            return new(ManageStatus.Invalid, Message: "Tài khoản phải còn ít nhất một vai trò.");
+
+        await users.SaveChangesAsync(ct);
+
+        await audit.LogAsync(AuditAction.RevokeRole, byId[actorId].Username, actorId,
+            target.Id.ToString(), $"Xóa vai trò {role} của {target.Username}", ct);
+
+        return new(ManageStatus.Success);
+    }
+
+    /// <summary>
+    /// BQT/Kế toán tự cộng vai trò Cư dân cho chính mình (ví dụ vừa là quản lý vừa là cư dân).
+    /// Tự động Approved và ghi nhật ký; không đụng tới các vai trò đang có.
+    /// </summary>
+    public async Task<ManageResult> AddResidentRoleAsync(int userId, CancellationToken ct = default)
+    {
+        var user = await users.GetByIdAsync(userId, ct);
+        if (user is null) return new(ManageStatus.NotFound);
+        if (!user.HasRole(UserRole.BQT) && !user.HasRole(UserRole.KE_TOAN))
+            return new(ManageStatus.Forbidden);
+        if (!user.IsActive || user.Status != UserStatus.Approved)
+            return new(ManageStatus.Forbidden);
+
+        if (user.HasRole(UserRole.CU_DAN))
+            return new(ManageStatus.Conflict, Message: "Tài khoản đã có vai trò Cư dân.");
+
+        user.AddRole(UserRole.CU_DAN);
+        user.Status = UserStatus.Approved;
+        await users.SaveChangesAsync(ct);
+
+        await audit.LogAsync(AuditAction.GrantRole, user.Username, user.Id, user.Id.ToString(),
+            "Tự thêm vai trò Cư dân", ct);
+
+        return new(ManageStatus.Success);
     }
 
     public async Task<ManageResult> SetActiveAsync(int actorId, int targetId, bool active, CancellationToken ct = default)
@@ -213,8 +284,8 @@ public class AccountManagementService(
         if (target.Id == actor.Id)
             return ManageStatus.Self;
 
-        // Cư dân: mọi BQT đều thao tác được
-        if (target.Role == UserRole.CU_DAN)
+        // Cư dân thuần (không có vai trò BQT/Kế toán): mọi BQT đều thao tác được
+        if (!target.HasRole(UserRole.BQT) && !target.HasRole(UserRole.KE_TOAN))
             return ManageStatus.Success;
 
         // BQT và Kế toán: chỉ thao tác trên nhánh do mình cấp, ở mọi độ sâu
@@ -237,7 +308,7 @@ public class AccountManagementService(
     }
 
     private static bool IsActiveBqt(AppUserEntity u) =>
-        u.Role == UserRole.BQT && u.Status == UserStatus.Approved && u.IsActive;
+        u.HasRole(UserRole.BQT) && u.Status == UserStatus.Approved && u.IsActive;
 
     private static string GenerateTempPassword(int length = 12)
     {

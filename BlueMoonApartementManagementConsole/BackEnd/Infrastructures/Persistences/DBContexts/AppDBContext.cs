@@ -8,6 +8,7 @@ using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
 public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataEncryptor personalData) : DbContext(options)
 {
     public DbSet<AppUserEntity> Users => Set<AppUserEntity>();
+    public DbSet<UserRoleEntity> UserRoles => Set<UserRoleEntity>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<ApartmentEntity> Apartments => Set<ApartmentEntity>();
     public DbSet<HouseholdEntity> Households => Set<HouseholdEntity>();
@@ -64,6 +65,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             // Tài khoản đã có trước migration được DB tự cấp mã ngẫu nhiên (PostgreSQL 13+)
             e.Property(u => u.SecurityStamp).HasMaxLength(64).IsRequired()
              .HasDefaultValueSql("gen_random_uuid()::text");
+
+            e.HasMany(u => u.Roles)
+             .WithOne(r => r.User)
+             .HasForeignKey(r => r.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserRoleEntity>(e =>
+        {
+            e.ToTable("user_roles");
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).UseIdentityByDefaultColumn();
+
+            e.Property(r => r.Role).HasConversion<string>().HasMaxLength(20).IsRequired();
+
+            // Mỗi tài khoản chỉ có tối đa một dòng cho mỗi vai trò
+            e.HasIndex(r => new { r.UserId, r.Role }).IsUnique();
+
+            e.HasOne<AppUserEntity>()
+             .WithMany()
+             .HasForeignKey(r => r.GrantedById)
+             .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<AuditLog>(e =>

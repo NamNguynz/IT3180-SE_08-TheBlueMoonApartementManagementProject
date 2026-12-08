@@ -30,14 +30,11 @@ public class AuditCoverageTests
 
     // ===== N5: Đăng ký =====
 
-    [Theory]
+    [Fact]
     [Trait("TestId", "N5")]
-    [InlineData(UserRole.CU_DAN, "Vai trò CU_DAN, trạng thái Approved")]
-    [InlineData(UserRole.KE_TOAN, "Vai trò KE_TOAN, trạng thái PendingApproval")]
-    [InlineData(UserRole.BQT, "Vai trò BQT, trạng thái PendingApproval")]
-    public async Task Register_LogsOneRegisterEntry_ForTheNewUser(UserRole role, string expectedDetail)
+    public async Task Register_LogsOneRegisterEntry_ForTheNewUser()
     {
-        var result = await _auth.RegisterAsync(new RegisterRequest("  nguoimoi  ", "MatKhau@123", "Nguyen Van A", role));
+        var result = await _auth.RegisterAsync(new RegisterRequest("  nguoimoi  ", "MatKhau@123", "Nguyen Van A", UserRole.CU_DAN));
         Assert.Equal(RegisterStatus.Success, result.Status);
         var user = result.User!;
 
@@ -46,7 +43,7 @@ public class AuditCoverageTests
         Assert.Equal("nguoimoi", log.Username);     // người thực hiện là chính người đăng ký, tên đã cắt khoảng trắng
         Assert.Equal(user.Id, log.UserId);
         Assert.Equal(user.Id.ToString(), log.Target);
-        Assert.Equal(expectedDetail, log.Detail);
+        Assert.Equal("Vai trò CU_DAN, trạng thái Approved", log.Detail);
     }
 
     // ===== N5: Tạo tài khoản =====
@@ -57,13 +54,14 @@ public class AuditCoverageTests
     {
         var result = await _accounts.CreateAsync(_admin.Id, new CreateAccountRequest("ketoan01", "Tran Thi B", UserRole.KE_TOAN));
         Assert.Equal(ManageStatus.Success, result.Status);
+        Assert.Equal(UserRole.CU_DAN, _repo.Users.Single(u => u.Id == result.Id).Role);
 
         var log = Assert.Single(_audit.Entries);
         Assert.Equal(AuditAction.CreateAccount, log.Action);
         Assert.Equal("admin", log.Username);
         Assert.Equal(_admin.Id, log.UserId);
         Assert.Equal(result.Id.ToString(), log.Target);
-        Assert.Equal("Tạo tài khoản ketoan01, vai trò KE_TOAN", log.Detail);
+        Assert.Equal("Tạo tài khoản ketoan01, vai trò CU_DAN", log.Detail);
         Assert.False(_audit.AnyEntryContains(result.TempPassword!));
     }
 

@@ -110,11 +110,20 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                     return;
                 }
 
-                // Vai trò và cờ đổi mật khẩu lấy từ DB, nên thay đổi có hiệu lực ở request kế tiếp
+                // Vai trò active lấy từ claim của phiên; nếu vai trò đó không còn được cấp thì quay về vai trò mạnh nhất.
+                // Danh sách available_roles luôn đọc từ DB nên cấp/xóa quyền có hiệu lực ở request kế tiếp.
+                var available = user.RoleList;
+                var active = Enum.TryParse<UserRole>(ctx.Principal?.FindFirstValue("active_role"), out var requested)
+                             && available.Contains(requested)
+                    ? requested
+                    : AppUserEntity.StrongestRole(available);
+
                 var claims = ctx.Principal!.Claims
-                    .Where(c => c.Type is not (ClaimTypes.Role or "must_change_password"))
+                    .Where(c => c.Type is not (ClaimTypes.Role or "must_change_password" or "active_role" or "available_roles"))
                     .ToList();
-                claims.Add(new Claim(ClaimTypes.Role, user.Role.ToString()));
+                claims.Add(new Claim(ClaimTypes.Role, active.ToString()));
+                claims.Add(new Claim("active_role", active.ToString()));
+                claims.Add(new Claim("available_roles", string.Join(",", available)));
                 claims.Add(new Claim("must_change_password", user.MustChangePassword ? "1" : "0"));
 
                 ctx.ReplacePrincipal(new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
@@ -174,8 +183,6 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
-app.UseAntiforgery();
-
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
@@ -204,7 +211,9 @@ using (var scope = app.Services.CreateScope())
     if (!await db.Users.AnyAsync(u => u.Role == UserRole.BQT))
     {
         // Thiếu ADMIN_INIT_PWD, hoặc không dài 8 – 100 ký tự (issue #67), thì app dừng và báo lỗi cấu hình
-        db.Users.Add(AdminSeeder.CreateInitialAdmin(app.Configuration["ADMIN_INIT_PWD"], hasher));
+        var admin = AdminSeeder.CreateInitialAdmin(app.Configuration["ADMIN_INIT_PWD"], hasher);
+        admin.AddRole(UserRole.BQT);
+        db.Users.Add(admin);
         await db.SaveChangesAsync();
     }
 }

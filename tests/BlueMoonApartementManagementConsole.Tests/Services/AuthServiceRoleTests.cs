@@ -28,27 +28,28 @@ public class AuthServiceRoleTests
 
     // ===== R1: Đăng ký theo vai trò =====
 
-    [Theory]
+    [Fact]
     [Trait("TestId", "R1")]
-    [InlineData(UserRole.CU_DAN, UserStatus.Approved)]
-    [InlineData(UserRole.KE_TOAN, UserStatus.PendingApproval)]
-    [InlineData(UserRole.BQT, UserStatus.PendingApproval)]
-    public async Task Register_StatusDependsOnRole(UserRole role, UserStatus expected)
+    public async Task Register_Resident_IsApprovedImmediately()
     {
-        var result = await RegisterAsync("nguoidung01", role);
+        var result = await RegisterAsync("nguoidung01", UserRole.CU_DAN);
 
         Assert.Equal(RegisterStatus.Success, result.Status);
-        Assert.Equal(role, result.User!.Role);
-        Assert.Equal(expected, result.User.Status);
+        Assert.Equal(UserRole.CU_DAN, result.User!.Role);
+        Assert.True(result.User.HasRole(UserRole.CU_DAN));
+        Assert.Equal(UserStatus.Approved, result.User.Status);
     }
 
     // ===== R2: Vai trò không hợp lệ =====
 
-    [Fact]
+    [Theory]
     [Trait("TestId", "R2")]
-    public async Task Register_UndefinedRole_IsRejected_AndNoUserCreated()
+    [InlineData(UserRole.KE_TOAN)]
+    [InlineData(UserRole.BQT)]
+    [InlineData((UserRole)99)]
+    public async Task Register_NonResidentRole_IsRejected_AndNoUserCreated(UserRole role)
     {
-        var result = await RegisterAsync("nguoidung01", (UserRole)99);
+        var result = await RegisterAsync("nguoidung01", role);
 
         Assert.Equal(RegisterStatus.InvalidRole, result.Status);
         Assert.Empty(_repo.Users);
@@ -72,13 +73,13 @@ public class AuthServiceRoleTests
 
     [Fact]
     [Trait("TestId", "R3")]
-    public async Task Register_DuplicateUsername_IsRejected_EvenWithDifferentRole()
+    public async Task Register_NonResidentRole_IsRejected_EvenForExistingUsername()
     {
         _repo.Seed("nguoidung01", UserRole.CU_DAN);
 
         var result = await RegisterAsync("nguoidung01", UserRole.BQT);
 
-        Assert.Equal(RegisterStatus.UsernameTaken, result.Status);
+        Assert.Equal(RegisterStatus.InvalidRole, result.Status);
         Assert.Single(_repo.Users);
     }
 

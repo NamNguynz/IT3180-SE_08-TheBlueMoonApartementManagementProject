@@ -186,11 +186,18 @@ public class AccountScopeTests
         var user = _repo.Users.Single(u => u.Id == created.Id);
 
         Assert.Equal(ManageStatus.Success, created.Status);
+        Assert.Equal(UserRole.CU_DAN, user.Role);            // tạo mới luôn là Cư dân
+        Assert.True(user.HasRole(UserRole.CU_DAN));
         Assert.Equal(_bqtA.Id, user.GrantedById);
         Assert.Equal(_bqtA.Id, user.ApprovedById);
         Assert.Equal(UserStatus.Approved, user.Status);
         Assert.True(user.IsActive);
 
+        // Cư dân: mọi BQT đều quản lý được.
+        Assert.Equal(ManageStatus.Success, (await _service.ResetPasswordAsync(_bqtB.Id, user.Id)).Status);
+
+        // Sau khi được cấp Kế toán, tài khoản thuộc nhánh người tạo.
+        Assert.Equal(ManageStatus.Success, (await _service.GrantRoleAsync(_bqtA.Id, user.Id, UserRole.KE_TOAN)).Status);
         Assert.Equal(ManageStatus.Success, (await _service.ResetPasswordAsync(_bqtA.Id, user.Id)).Status);
         Assert.Equal(ManageStatus.Success, (await _service.ResetPasswordAsync(_admin.Id, user.Id)).Status);
         Assert.Equal(ManageStatus.Forbidden, (await _service.ResetPasswordAsync(_bqtB.Id, user.Id)).Status);

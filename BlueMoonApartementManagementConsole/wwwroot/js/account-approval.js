@@ -45,10 +45,16 @@
         tr.appendChild(userTd);
 
         const roleTd = document.createElement('td');
-        const badge = document.createElement('span');
-        badge.className = 'badge';
-        badge.textContent = ROLE_LABEL[user.role] ?? user.role;
-        roleTd.appendChild(badge);
+        const roleWrap = document.createElement('span');
+        roleWrap.className = 'role-badges';
+        const roles = user.roles?.length ? user.roles : [user.role];
+        roles.forEach((role) => {
+            const badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.textContent = ROLE_LABEL[role] ?? role;
+            roleWrap.appendChild(badge);
+        });
+        roleTd.appendChild(roleWrap);
         tr.appendChild(roleTd);
 
         const dateTd = document.createElement('td');

@@ -34,17 +34,11 @@
             <label>Tên người dùng
                 <input name="fullName" maxlength="100" required />
             </label>
-            <label>Vai trò
-                <select name="role">
-                    <option value="CU_DAN">Cư dân</option>
-                    <option value="KE_TOAN">Kế toán</option>
-                    <option value="BQT">Ban quản trị</option>
-                </select>
-            </label>
             <div class="filter-actions">
                 <button type="submit" class="btn-approve">Tạo tài khoản</button>
             </div>
         </form>
+        <p class="muted small">Tài khoản mới luôn được tạo với vai trò Cư dân. Cấp thêm Ban quản trị/Kế toán trong bảng bên dưới.</p>
     </details>
 
     <form id="accFilter" class="filter-bar">
@@ -96,4 +90,44 @@
         <span id="accPageInfo"></span>
         <button type="button" id="accNext" class="btn-link">Sau →</button>
     </nav>
+
+    <dialog id="accRoleDialog" class="acc-role-dialog" aria-labelledby="accRoleTitle">
+        <form id="accRoleForm" class="acc-role-form">
+            <div class="acc-role-head">
+                <h2 id="accRoleTitle">Phân quyền tài khoản</h2>
+                <button type="button" class="acc-role-close" data-action="close-roles" aria-label="Đóng">✕</button>
+            </div>
+            <p class="muted small">Tài khoản: <strong id="accRoleUser"></strong></p>
+            <div class="acc-role-list">
+                <label>
+                    <input type="checkbox" name="role" value="BQT" />
+                    <span><strong>Ban quản trị</strong><span class="muted small"> — quản lý tài khoản, căn hộ và toàn bộ hệ thống</span></span>
+                </label>
+                <label>
+                    <input type="checkbox" name="role" value="KE_TOAN" />
+                    <span><strong>Kế toán</strong><span class="muted small"> — khoản thu, kỳ thu, thanh toán, công nợ và báo cáo</span></span>
+                </label>
+                <label>
+                    <input type="checkbox" name="role" value="CU_DAN" />
+                    <span><strong>Cư dân</strong><span class="muted small"> — hồ sơ căn hộ, hộ khẩu và biến động nhân khẩu</span></span>
+                </label>
+            </div>
+            <p id="accRoleHint" class="muted small">Bỏ chọn để thu hồi vai trò. Tài khoản phải còn ít nhất một vai trò.</p>
+            <div class="acc-role-actions">
+                <button type="button" class="btn-secondary" data-action="close-roles">Hủy</button>
+                <button type="submit" class="btn-approve" id="accRoleSave">Lưu thay đổi</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="accConfirmDialog" class="acc-confirm-dialog" aria-labelledby="accConfirmTitle">
+        <form method="dialog" class="acc-confirm-form">
+            <h2 id="accConfirmTitle" class="acc-confirm-title">Xác nhận thao tác</h2>
+            <p id="accConfirmMessage" class="acc-confirm-message"></p>
+            <div class="acc-role-actions">
+                <button type="submit" value="cancel" class="btn-secondary">Hủy</button>
+                <button type="submit" value="ok" class="btn-approve" id="accConfirmOk">Đồng ý</button>
+            </div>
+        </form>
+    </dialog>
 </section>

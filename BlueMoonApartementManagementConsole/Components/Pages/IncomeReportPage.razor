@@ -9,7 +9,7 @@
 <PageTitle>Báo cáo thu chi - Bluemoon</PageTitle>
 
 <HeadContent>
-    <link rel="stylesheet" href="css/reports.css" />
+    <link rel="stylesheet" href="css/reports.css?v=4" />
 </HeadContent>
 
 @* PBI-023: gom tiền thực thu theo NGÀY XÁC NHẬN THU (RecordedAt). Không dùng biểu đồ, không có dữ liệu chi phí. *@
@@ -62,6 +62,27 @@
             <div class="card-box"><span class="muted small">Loại kỳ</span><strong id="irKyLabel">–</strong></div>
             <div class="card-box"><span class="muted small">Tổng thu</span><strong id="irTotal">–</strong></div>
             <div class="card-box"><span class="muted small">Số kỳ</span><strong id="irPeriodCount">–</strong></div>
+        </div>
+
+        <div id="irCharts" class="rp-charts" hidden>
+            <div class="chart-card">
+                <div class="chart-head">
+                    <h2>Tổng thu theo kỳ</h2>
+                    <span class="muted">Theo trang đang xem</span>
+                </div>
+                <div class="chart-body">
+                    <canvas id="irTrendChart" aria-label="Biểu đồ tổng thu theo kỳ" role="img"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-head">
+                    <h2>Cơ cấu loại khoản thu</h2>
+                    <span class="muted">Theo trang đang xem</span>
+                </div>
+                <div class="chart-body">
+                    <canvas id="irTypeChart" aria-label="Biểu đồ cơ cấu loại khoản thu" role="img"></canvas>
+                </div>
+            </div>
         </div>
 
         <div id="irTable" class="table-wrap">

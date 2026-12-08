@@ -1,15 +1,26 @@
 ﻿@inherits LayoutComponentBase
 
 <HeadContent>
-    <link rel="stylesheet" href="css/auth.css" />
+    <link rel="stylesheet" href="css/auth.css?v=3" />
 </HeadContent>
 
 <main class="auth-wrapper">
-    <div class="auth-card">
-        @Body
+    <div class="auth-panel">
+        <div class="auth-visual" aria-hidden="true">
+            <img src="images/login-bg.jpg" alt="" />
+            <div class="auth-visual-copy">
+                <span>Bluemoon Residence</span>
+                <h2>Không gian sống<br />trọn vẹn mỗi ngày.</h2>
+                <p>Cổng dịch vụ trực tuyến giúp cư dân và ban quản lý kết nối nhanh chóng, minh bạch và thuận tiện.</p>
+            </div>
+        </div>
 
-        <footer class="auth-footer">
-            &copy; @DateTime.Now.Year Ban quản lý chung cư Bluemoon
-        </footer>
+        <div class="auth-card">
+            @Body
+
+            <footer class="auth-footer">
+                &copy; @DateTime.Now.Year Ban quản lý chung cư Bluemoon
+            </footer>
+        </div>
     </div>
 </main>

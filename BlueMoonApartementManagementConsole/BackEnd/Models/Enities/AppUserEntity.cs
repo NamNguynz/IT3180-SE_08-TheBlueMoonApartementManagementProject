@@ -1,4 +1,6 @@
-﻿namespace BlueMoonApartementManagementConsole.BackEnd.Models.Enities
+﻿using System.ComponentModel.DataAnnotations.Schema;
+
+namespace BlueMoonApartementManagementConsole.BackEnd.Models.Enities
 {
     public enum UserRole
     {
@@ -34,6 +36,58 @@
         /// mọi phiên đang mở mang mã cũ bị đăng xuất ở request kế tiếp (lỗi G2, PBI-027).
         /// </summary>
         public string SecurityStamp { get; set; } = NewSecurityStamp();
+
+        /// <summary>Các vai trò được cấp cho tài khoản (bảng user_roles).</summary>
+        public ICollection<UserRoleEntity> Roles { get; set; } = new List<UserRoleEntity>();
+
+        /// <summary>
+        /// Danh sách vai trò hiện có, gồm cả vai trò chính (users.Role) để dữ liệu cũ và test
+        /// chỉ ghi users.Role vẫn hoạt động. Sắp xếp mạnh nhất trước: BQT &gt; KE_TOAN &gt; CU_DAN.
+        /// </summary>
+        [NotMapped]
+        public IReadOnlyList<UserRole> RoleList =>
+            Roles.Select(r => r.Role).Append(Role).Distinct()
+                .OrderByDescending(RolePriority).ToList();
+
+        public bool HasRole(UserRole role) => RoleList.Contains(role);
+
+        /// <summary>Thêm một vai trò nếu chưa có, rồi cập nhật users.Role = vai trò mạnh nhất.</summary>
+        public void AddRole(UserRole role)
+        {
+            if (!HasRole(role))
+                Roles.Add(new UserRoleEntity { UserId = Id, Role = role });
+            Role = StrongestRole(RoleList);
+        }
+
+        /// <summary>Xóa một vai trò; không cho xóa vai trò cuối cùng của tài khoản.</summary>
+        public bool RemoveRole(UserRole role)
+        {
+            var current = RoleList;
+            if (current.Count <= 1 || !current.Contains(role)) return false;
+
+            // Vai trò chính (users.Role) có thể chưa có dòng trong user_roles: ghi bù các vai trò còn lại
+            foreach (var remaining in current.Where(r => r != role))
+            {
+                if (!Roles.Any(r => r.Role == remaining))
+                    Roles.Add(new UserRoleEntity { UserId = Id, Role = remaining });
+            }
+
+            foreach (var row in Roles.Where(r => r.Role == role).ToList())
+                Roles.Remove(row);
+
+            Role = StrongestRole(Roles.Select(r => r.Role));
+            return true;
+        }
+
+        public static int RolePriority(UserRole role) => role switch
+        {
+            UserRole.BQT => 3,
+            UserRole.KE_TOAN => 2,
+            _ => 1
+        };
+
+        public static UserRole StrongestRole(IEnumerable<UserRole> roles) =>
+            roles.OrderByDescending(RolePriority).First();
 
         public static string NewSecurityStamp() => Guid.NewGuid().ToString("N");
     }

@@ -96,13 +96,14 @@ public class AuthServicePasswordTests
 
     [Fact]
     [Trait("TestId", "U3b")]
-    public async Task Login_CorrectPasswordButWrongRole_ReturnsInvalidCredentials_WithoutCountingFailure()
+    public async Task Login_CorrectPassword_IgnoresRequestedRole_AndUsesAccountRoles()
     {
         var user = await RegisterResidentAsync();
 
         var result = await CreateService().LoginAsync(new LoginRequest("cudan01", Password, UserRole.KE_TOAN));
 
-        Assert.Equal(LoginStatus.InvalidCredentials, result.Status);
+        Assert.Equal(LoginStatus.Success, result.Status);
+        Assert.Equal(UserRole.CU_DAN, result.User!.RoleList[0]);
         Assert.Equal(0, user.FailedAttempts);
     }
 

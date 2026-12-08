@@ -1,14 +1,15 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.DependencyInjection
+@using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts
+@using BlueMoonApartementManagementConsole.BackEnd.Models.Enities
 
 @inject NavigationManager Nav
-
-<HeadContent>
-    <link rel="stylesheet" href="css/dashboard.css" />
-</HeadContent>
+@inject IServiceScopeFactory ScopeFactory
 
 <AuthorizeView Context="auth">
     <Authorized>
@@ -16,112 +17,167 @@
             var user = auth.User;
             var role = user.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;
             var fullName = user.FindFirst("full_name")?.Value;
-            var displayName = string.IsNullOrWhiteSpace(fullName) ? "Unnamed" : fullName;
-            var accountLabel = $"{RoleLabel(role)} - {displayName}";
+            var displayName = string.IsNullOrWhiteSpace(fullName) ? user.Identity?.Name ?? "Người dùng" : fullName;
             var pageName = CurrentPageName();
+            var availableRoles = (user.FindFirst("available_roles")?.Value ?? role)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(value => Enum.TryParse<UserRole>(value, out var parsed) ? parsed : (UserRole?)null)
+                .Where(value => value is not null)
+                .Select(value => value!.Value)
+                .OrderByDescending(RoleRank)
+                .ToList();
+            if (!availableRoles.Contains(Enum.TryParse<UserRole>(role, out var activeRole) ? activeRole : UserRole.CU_DAN))
+                availableRoles.Insert(0, Enum.TryParse<UserRole>(role, out var fallbackRole) ? fallbackRole : UserRole.CU_DAN);
+            var initials = Initials(displayName);
         }
 
         <input type="checkbox" id="nav-toggle" class="nav-toggle" />
-        <label for="nav-toggle" class="nav-overlay"></label>
+        <label for="nav-toggle" class="nav-overlay" aria-hidden="true"></label>
 
         <div class="dash-shell">
             <aside class="dash-sidebar">
                 <div class="brand">
-                    <span class="brand-name">Bluemoon</span>
-                    <span class="brand-sub">Quản lý chung cư</span>
+                    <span class="brand-logo" aria-hidden="true">
+                        <span class="icon" style="--icon: url('/images/svg/moon.svg')"></span>
+                    </span>
+                    <span>
+                        <span class="brand-name">Bluemoon</span>
+                        <span class="brand-sub">Quản lý chung cư</span>
+                    </span>
                 </div>
 
                 <div class="building-card">
                     <span class="building-label">Chung cư đang quản lý</span>
                     <span class="building-name">Bluemoon Residence</span>
-                    <span class="building-stats">? tòa nhà · ? căn hộ</span>
+                    <span class="building-stats">@_buildingCount tòa nhà · @_apartmentCount căn hộ</span>
                 </div>
 
-                <nav class="dash-nav">
+                <nav class="dash-nav" aria-label="Điều hướng chính">
                     <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
-                        <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/home.svg')"></span>
+                        <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/home.svg'); width: 18px; height: 18px;"></span>
                         <span>Trang chủ</span>
                     </NavLink>
 
                     <AuthorizeView Roles="BQT">
-                        <div class="nav-group">
-                            <div class="nav-title">Căn hộ & cư dân</div>
-                            <NavLink class="nav-link" href="/can-ho/ho-so">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/script.svg')"></span>
-                                <span> Hồ sơ căn hộ </span>
-                            </NavLink>
-                            <NavLink class="nav-link" href="/can-ho/danh-sach">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/list.svg')"></span>
-                                <span> Danh sách căn hộ </span>
-                            </NavLink>
-                            <NavLink class="nav-link" href="/nhan-khau/ho">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/people.svg')"></span>
-                                <span> Hộ & nhân khẩu </span>
-                            </NavLink>
-                            <NavLink class="nav-link" href="/nhan-khau/bien-dong">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/person.svg')"></span>
-                                <span> Biến động nhân khẩu </span>
-                            </NavLink>
-                        </div>
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/home.svg')"></span>
+                                <span>Căn hộ và cư dân</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/can-ho/ho-so">Hồ sơ căn hộ</NavLink>
+                                <NavLink class="nav-link" href="/can-ho/danh-sach">Danh sách căn hộ</NavLink>
+                                <NavLink class="nav-link" href="/nhan-khau/ho">Hộ và nhân khẩu</NavLink>
+                                <NavLink class="nav-link" href="/nhan-khau/bien-dong">Biến động nhân khẩu</NavLink>
+                            </div>
+                        </details>
                     </AuthorizeView>
 
                     <AuthorizeView Roles="BQT,KE_TOAN">
-                        <div class="nav-group">
-                            <div class="nav-title">Tài chính</div>
-                            <NavLink class="nav-link" href="/tai-chinh/khoan-thu">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/dollar.svg')"></span>
-                                <span> Khoản thu và đơn giá </span>
-                            </NavLink>
-                            <NavLink class="nav-link" href="/ky-thu">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/calendar.svg')"></span>
-                                <span> Kỳ thu </span>
-                            </NavLink>
-                            <NavLink class="nav-link" href="/thu-tien">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/credit-card.svg')"></span>
-                                <span> Ghi nhận thanh toán </span>
-                            </NavLink>
-                            <NavLink class="nav-link" href="/cong-no">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/warning.svg')"></span>
-                                <span> Công nợ </span>
-                            </NavLink>
-                        </div>
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/dollar.svg')"></span>
+                                <span>Tài chính</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/tai-chinh/khoan-thu">Khoản thu và đơn giá</NavLink>
+                                <NavLink class="nav-link" href="/ky-thu">Kỳ thu</NavLink>
+                                <NavLink class="nav-link" href="/thu-tien">Ghi nhận thanh toán</NavLink>
+                                <NavLink class="nav-link" href="/cong-no">Công nợ</NavLink>
+                            </div>
+                        </details>
 
-                        <div class="nav-group">
-                            <div class="nav-title">Báo cáo</div>
-                            <NavLink class="nav-link" href="/bao-cao/thu-cong-no">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/bar-chart.svg')"></span>
-                                <span> Thu & công nợ </span>
-                            </NavLink>
-                            <NavLink class="nav-link" href="/bao-cao/thu-chi">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/pie-chart.svg')"></span>
-                                <span> Thu–chi </span>
-                            </NavLink>
-                        </div>
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/bar-chart.svg')"></span>
+                                <span>Báo cáo</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/bao-cao/thu-cong-no">Thu và công nợ</NavLink>
+                                <NavLink class="nav-link" href="/bao-cao/thu-chi">Thu chi</NavLink>
+                            </div>
+                        </details>
                     </AuthorizeView>
 
                     <AuthorizeView Roles="BQT">
-                        <div class="nav-group">
-                            <div class="nav-title">Quản trị</div>
-                            <NavLink class="nav-link" href="/quan-tri/tai-khoan">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/lock-locked.svg')"></span>
-                                <span> Tài khoản & phân quyền </span>
-                            </NavLink>
-                            <NavLink class="nav-link" href="/quan-tri/duyet-tai-khoan">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/check.svg')"></span>
-                                <span> Duyệt tài khoản </span>
-                            </NavLink>
-                            <NavLink class="nav-link" href="/quan-tri/nhat-ky">
-                                <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/book.svg')"></span>
-                                <span> Nhật ký </span>
-                            </NavLink>
-                        </div>
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/shield.svg')"></span>
+                                <span>Quản trị</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/quan-tri/tai-khoan">Tài khoản và phân quyền</NavLink>
+                                <NavLink class="nav-link" href="/quan-tri/duyet-tai-khoan">Duyệt tài khoản</NavLink>
+                                <NavLink class="nav-link" href="/quan-tri/nhat-ky">Nhật ký</NavLink>
+                            </div>
+                        </details>
                     </AuthorizeView>
                 </nav>
+
+                <div class="sidebar-account" data-account-menu>
+                    <button type="button" class="account-main" data-action="toggle-roles"
+                            aria-haspopup="menu" aria-expanded="false" title="Mở menu tài khoản">
+                        <span class="account-avatar" aria-hidden="true">@initials</span>
+                        <span class="account-text">
+                            <span class="account-name">@displayName</span>
+                            <span class="account-role">@RoleLabel(role)</span>
+                        </span>
+                        <span class="account-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                    </button>
+
+                    <div class="role-menu" data-role-menu hidden role="menu" aria-label="Tài khoản">
+                        <div class="role-menu-title">Tài khoản</div>
+                        <a class="account-menu-link" href="/ho-so" role="menuitem">
+                            <span class="icon icon-sm" aria-hidden="true" style="--icon: url('/images/svg/person.svg')"></span>
+                            <span>Hồ sơ cá nhân</span>
+                        </a>
+
+                        @if (availableRoles.Count > 1)
+                        {
+                            <div class="role-menu-title">Chọn vai trò</div>
+                            @foreach (var item in availableRoles)
+                            {
+                                var value = item.ToString();
+                                <button type="button" class="role-option @(value == role ? "is-active" : "")"
+                                        data-action="switch-role" data-role="@value" role="menuitemradio"
+                                        aria-checked="@(value == role ? "true" : "false")">
+                                    <span class="role-check" aria-hidden="true">
+                                        @if (value == role)
+                                        {
+                                            <svg viewBox="0 0 16 16" width="14" height="14" fill="none"
+                                                 stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                                                 stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6" /></svg>
+                                        }
+                                    </span>
+                                    <span>@RoleLabel(value)</span>
+                                </button>
+                            }
+                        }
+
+                        <div class="role-menu-divider"></div>
+                        <form method="post" action="/logout">
+                            <button type="submit" class="role-option logout-option" role="menuitem">
+                                <span class="icon icon-sm" aria-hidden="true" style="--icon: url('/images/svg/account-logout.svg')"></span>
+                                <span>Đăng xuất</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
             </aside>
 
             <div class="dash-main">
                 <header class="dash-header">
-                    <label for="nav-toggle" class="nav-burger" aria-label="Mở menu">&#9776;</label>
+                    <label for="nav-toggle" class="nav-burger" aria-label="Ẩn hoặc hiện thanh điều hướng">
+                        <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/menu.svg')"></span>
+                    </label>
+
+                    <span class="topbar-home" aria-hidden="true">
+                        <span class="icon" style="--icon: url('/images/svg/home.svg')"></span>
+                    </span>
 
                     <nav class="breadcrumb" aria-label="Breadcrumb">
                         <span class="crumb-root">Bluemoon Residence</span>
@@ -130,10 +186,24 @@
                     </nav>
 
                     <div class="header-user">
-                        <a class="user-name" href="/ho-so">@accountLabel</a>
-                        <form method="post" action="/logout">
-                            <button type="submit" class="btn-logout">Đăng xuất</button>
-                        </form>
+                        <button type="button" id="themeToggle" class="theme-toggle" aria-label="Đổi giao diện" title="Đổi giao diện Modern / Vivid">
+                            <span class="theme-toggle-icon" aria-hidden="true">
+                                <span class="icon icon-sm" style="--icon: url('/images/svg/contrast.svg')"></span>
+                            </span>
+                            <span class="theme-toggle-text">Modern</span>
+                        </button>
+
+                        @* TODO: bật chuông khi có API thông báo. Hiện chỉ hiển thị giao diện. *@
+                        <button type="button" class="icon-btn notif-btn" disabled
+                                aria-label="Thông báo (chưa hỗ trợ)" title="Thông báo sẽ có trong phiên bản sau">
+                            <span class="icon icon-lg" aria-hidden="true" style="--icon: url('/images/svg/bell.svg')"></span>
+                            <span class="notif-dot" aria-hidden="true"></span>
+                        </button>
+
+                        <span class="status-pill">
+                            <span class="status-dot" aria-hidden="true"></span>
+                            Hệ thống ổn định
+                        </span>
                     </div>
                 </header>
 
@@ -150,21 +220,50 @@
 </AuthorizeView>
 
 @code {
+    private int _buildingCount;
+    private int _apartmentCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // "Chung cư đang quản lý" đếm toàn hệ thống, không phụ thuộc bộ lọc của trang.
+        // Dùng scope riêng vì layout và trang con chạy OnInitializedAsync song song;
+        // dùng chung DbContext scoped của request sẽ gây lỗi "second operation started".
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        _buildingCount = await db.Buildings.CountAsync();
+        _apartmentCount = await db.Apartments.CountAsync();
+    }
+
+    private static int RoleRank(UserRole role) => role switch
+    {
+        UserRole.BQT => 3,
+        UserRole.KE_TOAN => 2,
+        _ => 1
+    };
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        if (parts.Length == 1) return parts[0][..1].ToUpperInvariant();
+        return string.Concat(parts[0][..1], parts[^1][..1]).ToUpperInvariant();
+    }
+
     private static readonly Dictionary<string, string> PageTitles = new()
     {
         [""] = "Trang chủ",
         ["can-ho/ho-so"] = "Hồ sơ căn hộ",
         ["can-ho/danh-sach"] = "Danh sách căn hộ",
-        ["nhan-khau/ho"] = "Hộ & nhân khẩu",
+        ["nhan-khau/ho"] = "Hộ và nhân khẩu",
         ["nhan-khau/bien-dong"] = "Biến động nhân khẩu",
         ["khoan-thu/danh-muc"] = "Danh mục khoản thu",
         ["don-gia"] = "Đơn giá",
         ["ky-thu"] = "Kỳ thu",
         ["thu-tien"] = "Ghi nhận thanh toán",
         ["cong-no"] = "Công nợ",
-        ["bao-cao/thu-cong-no"] = "Thu & công nợ",
-        ["bao-cao/thu-chi"] = "Thu–chi",
-        ["quan-tri/tai-khoan"] = "Tài khoản & phân quyền",
+        ["bao-cao/thu-cong-no"] = "Thu và công nợ",
+        ["bao-cao/thu-chi"] = "Thu chi",
+        ["quan-tri/tai-khoan"] = "Tài khoản và phân quyền",
         ["quan-tri/duyet-tai-khoan"] = "Duyệt tài khoản",
         ["quan-tri/nhat-ky"] = "Nhật ký",
         ["ho-so"] = "Hồ sơ cá nhân",

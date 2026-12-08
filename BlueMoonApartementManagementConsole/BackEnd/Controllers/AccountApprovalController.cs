@@ -17,7 +17,8 @@ public class AccountApprovalController(IAuthService auth) : ControllerBase
     {
         var list = await auth.GetPendingAsync(ct);
         return Ok(list.Select(u => new PendingUserDto(
-            u.Id, u.Username, u.FullName, u.Role.ToString(), u.CreatedAt)));
+            u.Id, u.Username, u.FullName, u.Role.ToString(), u.CreatedAt,
+            u.RoleList.Select(r => r.ToString()).ToList())));
     }
 
     [HttpPost("{id:int}/xac-nhan")]
