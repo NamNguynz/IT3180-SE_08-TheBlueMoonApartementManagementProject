@@ -10,10 +10,10 @@ WORKDIR /src
 COPY . .
 
 # Restore dependencies
-RUN dotnet restore "./BlueMoonApartementManagementConsole/BlueMoonApartementManagementConsole/BlueMoonApartementManagementConsole.csproj"
+RUN dotnet restore "./BlueMoonApartementManagementConsole/BlueMoonApartementManagementConsole.csproj"
 
 # Publish application
-RUN dotnet publish "./BlueMoonApartementManagementConsole/BlueMoonApartementManagementConsole/BlueMoonApartementManagementConsole.csproj" \
+RUN dotnet publish "./BlueMoonApartementManagementConsole/BlueMoonApartementManagementConsole.csproj" \
     -c Release \
     -o /app/publish \
     --no-restore
