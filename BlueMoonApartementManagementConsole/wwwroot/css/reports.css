@@ -10,7 +10,7 @@
 }
 
 .reports .required {
-    color: #b42318;
+    color: var(--danger);
 }
 
 .reports .btn-secondary {
@@ -19,8 +19,8 @@
     gap: 6px;
     padding: 9px 16px;
     border: 1px solid var(--primary);
-    border-radius: 6px;
-    background: #fff;
+    border-radius: var(--radius-control);
+    background: var(--card);
     color: var(--primary);
     font-size: 14px;
     font-weight: 600;
@@ -28,7 +28,7 @@
 }
 
 .reports .btn-secondary:hover:not(:disabled) {
-    background: #e8f0fb;
+    background: var(--hover-bg);
 }
 
 .reports .btn-secondary:disabled {
@@ -69,7 +69,7 @@
     margin-top: 20px;
     padding: 16px;
     border: 1px dashed var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--card);
 }
 
@@ -85,6 +85,29 @@
 
 .ir-hint {
     margin: -6px 0 14px;
+}
+
+/* Lưới biểu đồ 2 trang báo cáo (Chart.js) */
+.rp-charts {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.report-debt .rp-charts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+
+.rp-charts .chart-card {
+    margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+    .rp-charts,
+    .report-debt .rp-charts {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 900px) {

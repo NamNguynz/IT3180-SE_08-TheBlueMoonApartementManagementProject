@@ -6,6 +6,7 @@
     let rootObserver = null;
     let periodsLoadPromise = null;
     let selectedRow = null;
+    let lastResult = null;
 
     const el = (id) => document.getElementById(id);
     const inRoot = (node) => Boolean(node && document.getElementById(rootId)?.contains(node));
@@ -131,7 +132,61 @@
         return tr;
     };
 
+    const renderCharts = (result) => {
+        const box = el('drCharts');
+        if (!box) return;
+        const charts = window.BlueMoonCharts;
+        if (!charts || typeof window.Chart === 'undefined') {
+            box.hidden = true;
+            return;
+        }
+
+        const summary = result.summary ?? {};
+        const paid = Number(summary.paid ?? 0);
+        const remaining = Number(summary.remaining ?? 0);
+        const mustPay = Number(summary.mustPay ?? 0);
+        const hasData = paid > 0 || remaining > 0 || mustPay > 0;
+
+        box.hidden = !hasData;
+        if (!hasData) {
+            charts.destroy('drPaidChart');
+            charts.destroy('drBuildingChart');
+            return;
+        }
+
+        charts.draw('drPaidChart', charts.doughnut(
+            ['Đã thu', 'Còn nợ'],
+            [paid, remaining],
+            [charts.token('--primary', '#3f6096'), charts.token('--accent', '#9dbbeb')]));
+
+        // Công nợ theo tòa nhà: gom các hộ đang hiển thị, tòa nợ nhiều xếp trước.
+        const byBuilding = new Map();
+        (result.rows.items ?? []).forEach((row) => {
+            const key = row.buildingName || 'Chưa xác định';
+            byBuilding.set(key, (byBuilding.get(key) ?? 0) + Number(row.remaining ?? 0));
+        });
+        const entries = [...byBuilding.entries()]
+            .filter(([, value]) => value > 0)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 8);
+
+        const buildingCanvas = el('drBuildingChart');
+        const buildingCard = buildingCanvas?.closest('.chart-card');
+        if (!entries.length) {
+            charts.destroy('drBuildingChart');
+            if (buildingCard) buildingCard.hidden = true;
+            return;
+        }
+        if (buildingCard) buildingCard.hidden = false;
+        charts.draw('drBuildingChart', charts.bar(
+            entries.map(([name]) => name),
+            entries.map(([, value]) => value),
+            'Còn nợ',
+            charts.token('--accent', '#9dbbeb')));
+    };
+
     const render = (result) => {
+        lastResult = result;
         el('drLoading').hidden = true;
         const summary = result.summary;
         el('drPeriodLabel').textContent = `Kỳ báo cáo: ${result.periodLabel}`;
@@ -152,6 +207,7 @@
         el('drPager').hidden = total === 0;
         el('drPageInfo').textContent = `Trang ${page} / ${totalPages} (${total} bản ghi)`;
         clearSelection();
+        renderCharts(result);
 
         const prev = el('drPrev');
         const next = el('drNext');
@@ -329,7 +385,11 @@
 
     const init = () => {
         const root = el(rootId);
-        if (!root) return;
+        if (!root) {
+            window.BlueMoonCharts?.destroy('drPaidChart');
+            window.BlueMoonCharts?.destroy('drBuildingChart');
+            return;
+        }
         if (root !== mountedRoot) {
             mountedRoot = root;
             clearSelection();
@@ -366,5 +426,8 @@
     }
     // Bao gồm cả trường hợp quay lại từ bfcache của trình duyệt.
     window.addEventListener('pageshow', init);
+    window.addEventListener('bluemoon:themechange', () => {
+        if (lastResult && el(rootId)) renderCharts(lastResult);
+    });
     observeRootChanges();
 })();

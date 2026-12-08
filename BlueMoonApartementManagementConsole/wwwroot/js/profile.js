@@ -61,4 +61,67 @@
     };
 
     document.addEventListener('submit', onSubmit);
+
+    const showProfileAlert = (message, ok) => {
+        const box = el('profileAlert');
+        if (!box) return;
+        box.className = 'alert' + (ok ? ' alert-success' : '');
+        box.textContent = message;
+        box.hidden = false;
+    };
+
+    const addResident = async (button) => {
+        button.disabled = true;
+        try {
+            const res = await fetch('/api/ho-so/them-cu-dan', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (res.status === 401) {
+                location.assign('/login');
+                return;
+            }
+
+            if (res.ok) {
+                showProfileAlert('Đã thêm vai trò Cư dân. Đang tải lại trang...', true);
+                setTimeout(() => location.reload(), 600);
+                return;
+            }
+
+            let message = 'Không thêm được vai trò Cư dân.';
+            try {
+                const err = await res.json();
+                if (err?.message) message = err.message;
+            } catch { /* không phải JSON */ }
+            showProfileAlert(message, false);
+        } catch {
+            showProfileAlert('Lỗi kết nối. Vui lòng kiểm tra mạng và thử lại.', false);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    document.addEventListener('click', (e) => {
+        const button = e.target.closest?.('#addResidentRole');
+        if (button) void addResident(button);
+    });
+
+    // Chuyển tab "Thông tin cá nhân" / "Đổi mật khẩu" trong trang hồ sơ.
+    const activateTab = (name) => {
+        document.querySelectorAll('[data-profile-tab]').forEach((button) => {
+            const active = button.dataset.profileTab === name;
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        document.querySelectorAll('.profile-page .tab-panel').forEach((panel) => {
+            panel.classList.toggle('is-active', panel.id === name);
+        });
+    };
+
+    document.addEventListener('click', (e) => {
+        const tab = e.target.closest?.('[data-profile-tab]');
+        if (tab) activateTab(tab.dataset.profileTab);
+    });
 })();

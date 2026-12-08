@@ -6,12 +6,34 @@
     let accounts = [];
     let accPage = 1;
     let accPageSize = 10;
+    let roleTarget = null;
 
     const showAlert = (message, ok) => {
         const box = el('accAlert');
         box.className = 'alert' + (ok ? ' alert-success' : '');
         box.textContent = message;
         box.hidden = false;
+    };
+
+    const askConfirm = (message, okLabel) => {
+        const dialog = el('accConfirmDialog');
+        if (!dialog || typeof dialog.showModal !== 'function') {
+            // Trình duyệt cũ: vẫn dùng hộp thoại mặc định.
+            return Promise.resolve(window.confirm(message));
+        }
+
+        el('accConfirmMessage').textContent = message;
+        if (okLabel) el('accConfirmOk').textContent = okLabel;
+        dialog.returnValue = '';
+        dialog.showModal();
+
+        return new Promise((resolve) => {
+            const onClose = () => {
+                dialog.removeEventListener('close', onClose);
+                resolve(dialog.returnValue === 'ok');
+            };
+            dialog.addEventListener('close', onClose);
+        });
     };
 
     const api = async (url, options = {}) => {
@@ -72,10 +94,16 @@
         tr.appendChild(text(a.fullName?.trim() || 'Unnamed'));
 
         const roleTd = document.createElement('td');
-        const roleBadge = document.createElement('span');
-        roleBadge.className = 'badge';
-        roleBadge.textContent = ROLE_LABEL[a.role] ?? a.role;
-        roleTd.appendChild(roleBadge);
+        const roles = a.roles?.length ? a.roles : [a.role];
+        const roleWrap = document.createElement('span');
+        roleWrap.className = 'role-badges';
+        roles.forEach((role) => {
+            const roleBadge = document.createElement('span');
+            roleBadge.className = 'badge';
+            roleBadge.textContent = ROLE_LABEL[role] ?? role;
+            roleWrap.appendChild(roleBadge);
+        });
+        roleTd.appendChild(roleWrap);
         tr.appendChild(roleTd);
 
         tr.appendChild(text(ownerName ?? '—'));
@@ -103,6 +131,7 @@
             else wrap.appendChild(makeBtn('Kích hoạt', 'enable', a.id));
             if (isLocked(a)) wrap.appendChild(makeBtn('Mở khóa', 'unlock', a.id));
             wrap.appendChild(makeBtn('Cấp lại mật khẩu', 'reset', a.id));
+            wrap.appendChild(makeBtn('Phân quyền', 'open-roles', a.id));
             actionTd.appendChild(wrap);
         } else {
             actionTd.textContent = '—';
@@ -122,7 +151,7 @@
 
         const list = accounts.filter((a) =>
             (!q || a.username.toLowerCase().includes(q) || (a.fullName ?? '').toLowerCase().includes(q)) &&
-            (!role || a.role === role) &&
+            (!role || (a.roles ?? [a.role]).includes(role)) &&
             (!status || (status === 'active' ? a.isActive : !a.isActive))
         );
 
@@ -164,12 +193,109 @@
         render();
     };
 
+    const roleHint = (message, error = false) => {
+        const hint = el('accRoleHint');
+        if (!hint) return;
+        hint.textContent = message;
+        hint.classList.toggle('field-error', error);
+    };
+
+    const rolesOf = (account) => account.roles?.length ? account.roles : [account.role];
+
+    const openRoleDialog = (account) => {
+        const dialog = el('accRoleDialog');
+        const form = el('accRoleForm');
+        if (!dialog || !form) return;
+
+        roleTarget = account;
+        el('accRoleUser').textContent = `${account.username} (${account.fullName?.trim() || 'Unnamed'})`;
+        const current = rolesOf(account);
+        form.querySelectorAll('input[name="role"]').forEach((input) => {
+            input.checked = current.includes(input.value);
+        });
+        roleHint('Bỏ chọn để thu hồi vai trò. Tài khoản phải còn ít nhất một vai trò.');
+
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+    };
+
+    const closeRoleDialog = () => {
+        const dialog = el('accRoleDialog');
+        if (!dialog) return;
+        if (dialog.open) dialog.close();
+        else dialog.removeAttribute('open');
+        roleTarget = null;
+    };
+
+    const saveRoles = async (form) => {
+        if (!roleTarget) return;
+
+        const selected = [...form.querySelectorAll('input[name="role"]:checked')].map((input) => input.value);
+        if (selected.length === 0) {
+            roleHint('Tài khoản phải còn ít nhất một vai trò.', true);
+            return;
+        }
+
+        const current = rolesOf(roleTarget);
+        const grant = selected.filter((role) => !current.includes(role));
+        const revoke = current.filter((role) => !selected.includes(role));
+        if (grant.length === 0 && revoke.length === 0) {
+            closeRoleDialog();
+            return;
+        }
+
+        const save = el('accRoleSave');
+        save.disabled = true;
+        try {
+            for (const role of grant) {
+                const r = await api(`/api/tai-khoan/${roleTarget.id}/cap-quyen`, {
+                    method: 'POST',
+                    body: { role }
+                });
+                if (r.status === 401) return;
+                if (!r.ok) {
+                    roleHint(r.data?.message || `Không cấp được vai trò ${ROLE_LABEL[role] ?? role}.`, true);
+                    return;
+                }
+            }
+
+            for (const role of revoke) {
+                const r = await api(`/api/tai-khoan/${roleTarget.id}/xoa-quyen`, {
+                    method: 'POST',
+                    body: { role }
+                });
+                if (r.status === 401) return;
+                if (!r.ok) {
+                    roleHint(r.data?.message || `Không thu hồi được vai trò ${ROLE_LABEL[role] ?? role}.`, true);
+                    return;
+                }
+            }
+
+            closeRoleDialog();
+            showAlert('Đã cập nhật vai trò tài khoản.', true);
+            await load();
+        } catch {
+            roleHint('Lỗi kết nối. Vui lòng thử lại.', true);
+        } finally {
+            save.disabled = false;
+        }
+    };
+
     const onAction = async (btn) => {
         const { action, id } = btn.dataset;
         const acc = accounts.find((a) => String(a.id) === id);
 
-        if (action === 'disable' && !window.confirm(`Vô hiệu hóa tài khoản ${acc?.username}?`)) return;
-        if (action === 'reset' && !window.confirm(`Cấp lại mật khẩu cho ${acc?.username}? Mật khẩu cũ sẽ không dùng được nữa.`)) return;
+        if (action === 'disable') {
+            const ok = await askConfirm(`Vô hiệu hóa tài khoản ${acc?.username}?`, 'Vô hiệu hóa');
+            if (!ok) return;
+        }
+        if (action === 'reset') {
+            const ok = await askConfirm(
+                `Cấp lại mật khẩu cho ${acc?.username}? Mật khẩu cũ sẽ không dùng được nữa.`,
+                'Cấp lại'
+            );
+            if (!ok) return;
+        }
 
         btn.disabled = true;
         try {
@@ -194,8 +320,7 @@
     const onCreate = async (form) => {
         const body = {
             username: form.elements.namedItem('username').value.trim(),
-            fullName: form.elements.namedItem('fullName').value.trim(),
-            role: form.elements.namedItem('role').value
+            fullName: form.elements.namedItem('fullName').value.trim()
         };
 
         try {
@@ -225,7 +350,18 @@
         }
 
         const actionBtn = e.target.closest?.('[data-action]');
-        if (actionBtn) return onAction(actionBtn);
+        if (actionBtn) {
+            if (actionBtn.dataset.action === 'open-roles') {
+                const account = accounts.find((a) => String(a.id) === actionBtn.dataset.id);
+                if (account) openRoleDialog(account);
+                return;
+            }
+            if (actionBtn.dataset.action === 'close-roles') {
+                closeRoleDialog();
+                return;
+            }
+            return onAction(actionBtn);
+        }
 
         if (e.target.closest?.('#tempCopy')) {
             navigator.clipboard?.writeText(el('tempValue').textContent);
@@ -239,6 +375,10 @@
         if (e.target.id === 'createForm') {
             e.preventDefault();
             return onCreate(e.target);
+        }
+        if (e.target.id === 'accRoleForm') {
+            e.preventDefault();
+            return saveRoles(e.target);
         }
         if (e.target.id === 'accFilter') e.preventDefault();
     };

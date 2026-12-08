@@ -24,6 +24,8 @@ public static class AuditActionLabels
         (AuditAction.UnlockAccount, "Mở khóa tài khoản"),
         (AuditAction.ResetPassword, "Reset mật khẩu"),
         (AuditAction.ChangePassword, "Thay đổi mật khẩu"),
+        (AuditAction.GrantRole, "Cấp vai trò"),
+        (AuditAction.RevokeRole, "Xóa vai trò"),
         (AuditAction.CreateApartmentProfile, "Tạo hồ sơ căn hộ"),
         (AuditAction.UpdateApartmentProfile, "Cập nhật hồ sơ căn hộ"),
         (AuditAction.UpdateApartmentStatus, "Đổi trạng thái căn hộ"),

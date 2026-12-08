@@ -1,9 +1,10 @@
 (() => {
-    // Báo cáo thu chi: gom theo ngày xác nhận thu ở server; không vẽ biểu đồ.
+    // Báo cáo thu chi: gom theo ngày xác nhận thu ở server; biểu đồ vẽ bằng Chart.js từ dữ liệu trang hiện tại.
     const rootId = 'incomeReport';
     let bound = false;
     let mountedRoot = null;
     let rootObserver = null;
+    let lastResult = null;
 
     const el = (id) => document.getElementById(id);
     const inRoot = (node) => Boolean(node && document.getElementById(rootId)?.contains(node));
@@ -94,7 +95,45 @@
         return tr;
     };
 
+    const renderCharts = (result) => {
+        const box = el('irCharts');
+        if (!box) return;
+        const charts = window.BlueMoonCharts;
+        if (!charts || typeof window.Chart === 'undefined') {
+            box.hidden = true;
+            return;
+        }
+
+        const rows = result.rows.items ?? [];
+        const types = result.feeTypes ?? [];
+        const typeTotals = types.map((type) => rows.reduce(
+            (sum, row) => sum + Number(row.byFeeType?.[type] ?? 0), 0));
+        const total = typeTotals.reduce((sum, value) => sum + value, 0);
+        const hasData = rows.length > 0 && total > 0;
+
+        box.hidden = !hasData;
+        if (!hasData) {
+            charts.destroy('irTrendChart');
+            charts.destroy('irTypeChart');
+            return;
+        }
+
+        charts.draw('irTrendChart', charts.bar(
+            rows.map((row) => row.label),
+            rows.map((row) => Number(row.total ?? 0)),
+            'Tổng thu'));
+
+        const labels = types.map((type) => result.feeTypeLabels?.[type] ?? type);
+        const breakdown = labels
+            .map((label, index) => [label, typeTotals[index]])
+            .filter(([, value]) => value > 0);
+        charts.draw('irTypeChart', charts.doughnut(
+            breakdown.map(([label]) => label),
+            breakdown.map(([, value]) => value)));
+    };
+
     const render = (result) => {
+        lastResult = result;
         el('irLoading').hidden = true;
         el('irRange').textContent = `Khoảng báo cáo: từ ${displayDate(result.from)} đến ${displayDate(result.to)}`;
         el('irKyLabel').textContent = result.kyLabel;
@@ -107,6 +146,7 @@
         el('irEmpty').hidden = result.rows.total > 0;
         el('irContent').hidden = result.rows.total === 0;
         el('irPager').hidden = result.rows.total === 0;
+        renderCharts(result);
 
         const page = result.rows.page;
         const totalPages = Math.max(1, Math.ceil(result.rows.total / result.rows.pageSize));
@@ -212,7 +252,11 @@
 
     const init = () => {
         const root = el(rootId);
-        if (!root) return;
+        if (!root) {
+            window.BlueMoonCharts?.destroy('irTrendChart');
+            window.BlueMoonCharts?.destroy('irTypeChart');
+            return;
+        }
         if (root !== mountedRoot) {
             mountedRoot = root;
             const kySelect = filterForm().elements.namedItem('ky');
@@ -242,5 +286,8 @@
     if (window.Blazor?.addEventListener) {
         window.Blazor.addEventListener('enhancedload', init);
     }
+    window.addEventListener('bluemoon:themechange', () => {
+        if (lastResult && el(rootId)) renderCharts(lastResult);
+    });
     observeRootChanges();
 })();

@@ -1,7 +1,7 @@
 /* Trang Khoản thu và đơn giá: phần riêng cho chế độ giá theo loại căn hộ. */
 
 #fee-items-page {
-    --field-border: #d1d5db;
+    --field-border: var(--border);
 }
 
 #fee-items-page [hidden] {
@@ -13,7 +13,7 @@
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    border-radius: 10px;
+    border-radius: var(--radius-control);
 }
 
 /* Khung ba giá theo loại: cùng màu viền/bo góc với ô input, và luôn xuống dòng riêng. */
@@ -27,16 +27,16 @@
     gap: 10px 14px;
     margin: 2px 0 0;
     padding: 10px 14px 12px;
-    background: #fff;
+    background: var(--card);
     border: 1px solid var(--field-border);
-    border-radius: 10px;
+    border-radius: var(--radius-control);
 }
 
 #fee-items-page .fee-type-rate-group legend {
     padding: 0 6px;
     font-size: 13px;
     font-weight: 600;
-    color: #374151;
+    color: var(--text);
 }
 
 #fee-items-page .fee-type-rate-group label,
@@ -57,12 +57,13 @@
     padding: 8px 10px;
     font-size: 14px;
     border: 1px solid var(--field-border);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
 }
 
 #fee-items-page .fee-type-rate-group input:focus {
-    border-color: #1861ac;
+    border-color: var(--primary);
     outline: none;
+    box-shadow: var(--focus);
 }
 
 #fee-items-page .fee-type-rate-group .muted {

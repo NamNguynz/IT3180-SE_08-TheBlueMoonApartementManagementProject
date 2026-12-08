@@ -184,12 +184,13 @@
                     id: apartment.household.id,
                     householdNumber: apartment.household.householdNumber,
                     apartmentCode: apartment.code,
-                    building: apartment.building,
+                    building: apartment.buildingName ?? '',
                     currentResidents: apartment.household.residents.filter(isCurrent).length
                 }));
             renderHouseholds();
             if (keepSelection && residency) await selectHousehold(residency.householdId);
-        } catch {
+        } catch (error) {
+            console.error('Không tải được danh sách hộ gia đình.', error);
             $('#rcListLoading').hidden = true;
             showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
         }
@@ -210,7 +211,8 @@
             $('#rcAlert').hidden = true;
             renderResidency();
             renderHouseholds();
-        } catch {
+        } catch (error) {
+            console.error('Không tải được biến động của hộ.', error);
             showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
         }
     };
@@ -381,7 +383,8 @@
             await loadHouseholds(false);
             renderResidency();
             showAlert(`Đã ghi nhận: ${typeLabel(type)}.`, true);
-        } catch {
+        } catch (error) {
+            console.error('Không ghi nhận được biến động.', error);
             showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.', false, '#rcDialogAlert');
         } finally {
             button.disabled = false;

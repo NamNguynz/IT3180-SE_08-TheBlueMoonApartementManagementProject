@@ -80,12 +80,6 @@ namespace BlueMoonApartementManagementConsole.BackEnd.Services
             if (verify == PasswordVerificationResult.SuccessRehashNeeded)
                 user.PasswordHash = hasher.HashPassword(user, request.Password);
 
-            if (user.Role != request.Role)
-            {
-                await audit.LogAsync(AuditAction.LoginFailed, user.Username, user.Id, detail: $"Sai tư cách đăng nhập: chọn {request.Role}");
-                return new(LoginStatus.InvalidCredentials);
-            }
-
             user.FailedAttempts = 0;
             user.LockedUntil = null;
             await users.SaveChangesAsync(ct);
@@ -118,7 +112,8 @@ namespace BlueMoonApartementManagementConsole.BackEnd.Services
             if (!PasswordRules.HasValidLength(request.Password))
                 return new(RegisterStatus.InvalidPassword);
 
-            if (!Enum.IsDefined(request.Role))
+            // Tự đăng ký chỉ tạo được Cư dân; BQT/Kế toán do Ban quản trị cấp trong cây quyền.
+            if (request.Role is { } requestedRole && requestedRole != UserRole.CU_DAN)
                 return new(RegisterStatus.InvalidRole);
 
             if (await users.UsernameExistsAsync(username, ct))
@@ -128,12 +123,11 @@ namespace BlueMoonApartementManagementConsole.BackEnd.Services
             {
                 Username = username,
                 FullName = fullName,
-                Role = request.Role,
-                // Cư dân được xác nhận ngay; BQT và kế toán chờ BQT khác duyệt
-                Status = request.Role == UserRole.CU_DAN
-                    ? UserStatus.Approved
-                    : UserStatus.PendingApproval
+                Role = UserRole.CU_DAN,
+                // Cư dân được xác nhận ngay, không cần BQT duyệt
+                Status = UserStatus.Approved
             };
+            user.AddRole(UserRole.CU_DAN);
             user.PasswordHash = hasher.HashPassword(user, request.Password);
 
             try
@@ -163,7 +157,7 @@ namespace BlueMoonApartementManagementConsole.BackEnd.Services
             // Kiểm tra quyền trên dữ liệu thật, không chỉ dựa vào claim trong cookie
             var approver = await users.GetByIdAsync(approverId, ct);
             if (approver is null || !approver.IsActive
-                || approver.Role != UserRole.BQT || approver.Status != UserStatus.Approved)
+                || !approver.HasRole(UserRole.BQT) || approver.Status != UserStatus.Approved)
                 return ApproveStatus.NotAuthorized;
 
             if (approverId == userId)

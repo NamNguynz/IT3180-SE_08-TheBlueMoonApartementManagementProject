@@ -14,6 +14,8 @@
         UnlockAccount,
         ResetPassword,
         ChangePassword,
+        GrantRole,
+        RevokeRole,
         CreateApartmentProfile,
         UpdateApartmentProfile,
         UpdateApartmentStatus,

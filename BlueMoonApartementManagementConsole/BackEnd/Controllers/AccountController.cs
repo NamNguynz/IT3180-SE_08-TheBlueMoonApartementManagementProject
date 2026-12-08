@@ -21,6 +21,14 @@ public class AccountController(IAccountManagementService accounts) : ControllerB
     public async Task<IActionResult> Create([FromBody] CreateAccountRequest req, CancellationToken ct) =>
         ToResult(await accounts.CreateAsync(ActorId, req, ct));
 
+    [HttpPost("{id:int}/cap-quyen")]
+    public async Task<IActionResult> GrantRole(int id, [FromBody] GrantRoleRequest req, CancellationToken ct) =>
+        ToResult(await accounts.GrantRoleAsync(ActorId, id, req.Role, ct));
+
+    [HttpPost("{id:int}/xoa-quyen")]
+    public async Task<IActionResult> RevokeRole(int id, [FromBody] GrantRoleRequest req, CancellationToken ct) =>
+        ToResult(await accounts.RevokeRoleAsync(ActorId, id, req.Role, ct));
+
     [HttpPost("{id:int}/vo-hieu-hoa")]
     public async Task<IActionResult> Disable(int id, CancellationToken ct) =>
         ToResult(await accounts.SetActiveAsync(ActorId, id, false, ct));

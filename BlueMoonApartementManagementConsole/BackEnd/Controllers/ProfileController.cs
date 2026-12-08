@@ -47,4 +47,49 @@ public class ProfileController(IAccountManagementService accounts, IAppUserRepo 
 
         return NoContent();
     }
+
+    /// <summary>BQT/Kế toán tự cộng vai trò Cư dân vào chính tài khoản đang đăng nhập.</summary>
+    [HttpPost("them-cu-dan")]
+    public async Task<IActionResult> AddResidentRole(CancellationToken ct)
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var r = await accounts.AddResidentRoleAsync(userId, ct);
+        if (r.Status == ManageStatus.Success) return NoContent();
+
+        return r.Status switch
+        {
+            ManageStatus.Conflict => Conflict(new ApiError("CONFLICT", r.Message ?? "Tài khoản đã có vai trò Cư dân.")),
+            ManageStatus.NotFound => NotFound(new ApiError("NOT_FOUND", "Không tìm thấy tài khoản.")),
+            ManageStatus.Forbidden => StatusCode(StatusCodes.Status403Forbidden,
+                new ApiError("FORBIDDEN", "Chỉ Ban quản trị hoặc Kế toán mới thêm được vai trò Cư dân.")),
+            _ => BadRequest(new ApiError("INVALID", r.Message ?? "Không thêm được vai trò Cư dân."))
+        };
+    }
+
+    /// <summary>Đổi vai trò đang dùng trong phiên hiện tại; không thay đổi danh sách vai trò được cấp.</summary>
+    [HttpPost("doi-vai-tro")]
+    public async Task<IActionResult> SwitchRole([FromBody] SwitchRoleRequest req, CancellationToken ct)
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var user = await users.GetByIdAsync(userId, ct);
+        if (user is null) return NotFound(new ApiError("NOT_FOUND", "Không tìm thấy tài khoản."));
+
+        var available = user.RoleList;
+        if (!available.Contains(req.Role))
+            return BadRequest(new ApiError("ROLE_NOT_AVAILABLE", "Tài khoản không có vai trò này."));
+
+        var claims = User.Claims
+            .Where(c => c.Type is not (ClaimTypes.Role or "active_role" or "available_roles"))
+            .ToList();
+        claims.Add(new Claim(ClaimTypes.Role, req.Role.ToString()));
+        claims.Add(new Claim("active_role", req.Role.ToString()));
+        claims.Add(new Claim("available_roles", string.Join(",", available)));
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
+            new AuthenticationProperties { IsPersistent = false });
+
+        return Ok(new { role = req.Role.ToString() });
+    }
 }

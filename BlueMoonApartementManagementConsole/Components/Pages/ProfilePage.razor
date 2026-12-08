@@ -2,16 +2,23 @@
 @attribute [Authorize]
 @layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
 
+@using System.Globalization
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.DependencyInjection
+@using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts
 @using BlueMoonApartementManagementConsole.Components.Layout
+
+@inject IServiceScopeFactory ScopeFactory
 
 <PageTitle>Hồ sơ cá nhân - Bluemoon</PageTitle>
 
-<section class="page">
+<section class="page profile-page">
     <div class="page-head">
         <h1>Hồ sơ cá nhân</h1>
+        <p class="muted">Xem thông tin tài khoản, vai trò được cấp và đổi mật khẩu đăng nhập.</p>
     </div>
 
     @if (_mustChange)
@@ -21,44 +28,128 @@
         </div>
     }
 
-    <div class="card-box profile-info">
-        <div><span class="muted">Tài khoản:</span> <strong>@_username</strong></div>
-        <div><span class="muted">Họ tên:</span> <strong>@_displayName</strong></div>
-        <div><span class="muted">Vai trò:</span> <strong>@_roleLabel</strong></div>
+    <section class="profile-hero" aria-label="Thông tin tài khoản">
+        <div class="profile-avatar" aria-hidden="true">@_initials</div>
+        <div class="profile-identity">
+            <h2 class="profile-name">@_displayName</h2>
+            <p class="profile-username">@@@_username</p>
+            <div class="role-badges">
+                @foreach (var role in _roles)
+                {
+                    <span class="badge @(role == _activeRole ? "badge-ok" : "badge-muted")">@DashboardLayout.RoleLabel(role)</span>
+                }
+            </div>
+        </div>
+    </section>
+
+    <div class="profile-grid">
+        <section class="card-box" aria-labelledby="profileInfoTitle">
+            <h2 id="profileInfoTitle" class="card-title">Thông tin cá nhân</h2>
+            <div class="info-list">
+                <div class="info-row">
+                    <span class="info-label">Tên đăng nhập</span>
+                    <span class="info-value">@_username</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Họ và tên</span>
+                    <span class="info-value">@_displayName</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Vai trò đang dùng</span>
+                    <span class="info-value">@DashboardLayout.RoleLabel(_activeRole)</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Ngày tạo</span>
+                    <span class="info-value">@_createdAtText</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Trạng thái</span>
+                    <span class="info-value"><span class="badge badge-ok">Đang hoạt động</span></span>
+                </div>
+            </div>
+        </section>
+
+        <section class="card-box tab-card" aria-label="Cài đặt tài khoản">
+            <div class="tabs" role="tablist">
+                <button type="button" class="tab-button is-active" role="tab" id="tabInfoBtn"
+                        aria-selected="true" aria-controls="tabInfo" data-profile-tab="tabInfo">
+                    Thông tin cá nhân
+                </button>
+                <button type="button" class="tab-button" role="tab" id="tabPasswordBtn"
+                        aria-selected="false" aria-controls="tabPassword" data-profile-tab="tabPassword">
+                    Đổi mật khẩu
+                </button>
+            </div>
+
+            <div class="tab-panel is-active" id="tabInfo" role="tabpanel" aria-labelledby="tabInfoBtn">
+                <form class="pw-form" onsubmit="return false">
+                    <label>
+                        Họ và tên
+                        <input type="text" class="readonly-input" value="@_displayName" readonly
+                               aria-readonly="true" />
+                    </label>
+                    <p class="form-note">Họ và tên do Ban quản trị cập nhật. Liên hệ Ban quản trị nếu cần thay đổi.</p>
+
+                    <label>
+                        Tên đăng nhập
+                        <input type="text" class="readonly-input" value="@_username" readonly aria-readonly="true" />
+                    </label>
+                    <p class="form-note">Tên đăng nhập không thể thay đổi sau khi tài khoản được tạo.</p>
+                </form>
+            </div>
+
+            <div class="tab-panel" id="tabPassword" role="tabpanel" aria-labelledby="tabPasswordBtn">
+                <form id="passwordForm" class="pw-form">
+                    <input type="text" name="username" autocomplete="username" value="@_username" hidden />
+                    <div id="pwAlert" class="alert" role="alert" hidden></div>
+
+                    <label>
+                        Mật khẩu hiện tại
+                        <input type="password" name="current" autocomplete="current-password" required />
+                    </label>
+                    <label>
+                        Mật khẩu mới (tối thiểu 8 ký tự)
+                        <input type="password" name="next" autocomplete="new-password" minlength="8" maxlength="100" required />
+                    </label>
+                    <label>
+                        Nhập lại mật khẩu mới
+                        <input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="100" required />
+                    </label>
+
+                    <button type="submit" class="btn-primary">Đổi mật khẩu</button>
+                </form>
+            </div>
+        </section>
     </div>
 
-    <div class="card-box">
-        <h2 class="card-title">Đổi mật khẩu</h2>
-        <form id="passwordForm" class="pw-form">
-            <input type="text" name="username" autocomplete="username" value="@_username" hidden />
-            <div id="pwAlert" class="alert" role="alert" hidden></div>
-
-            <label>
-                Mật khẩu hiện tại
-                <input type="password" name="current" autocomplete="current-password" required />
-            </label>
-            <label>
-                Mật khẩu mới (tối thiểu 8 ký tự)
-                <input type="password" name="next" autocomplete="new-password" minlength="8" maxlength="100" required />
-            </label>
-            <label>
-                Nhập lại mật khẩu mới
-                <input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="100" required />
-            </label>
-
-            <button type="submit" class="btn-approve">Đổi mật khẩu</button>
-        </form>
-    </div>
+    @if (_canAddResident)
+    {
+        <section class="card-box" aria-labelledby="addResidentTitle">
+            <h2 id="addResidentTitle" class="card-title">Thêm vai trò Cư dân</h2>
+            <p class="muted small">
+                Bạn đang là Ban quản trị/Kế toán. Có thể cộng thêm vai trò Cư dân vào chính tài khoản này
+                để dùng các chức năng dành cho cư dân mà không cần tài khoản khác.
+            </p>
+            <div id="profileAlert" class="alert" role="alert" hidden></div>
+            <button type="button" id="addResidentRole" class="btn-primary">Thêm vai trò Cư dân cho tôi</button>
+        </section>
+    }
 </section>
 
-<script src="js/profile.js"></script>
+<script src="js/profile.js?v=4"></script>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
+    private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
+
     private string _username = string.Empty;
     private string _displayName = "Unnamed";
-    private string _roleLabel = string.Empty;
+    private string _initials = "?";
+    private string _activeRole = string.Empty;
+    private string _createdAtText = "—";
+    private List<string> _roles = new();
+    private bool _canAddResident;
     private bool _mustChange;
 
     protected override async Task OnInitializedAsync()
@@ -69,9 +160,40 @@
         _username = user.Identity?.Name ?? string.Empty;
 
         var fullName = user.FindFirst("full_name")?.Value;
-        _displayName = string.IsNullOrWhiteSpace(fullName) ? "Unnamed" : fullName;
+        _displayName = string.IsNullOrWhiteSpace(fullName) ? _username : fullName;
+        _initials = Initials(_displayName);
 
-        _roleLabel = DashboardLayout.RoleLabel(user.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty);
+        _activeRole = user.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;
+        _roles = (user.FindFirst("available_roles")?.Value ?? _activeRole)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .OrderByDescending(role => role switch
+            {
+                "BQT" => 3,
+                "KE_TOAN" => 2,
+                _ => 1
+            })
+            .ToList();
+        _canAddResident = (_roles.Contains("BQT") || _roles.Contains("KE_TOAN"))
+                          && !_roles.Contains("CU_DAN");
         _mustChange = user.FindFirst("must_change_password")?.Value == "1";
+
+        // Dùng scope riêng: layout và trang chạy OnInitializedAsync song song, không dùng chung DbContext scoped.
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var createdAt = await db.Users.AsNoTracking()
+            .Where(u => u.Username == _username)
+            .Select(u => (DateTimeOffset?)u.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (createdAt.HasValue)
+            _createdAtText = createdAt.Value.ToLocalTime().ToString("dd/MM/yyyy", Vi);
+    }
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        if (parts.Length == 1) return parts[0][..1].ToUpperInvariant();
+        return string.Concat(parts[0][..1], parts[^1][..1]).ToUpperInvariant();
     }
 }

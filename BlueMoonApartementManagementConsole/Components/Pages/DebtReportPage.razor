@@ -10,7 +10,7 @@
 <PageTitle>Báo cáo thu và công nợ - Bluemoon</PageTitle>
 
 <HeadContent>
-    <link rel="stylesheet" href="css/reports.css" />
+    <link rel="stylesheet" href="css/reports.css?v=4" />
 </HeadContent>
 
 @* PBI-022/PBI-044: số liệu lấy từ /api/bao-cao/thu-cong-no, màn hình và Excel dùng chung service. *@
@@ -71,6 +71,27 @@
             <div class="card-box"><span class="muted small">Thực thu</span><strong id="drPaid">–</strong></div>
             <div class="card-box"><span class="muted small">Công nợ</span><strong id="drRemaining">–</strong></div>
             <div class="card-box"><span class="muted small">Số hộ còn nợ</span><strong id="drOwedHouseholds">–</strong></div>
+        </div>
+
+        <div id="drCharts" class="rp-charts" hidden>
+            <div class="chart-card">
+                <div class="chart-head">
+                    <h2>Tỷ lệ đã thu / còn nợ</h2>
+                    <span class="muted">Toàn kỳ đang lọc</span>
+                </div>
+                <div class="chart-body">
+                    <canvas id="drPaidChart" aria-label="Biểu đồ tỷ lệ đã thu và còn nợ" role="img"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-head">
+                    <h2>Công nợ theo tòa nhà</h2>
+                    <span class="muted">Theo trang đang xem</span>
+                </div>
+                <div class="chart-body">
+                    <canvas id="drBuildingChart" aria-label="Biểu đồ công nợ theo tòa nhà" role="img"></canvas>
+                </div>
+            </div>
         </div>
 
         <div id="drLoading" class="empty-state">Đang tổng hợp báo cáo...</div>

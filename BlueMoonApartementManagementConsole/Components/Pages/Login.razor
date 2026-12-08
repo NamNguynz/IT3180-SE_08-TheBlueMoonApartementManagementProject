@@ -18,8 +18,8 @@
 <PageTitle>@(IsRegisterMode ? "Đăng ký" : "Đăng nhập") - Bluemoon</PageTitle>
 
 <header class="auth-header">
-    <h1>Bluemoon</h1>
-    <p class="auth-subtitle">Hệ thống quản lý chung cư</p>
+    <h1>BlueMoon Residence</h1>
+    <p class="auth-subtitle">Đăng nhập vào cổng dịch vụ trực tuyến</p>
 </header>
 
 @if (!IsRegisterMode)
@@ -33,23 +33,14 @@
         }
 
         <div class="form-group">
-            <label for="role">Tư cách đăng nhập</label>
-            <InputSelect id="role" @bind-Value="Input.Role">
-                <option value="@UserRole.CU_DAN">Cư dân</option>
-                <option value="@UserRole.KE_TOAN">Kế toán</option>
-                <option value="@UserRole.BQT">Ban quản trị</option>
-            </InputSelect>
-        </div>
-
-        <div class="form-group">
-            <label for="username">Tài khoản</label>
+            <label for="username">Tên Đăng Nhập</label>
             <InputText id="username" @bind-Value="Input.Username"
                        autocomplete="username" maxlength="50" />
             <ValidationMessage For="() => Input.Username" class="field-error" />
         </div>
 
         <div class="form-group">
-            <label for="password">Mật khẩu</label>
+            <label for="password">Mật Khẩu</label>
             <InputText id="password" type="password" @bind-Value="Input.Password"
                        autocomplete="current-password" />
             <ValidationMessage For="() => Input.Password" class="field-error" />
@@ -83,7 +74,7 @@ else
         </div>
 
         <div class="form-group">
-            <label for="regUsername">Tài khoản</label>
+            <label for="regUsername">Tên đăng nhập</label>
             <InputText id="regUsername" @bind-Value="RegInput.Username"
                        autocomplete="username" maxlength="50" />
             <ValidationMessage For="() => RegInput.Username" class="field-error" />
@@ -94,15 +85,6 @@ else
             <InputText id="regPassword" type="password" @bind-Value="RegInput.Password"
                        autocomplete="new-password" />
             <ValidationMessage For="() => RegInput.Password" class="field-error" />
-        </div>
-
-        <div class="form-group">
-            <label for="regRole">Vai trò</label>
-            <InputSelect id="regRole" @bind-Value="RegInput.Role">
-                <option value="@UserRole.CU_DAN">Cư dân</option>
-                <option value="@UserRole.KE_TOAN">Kế toán</option>
-                <option value="@UserRole.BQT">Ban quản trị</option>
-            </InputSelect>
         </div>
 
         <button type="submit" class="btn-primary">Đăng ký</button>
@@ -133,7 +115,7 @@ else
         _error = null;
 
         var result = await Auth.LoginAsync(
-            new LoginRequest(Input.Username.Trim(), Input.Password, Input.Role));
+            new LoginRequest(Input.Username.Trim(), Input.Password));
 
         if (result.Status != LoginStatus.Success)
         {
@@ -148,12 +130,16 @@ else
         }
 
         var user = result.User!;
+        var available = user.RoleList;
+        var active = AppUserEntity.StrongestRole(available);
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.Username),
             new("full_name", user.FullName),
-            new(ClaimTypes.Role, user.Role.ToString()),
+            new(ClaimTypes.Role, active.ToString()),
+            new("active_role", active.ToString()),
+            new("available_roles", string.Join(",", available)),
             new(AppClaimTypes.SecurityStamp, user.SecurityStamp)
         };
 
@@ -173,16 +159,13 @@ else
         _regError = null;
         _regSuccess = null;
 
-        var role = RegInput.Role;
         var result = await Auth.RegisterAsync(new RegisterRequest(
-            RegInput.Username, RegInput.Password, RegInput.FullName, RegInput.Role));
+            RegInput.Username, RegInput.Password, RegInput.FullName, UserRole.CU_DAN));
 
         if (result.Status == RegisterStatus.Success)
         {
             RegInput = new();
-            _regSuccess = result.User!.Status == UserStatus.PendingApproval
-                ? "Đăng ký thành công. Tài khoản cần được Ban quản trị khác xác nhận trước khi đăng nhập."
-                : "Đăng ký thành công. Bạn có thể đăng nhập ngay.";
+            _regSuccess = "Đăng ký thành công. Bạn có thể đăng nhập ngay bằng vai trò Cư dân.";
             return;
         }
 
@@ -215,6 +198,7 @@ else
         [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
         public string Password { get; set; } = string.Empty;
 
+        // Giữ trường này để form cũ không lỗi; đăng nhập không dùng để kiểm tra quyền.
         public UserRole Role { get; set; } = UserRole.CU_DAN;
     }
 
@@ -232,6 +216,6 @@ else
         [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu tối thiểu 8 ký tự.")]
         public string Password { get; set; } = string.Empty;
 
-        public UserRole Role { get; set; }
+        public UserRole Role { get; set; } = UserRole.CU_DAN;
     }
 }

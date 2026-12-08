@@ -51,9 +51,10 @@
     max-height: min(92vh, 960px);
     overflow-y: auto;
     padding: 22px;
-    background: #fff;
-    border-radius: 14px;
-    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-lg);
 }
 
 .pm-dialog h3 {
@@ -82,9 +83,9 @@
     color: var(--muted);
     font-size: 25px;
     line-height: 1;
-    background: #f3f4f6;
+    background: var(--surface-soft);
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
 }
 
@@ -96,7 +97,7 @@
 
 .pm-bill tfoot td {
     font-weight: 700;
-    background: #f9fafb;
+    background: var(--surface-soft);
 }
 
 .pm-form .pm-wide {
@@ -119,10 +120,10 @@
 .pm-confirm {
     margin-bottom: 12px;
     padding: 12px 14px;
-    color: #1e3a8a;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    border-radius: 8px;
+    color: var(--navy);
+    background: var(--info-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
 }
 
 .pm-confirm p {
