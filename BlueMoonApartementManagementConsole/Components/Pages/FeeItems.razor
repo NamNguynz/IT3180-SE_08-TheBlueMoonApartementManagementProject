@@ -5,10 +5,10 @@
 @using Microsoft.AspNetCore.Components.Authorization
 
 <HeadContent>
-    <link rel="stylesheet" href="css/fee-items.css?v=4" />
+    <link rel="stylesheet" href="css/fee-items.css?v=5" />
 </HeadContent>
 
-<div id="fee-items-page" class="page">
+<div id="fee-items-page" class="page" data-fee-tab="BatBuoc">
     <header class="page-head">
         <h1>Khoản thu và đơn giá</h1>
         <p class="muted">Danh mục khoản thu, cơ sở tính và lịch sử đơn giá theo thời điểm hiệu lực.</p>
@@ -16,98 +16,148 @@
 
     <div id="fee-message" class="alert" hidden></div>
 
+    <div class="tabs fee-tabs" role="tablist" aria-label="Loại khoản thu">
+        <button type="button" class="tab-button is-active" role="tab" id="feeTabBatBuoc"
+                aria-selected="true" aria-controls="feePanelBatBuoc" data-fee-tab="BatBuoc">
+            Bắt buộc
+        </button>
+        <button type="button" class="tab-button" role="tab" id="feeTabTuNguyen"
+                aria-selected="false" aria-controls="feePanelTuNguyen" data-fee-tab="TuNguyen">
+            Tự nguyện
+        </button>
+        <button type="button" class="tab-button" role="tab" id="feeTabDichVu"
+                aria-selected="false" aria-controls="feePanelDichVu" data-fee-tab="DichVu">
+            Dịch vụ
+        </button>
+        <button type="button" class="tab-button" role="tab" id="feeTabBaoTri"
+                aria-selected="false" aria-controls="feePanelBaoTri" data-fee-tab="BaoTriRieng">
+            Bảo trì riêng
+        </button>
+    </div>
+
     <AuthorizeView Policy="QuanTriHeThong" Context="auth">
         <Authorized>
             <section id="fee-create-section" class="card-box">
-                <h2>Thêm khoản thu</h2>
-                <form id="fee-create-form" class="filter-bar">
-                    <label>Mã khoản thu
-                        <input name="code" required maxlength="30" placeholder="VD: PHI_DICH_VU" />
-                    </label>
-                    <label>Tên khoản thu
-                        <input name="name" required maxlength="100" />
-                    </label>
-                    <label>Loại
-                        <select name="feeType" required>
-                            <option value="BatBuoc">Bắt buộc</option>
-                            <option value="TuNguyen">Tự nguyện</option>
-                            <option value="BaoTriRieng" disabled>Bảo trì riêng (chưa khả dụng)</option>
-                        </select>
-                    </label>
-                    <label>Phạm vi
-                        <select name="feeScope" required>
-                            <option value="Chung">Toàn chung cư</option>
-                            <option value="ChiDinh">Chỉ định hộ</option>
-                        </select>
-                    </label>
-                    <label>Chu kỳ
-                        <select name="feeCycle" required>
-                            <option value="MotLan">Một lần</option>
-                            <option value="Thang">Hàng tháng</option>
-                            <option value="Nam">Hàng năm</option>
-                        </select>
-                    </label>
-                    <label>Cơ sở tính
-                        <select name="calculationBasis" required>
-                            <option value="DienTich">Diện tích căn hộ</option>
-                            <option value="NhanKhau">Số nhân khẩu</option>
-                            <option value="Ho">Theo hộ</option>
-                            <option value="CoDinh">Cố định</option>
-                        </select>
-                    </label>
-                    <label>Đơn vị tính
-                        <input name="unit" required maxlength="20" placeholder="VD: m², người, hộ" />
-                    </label>
-                    <label>Cách đặt giá
-                        <select name="rateMode" id="feeRateMode">
-                            <option value="Chung">Giá chung</option>
-                            <option value="TheoLoai">Theo loại căn hộ</option>
-                        </select>
-                    </label>
-                    <label id="feeCommonRateLabel" class="fee-common-rate-label">Đơn giá (đ)
-                        <input name="rate" type="number" min="0" step="1" required />
-                    </label>
-                    <fieldset id="feeTypeRates" class="fee-type-rate-group" hidden>
-                        <legend>Đơn giá theo loại căn hộ (đ)</legend>
-                        <label>Căn hộ ở
-                            <input name="rate_CanHo" type="number" min="0" step="1" />
+                <div id="feePanelBatBuoc" class="fee-create-panel" role="tabpanel" aria-labelledby="feeTabBatBuoc">
+                    <h2>Thêm khoản thu bắt buộc</h2>
+                    <form id="fee-create-form" class="filter-bar">
+                        <label>Mã khoản thu
+                            <input name="code" required maxlength="30" placeholder="VD: PHI_DICH_VU" />
                         </label>
-                        <label>Kiot
-                            <input name="rate_Kiot" type="number" min="0" step="1" />
+                        <label>Tên khoản thu
+                            <input name="name" required maxlength="100" />
                         </label>
-                        <label>Penthouse
-                            <input name="rate_Penthouse" type="number" min="0" step="1" />
+                        <label>Phạm vi
+                            <select name="feeScope" required>
+                                <option value="Chung">Toàn chung cư</option>
+                                <option value="ChiDinh">Chỉ định hộ</option>
+                            </select>
                         </label>
-                        <p class="muted">Chọn cơ sở tính "Diện tích căn hộ" và khai báo đủ ba giá.</p>
-                    </fieldset>
-                    <label>Hiệu lực từ
-                        <input name="effectiveFrom" type="date" required />
-                    </label>
-                    <label>Hết hiệu lực (không bắt buộc)
-                        <input name="effectiveTo" type="date" />
-                    </label>
-                    <label>Ghi chú
-                        <input name="note" maxlength="500" />
-                    </label>
-                    <div class="filter-actions">
-                        <button type="submit" class="btn-approve">Tạo khoản thu</button>
-                    </div>
-                </form>
+                        <label>Chu kỳ
+                            <select name="feeCycle" required>
+                                <option value="MotLan">Một lần</option>
+                                <option value="Thang">Hàng tháng</option>
+                                <option value="Nam">Hàng năm</option>
+                            </select>
+                        </label>
+                        <label>Cơ sở tính
+                            <select name="calculationBasis" required>
+                                <option value="DienTich">Diện tích căn hộ</option>
+                                <option value="NhanKhau">Số nhân khẩu</option>
+                                <option value="Ho">Theo hộ</option>
+                                <option value="CoDinh">Cố định</option>
+                            </select>
+                        </label>
+                        <label>Đơn vị tính
+                            <input name="unit" required maxlength="20" placeholder="VD: m², người, hộ" />
+                        </label>
+                        <label>Cách đặt giá
+                            <select name="rateMode" id="feeRateMode">
+                                <option value="Chung">Giá chung</option>
+                                <option value="TheoLoai">Theo loại căn hộ</option>
+                            </select>
+                        </label>
+                        <label id="feeCommonRateLabel" class="fee-common-rate-label">Đơn giá (đ)
+                            <input name="rate" type="number" min="0" step="1" required />
+                        </label>
+                        <fieldset id="feeTypeRates" class="fee-type-rate-group" hidden>
+                            <legend>Đơn giá theo loại căn hộ (đ)</legend>
+                            <label>Căn hộ ở
+                                <input name="rate_CanHo" type="number" min="0" step="1" />
+                            </label>
+                            <label>Kiot
+                                <input name="rate_Kiot" type="number" min="0" step="1" />
+                            </label>
+                            <label>Penthouse
+                                <input name="rate_Penthouse" type="number" min="0" step="1" />
+                            </label>
+                            <p class="muted">Chọn cơ sở tính "Diện tích căn hộ" và khai báo đủ ba giá.</p>
+                        </fieldset>
+                        <label>Hiệu lực từ
+                            <input name="effectiveFrom" type="date" required />
+                        </label>
+                        <label>Hết hiệu lực (không bắt buộc)
+                            <input name="effectiveTo" type="date" />
+                        </label>
+                        <label>Ghi chú
+                            <input name="note" maxlength="500" />
+                        </label>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn-approve">Tạo khoản thu</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="feePanelTuNguyen" class="fee-create-panel" role="tabpanel" aria-labelledby="feeTabTuNguyen" hidden>
+                    <h2>Thêm khoản thu tự nguyện</h2>
+                    <form id="fee-volunteer-form" class="filter-bar">
+                        <label>Mã khoản thu
+                            <input name="code" required maxlength="30" placeholder="VD: QUY_TU_THIEN" />
+                        </label>
+                        <label>Tên khoản thu
+                            <input name="name" required maxlength="100" placeholder="VD: Quỹ từ thiện" />
+                        </label>
+                        <label>Chu kỳ
+                            <select name="feeCycle" required>
+                                <option value="MotLan">Một lần</option>
+                                <option value="Thang">Hàng tháng</option>
+                                <option value="Nam">Hàng năm</option>
+                            </select>
+                        </label>
+                        <label>Hiệu lực từ
+                            <input name="effectiveFrom" type="date" required />
+                        </label>
+                        <label>Hết hiệu lực (không bắt buộc)
+                            <input name="effectiveTo" type="date" />
+                        </label>
+                        <label>Ghi chú
+                            <input name="note" maxlength="500" />
+                        </label>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn-approve">Tạo khoản thu</button>
+                        </div>
+                    </form>
+                    <p class="muted small">Khoản tự nguyện áp dụng toàn chung cư, không có đơn giá và không đưa vào kỳ thu.</p>
+                </div>
+
+                <div id="feePanelDichVu" class="fee-create-panel" role="tabpanel" aria-labelledby="feeTabDichVu" hidden>
+                    <h2>Khoản thu dịch vụ</h2>
+                    <p class="muted">Chưa phát triển ở phiên bản này.</p>
+                </div>
+
+                <div id="feePanelBaoTri" class="fee-create-panel" role="tabpanel" aria-labelledby="feeTabBaoTri" hidden>
+                    <h2>Khoản thu bảo trì riêng</h2>
+                    <p class="muted">Chưa phát triển ở phiên bản này.</p>
+                </div>
             </section>
         </Authorized>
     </AuthorizeView>
 
     <div class="filter-bar">
-        <select id="fee-filter-type" aria-label="Lọc theo loại">
-            <option value="">Tất cả loại</option>
-            <option value="BatBuoc">Bắt buộc</option>
-            <option value="TuNguyen">Tự nguyện</option>
-            <option value="BaoTriRieng">Bảo trì riêng</option>
-        </select>
         <input id="fee-filter-text" type="search" placeholder="Tìm theo mã hoặc tên" aria-label="Tìm kiếm" />
     </div>
 
-    <div class="card-box">
+    <div id="feeTableWrap" class="card-box">
         <div class="fee-table-scroll">
             <table class="data-table">
                 <thead>
@@ -127,8 +177,30 @@
                 <tbody id="fee-items-body"></tbody>
             </table>
         </div>
-        <p id="fee-empty" class="muted" hidden>Chưa có khoản thu nào.</p>
     </div>
+
+    <div id="feeVolunteerWrap" class="card-box" hidden>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Mã</th>
+                        <th>Tên khoản thu</th>
+                        <th>Chu kỳ</th>
+                        <th>Hiệu lực</th>
+                        <th>Ghi chú</th>
+                    </tr>
+                </thead>
+                <tbody id="fee-volunteer-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="feeTabEmpty" class="card-box fee-tab-empty" hidden>
+        <p class="muted">Chưa phát triển ở phiên bản này.</p>
+    </div>
+
+    <p id="fee-empty" class="muted" hidden>Chưa có khoản thu nào.</p>
 
     <nav id="feePager" class="pager" aria-label="Phân trang khoản thu" hidden>
         <label class="page-size">Hiển thị

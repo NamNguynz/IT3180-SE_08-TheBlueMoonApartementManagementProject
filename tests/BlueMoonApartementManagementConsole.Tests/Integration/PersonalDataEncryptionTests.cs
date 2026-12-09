@@ -68,7 +68,8 @@ public class PersonalDataEncryptionTests(BlueMoonAppFactory factory) : IClassFix
         IdentityNumber = cccd,
         IdentityIssuedAt = new DateTimeOffset(2021, 4, 1, 0, 0, 0, TimeSpan.Zero),
         IdentityIssuePlace = "Cục Cảnh sát QLHC về TTXH",
-        PreviousResidence = "Số 1 phố Giả Định, Hà Nội"
+        PreviousResidence = "Số 1 phố Giả Định, Hà Nội",
+        Relationship = ResidentRelationship.ChuHo
     };
 
     private async Task<HttpClient> AdminClientAsync()
@@ -106,7 +107,6 @@ public class PersonalDataEncryptionTests(BlueMoonAppFactory factory) : IClassFix
     private CreateHouseholdRequest NewHousehold(string suffix, params ResidentProfileRequest[] residents) => new()
     {
         HouseholdNumber = _prefix + suffix,
-        HeadName = "Nguyễn Văn Thử",
         HouseNumber = "P" + suffix,
         RegisteredAt = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
         Residents = [.. residents]
@@ -214,7 +214,6 @@ public class PersonalDataEncryptionTests(BlueMoonAppFactory factory) : IClassFix
         var update = new UpdateHouseholdRequest
         {
             HouseholdNumber = household.HouseholdNumber,
-            HeadName = household.HeadName,
             HouseNumber = household.HouseNumber,
             RegisteredAt = household.RegisteredAt,
             Residents = [Resident(cccd, residentId, religion: "Phật giáo")]
@@ -299,7 +298,6 @@ public class PersonalDataEncryptionTests(BlueMoonAppFactory factory) : IClassFix
         var update = new UpdateHouseholdRequest
         {
             HouseholdNumber = household.HouseholdNumber,
-            HeadName = household.HeadName,
             HouseNumber = household.HouseNumber,
             RegisteredAt = household.RegisteredAt,
             Residents = [Resident(cccd, household.Residents.Single().Id, religion: "Phật giáo")]

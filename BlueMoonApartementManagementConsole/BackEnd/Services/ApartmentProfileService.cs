@@ -172,14 +172,20 @@ public sealed class ApartmentProfileService(
         if (validation is not null)
             return new(ProfileStatus.Invalid, Message: validation);
 
+        var residents = request.Residents.Select(CreateResident).ToList();
+        var headError = ValidateSingleHead(residents);
+        if (headError is not null)
+            return new(ProfileStatus.Invalid, Message: headError);
+        var head = residents.Single(r => r.Relationship == ResidentRelationship.ChuHo);
+
         var household = new HouseholdEntity
         {
             ApartmentId = apartmentId,
             HouseholdNumber = number,
-            HeadName = NormalizeRequired(request.HeadName),
+            HeadName = head.FullName,
             HouseNumber = NormalizeRequired(request.HouseNumber),
             RegisteredAt = NormalizeDate(request.RegisteredAt),
-            Residents = request.Residents.Select(CreateResident).ToList()
+            Residents = residents
         };
 
         await profiles.AddHouseholdAsync(household, ct);
@@ -211,7 +217,6 @@ public sealed class ApartmentProfileService(
             return new(ProfileStatus.Invalid, Message: validation);
 
         household.HouseholdNumber = number;
-        household.HeadName = NormalizeRequired(request.HeadName);
         household.HouseNumber = NormalizeRequired(request.HouseNumber);
         household.RegisteredAt = NormalizeDate(request.RegisteredAt);
 
@@ -227,6 +232,12 @@ public sealed class ApartmentProfileService(
                 household.Residents.Add(CreateResident(requestResident));
             }
         }
+
+        // Chủ hộ là một nhân khẩu; tên chủ hộ chỉ là bản chụp để báo cáo cũ tiếp tục chạy.
+        var headError = ValidateSingleHead(household.Residents);
+        if (headError is not null)
+            return new(ProfileStatus.Invalid, Message: headError);
+        household.HeadName = household.Residents.Single(r => r.Relationship == ResidentRelationship.ChuHo).FullName;
 
         if (!await SaveWithUniqueConflictHandlingAsync(ct))
             return Conflict<HouseholdProfileResponse>("Số hộ khẩu hoặc số giấy tờ đã tồn tại.");
@@ -320,6 +331,17 @@ public sealed class ApartmentProfileService(
             : null;
     }
 
+    private static string? ValidateSingleHead(IReadOnlyCollection<ResidentEntity> residents)
+    {
+        var heads = residents.Count(r => r.Relationship == ResidentRelationship.ChuHo);
+        return heads switch
+        {
+            0 => "Hộ khẩu phải có một nhân khẩu là chủ hộ.",
+            1 => null,
+            _ => "Hộ khẩu chỉ được có một chủ hộ."
+        };
+    }
+
     private static ProfileOperationResult<T> Conflict<T>(string message) =>
         new(ProfileStatus.Conflict, Message: message);
 
@@ -337,7 +359,8 @@ public sealed class ApartmentProfileService(
         new(resident.Id, resident.FullName, resident.Alias, resident.DateOfBirth, resident.Gender,
             resident.PlaceOfBirth, resident.Hometown, resident.Ethnicity, resident.Religion,
             resident.Occupation, resident.Workplace, resident.IdentityNumber, resident.IdentityIssuedAt,
-            resident.IdentityIssuePlace, resident.PreviousResidence, resident.Notes, resident.ResidenceStatus);
+            resident.IdentityIssuePlace, resident.PreviousResidence, resident.Notes, resident.ResidenceStatus,
+            resident.Relationship);
 
     /// <summary>Dùng chung với ResidentChangeService (chuyển đến, tạm trú) để hai nơi chuẩn hóa nhân khẩu giống nhau.</summary>
     internal static ResidentEntity CreateResident(ResidentProfileRequest request)
@@ -366,6 +389,8 @@ public sealed class ApartmentProfileService(
         resident.IdentityIssuePlace = NormalizeOptional(request.IdentityIssuePlace);
         resident.PreviousResidence = NormalizeOptional(request.PreviousResidence);
         resident.Notes = NormalizeOptional(request.Notes);
+        if (request.Relationship is { } relationship)
+            resident.Relationship = relationship;
     }
 
     private static string NormalizeRequired(string value) => value.Trim();

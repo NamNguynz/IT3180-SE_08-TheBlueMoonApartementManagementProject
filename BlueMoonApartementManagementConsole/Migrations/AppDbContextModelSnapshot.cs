@@ -416,7 +416,6 @@ namespace BlueMoonApartementManagementConsole.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("CalculationBasis")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
@@ -430,6 +429,12 @@ namespace BlueMoonApartementManagementConsole.Migrations
 
                     b.Property<int>("CreatedById")
                         .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date");
 
                     b.Property<string>("FeeCycle")
                         .IsRequired()
@@ -461,7 +466,6 @@ namespace BlueMoonApartementManagementConsole.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.Property<string>("Unit")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
@@ -827,6 +831,13 @@ namespace BlueMoonApartementManagementConsole.Migrations
                     b.Property<string>("PreviousResidence")
                         .HasColumnType("text");
 
+                    b.Property<string>("Relationship")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Khac");
+
                     b.Property<string>("Religion")
                         .HasColumnType("text");
 
@@ -851,6 +862,8 @@ namespace BlueMoonApartementManagementConsole.Migrations
 
                     b.ToTable("residents", null, t =>
                         {
+                            t.HasCheckConstraint("ck_residents_relationship", "\"Relationship\" IN ('ChuHo','VoChong','Con','ChaMe','AnhChiEm','OngBa','Chau','Khac')");
+
                             t.HasCheckConstraint("ck_residents_residence_status", "\"ResidenceStatus\" IN ('ThuongTru','TamTru','TamVang','DaChuyenDi')");
                         });
                 });

@@ -88,6 +88,10 @@
     // Nhân khẩu mới thêm ở form này chưa có tình trạng, coi như đang cư trú.
     const statusLabels = () => Object.fromEntries(
         [...$('#apResidenceStatusLabels').options].map((o) => [o.value, o.textContent.trim()]));
+    // Nhãn quan hệ với chủ hộ lấy từ datalist (trang sinh ra từ ResidentRelationshipLabels.cs)
+    const relationshipLabels = () => Object.fromEntries(
+        [...$('#apRelationshipLabels').options].map((o) => [o.value, o.textContent.trim()]));
+    const currentHead = () => residents.find((resident) => resident.relationship === 'ChuHo');
     // Nhãn/class badge của trạng thái căn hộ lấy từ datalist do Razor sinh ra
     const apartmentStatusLabels = () => Object.fromEntries(
         [...$('#apApartmentStatusLabels').options].map((o) => [o.value, o.textContent.trim()]));
@@ -277,7 +281,6 @@
         $('#householdHint').hidden = Boolean(household);
 
         setFormValue(form, 'householdNumber', household?.householdNumber);
-        setFormValue(form, 'headName', household?.headName);
         setFormValue(form, 'houseNumber', household?.houseNumber ??
             selectedApartment?.code ?? formValue($('#apartmentForm'), 'code'));
         setFormValue(form, 'registeredAt', dateInputValue(household?.registeredAt));
@@ -289,14 +292,24 @@
     const renderResidents = () => {
         const list = $('#residentList');
         const residenceLabels = statusLabels();
+        const relationLabels = relationshipLabels();
         list.replaceChildren(...residents.map((resident, index) => {
             const card = document.createElement('article');
             card.className = 'resident-card';
 
             const info = document.createElement('div');
             info.className = 'resident-card-info';
+            const title = document.createElement('div');
+            title.className = 'resident-card-head';
             const name = document.createElement('strong');
             name.textContent = resident.fullName;
+            title.append(name);
+            if (resident.relationship) {
+                const relation = document.createElement('span');
+                relation.className = resident.relationship === 'ChuHo' ? 'badge badge-ok' : 'badge badge-muted';
+                relation.textContent = relationLabels[resident.relationship] ?? resident.relationship;
+                title.append(relation);
+            }
             const details = document.createElement('span');
             const detailParts = [
                 resident.gender,
@@ -308,7 +321,7 @@
                     : ''
             ].filter(Boolean);
             details.textContent = detailParts.join(' · ');
-            info.append(name, details);
+            info.append(title, details);
 
             const edit = document.createElement('button');
             edit.type = 'button';
@@ -323,6 +336,10 @@
         $('#householdBadge').textContent = householdId
             ? `${currentResidentCount()} nhân khẩu`
             : 'Chưa lập hộ khẩu';
+
+        const head = currentHead();
+        $('#householdHeadLine').hidden = residents.length === 0;
+        $('#householdHeadName').textContent = head ? head.fullName : 'chưa chọn';
     };
 
     const startNewApartment = () => {
@@ -361,8 +378,20 @@
         const form = $('#residentForm');
         form.reset();
         setFormValue(form, 'id', resident?.id);
+
+        // Chỉ một chủ hộ: người khác đang là chủ hộ thì ẩn lựa chọn "Là chủ hộ"
+        // (trừ khi đang sửa chính chủ hộ đó).
+        const relationshipSelect = form.elements.namedItem('relationship');
+        const otherHead = residents.find((item) =>
+            item.relationship === 'ChuHo' && item !== resident);
+        [...relationshipSelect.options].forEach((option) => {
+            const hide = option.value === 'ChuHo' && Boolean(otherHead) && resident?.relationship !== 'ChuHo';
+            option.hidden = hide;
+            option.disabled = hide;
+        });
+
         for (const field of [
-            'fullName', 'alias', 'dateOfBirth', 'gender', 'placeOfBirth', 'hometown',
+            'fullName', 'alias', 'dateOfBirth', 'gender', 'relationship', 'placeOfBirth', 'hometown',
             'ethnicity', 'religion', 'occupation', 'workplace', 'identityNumber',
             'identityIssuedAt', 'identityIssuePlace', 'previousResidence', 'notes'
         ]) {
@@ -370,6 +399,10 @@
             setFormValue(form, field, field === 'dateOfBirth' || field === 'identityIssuedAt'
                 ? dateInputValue(value)
                 : value);
+        }
+        if (!resident) {
+            // Hộ chưa có chủ hộ thì mặc định người mới là chủ hộ; đã có thì mặc định Khác.
+            setFormValue(form, 'relationship', otherHead ? 'Khac' : 'ChuHo');
         }
         $('#residentDialogTitle').textContent = resident ? 'Cập nhật nhân khẩu' : 'Thêm nhân khẩu';
         $('#residentDialog').hidden = false;
@@ -383,6 +416,7 @@
             alias: formValue(form, 'alias').trim() || null,
             dateOfBirth: dateTimeValue(formValue(form, 'dateOfBirth')),
             gender: formValue(form, 'gender'),
+            relationship: formValue(form, 'relationship'),
             placeOfBirth: formValue(form, 'placeOfBirth').trim() || null,
             hometown: formValue(form, 'hometown').trim() || null,
             ethnicity: formValue(form, 'ethnicity').trim() || null,
@@ -399,7 +433,24 @@
         return resident;
     };
 
+    const switchApTab = (tabId) => {
+        document.querySelectorAll('[data-ap-tab]').forEach((button) => {
+            const selected = button.dataset.apTab === tabId;
+            button.classList.toggle('is-active', selected);
+            button.setAttribute('aria-selected', String(selected));
+        });
+        document.querySelectorAll('#apTabInfo, #apTabHousehold').forEach((panel) => {
+            panel.classList.toggle('is-active', panel.id === tabId);
+        });
+    };
+
     const onClick = async (event) => {
+        const tabButton = event.target.closest('[data-ap-tab]');
+        if (tabButton && inRoot(tabButton)) {
+            switchApTab(tabButton.dataset.apTab);
+            return;
+        }
+
         const button = event.target.closest('[data-action]');
         if (!button || !inRoot(button)) return;
 
@@ -556,10 +607,13 @@
             showAlert('Vui lòng lưu hồ sơ căn hộ trước khi lập hộ khẩu.');
             return;
         }
+        if (!residents.some((resident) => resident.relationship === 'ChuHo')) {
+            showAlert('Hãy thêm hoặc chọn một nhân khẩu là chủ hộ.');
+            return;
+        }
 
         const body = {
             householdNumber: formValue(form, 'householdNumber').trim(),
-            headName: formValue(form, 'headName').trim(),
             houseNumber: formValue(form, 'houseNumber').trim(),
             registeredAt: dateTimeValue(formValue(form, 'registeredAt')),
             residents
@@ -605,6 +659,10 @@
         const existingIndex = resident.id
             ? residents.findIndex((item) => item.id === resident.id)
             : -1;
+        // Một hộ chỉ có một chủ hộ: chọn người mới làm chủ hộ thì người cũ thành "Khác".
+        if (resident.relationship === 'ChuHo') {
+            residents.forEach((item) => { item.relationship = 'Khac'; });
+        }
         // Form không có tình trạng cư trú (PBI-007), giữ lại tình trạng cũ để thẻ và số nhân khẩu không sai
         if (existingIndex >= 0) residents[existingIndex] = { ...resident, residenceStatus: residents[existingIndex].residenceStatus };
         else residents.push(resident);

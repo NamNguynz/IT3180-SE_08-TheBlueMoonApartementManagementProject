@@ -168,8 +168,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
         modelBuilder.Entity<ResidentEntity>(e =>
         {
             e.ToTable("residents", t =>
+            {
                 t.HasCheckConstraint("ck_residents_residence_status",
-                    "\"ResidenceStatus\" IN ('ThuongTru','TamTru','TamVang','DaChuyenDi')"));
+                    "\"ResidenceStatus\" IN ('ThuongTru','TamTru','TamVang','DaChuyenDi')");
+                t.HasCheckConstraint("ck_residents_relationship",
+                    "\"Relationship\" IN ('ChuHo','VoChong','Con','ChaMe','AnhChiEm','OngBa','Chau','Khac')");
+            });
             e.HasKey(r => r.Id);
             e.Property(r => r.FullName).HasMaxLength(100).IsRequired();
             e.Property(r => r.Alias).HasMaxLength(100);
@@ -187,6 +191,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             // PBI-007: nhân khẩu có trước khi thêm tình trạng cư trú nhận mặc định ThuongTru
             e.Property(r => r.ResidenceStatus).HasConversion<string>().HasMaxLength(20)
              .HasDefaultValue(ResidenceStatus.ThuongTru);
+            e.Property(r => r.Relationship).HasConversion<string>().HasMaxLength(20)
+             .HasDefaultValue(ResidentRelationship.Khac);
             // Bản mã của cùng một số CCCD mỗi lần một khác, nên unique đặt trên hash (SaveChanges tự tính)
             e.Property(r => r.IdentityNumberHash).HasMaxLength(64);
             e.HasIndex(r => r.IdentityNumberHash).IsUnique()
@@ -246,8 +252,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.Property(f => f.FeeCycle).HasConversion<string>().HasMaxLength(20);
             e.Property(f => f.CalculationBasis).HasConversion<string>().HasMaxLength(20);
             e.Property(f => f.RateMode).HasConversion<string>().HasMaxLength(20).IsRequired();
-            e.Property(f => f.Unit).HasMaxLength(20).IsRequired();
+            e.Property(f => f.Unit).HasMaxLength(20);
             e.Property(f => f.Note).HasMaxLength(500);
+            e.Property(f => f.EffectiveFrom).HasColumnType("date");
+            e.Property(f => f.EffectiveTo).HasColumnType("date");
             e.HasOne<AppUserEntity>().WithMany()
              .HasForeignKey(f => f.CreatedById)
              .OnDelete(DeleteBehavior.Restrict);

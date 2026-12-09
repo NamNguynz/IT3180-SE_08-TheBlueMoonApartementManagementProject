@@ -178,14 +178,14 @@ public class DebtApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoonAp
             $"/api/ho-gia-dinh/can-ho/{apartment.Id}", new CreateHouseholdRequest
             {
                 HouseholdNumber = code,
-                HeadName = "Nguyễn Văn Nợ",
                 HouseNumber = code,
                 RegisteredAt = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
                 Residents = [new ResidentProfileRequest
                 {
                     FullName = "Nguyễn Văn Nợ",
                     DateOfBirth = new DateTimeOffset(1980, 2, 3, 0, 0, 0, TimeSpan.Zero),
-                    Gender = "Nam"
+                    Gender = "Nam",
+                    Relationship = ResidentRelationship.ChuHo
                 }]
             }, Json), HttpStatusCode.Created);
         return household.Id;

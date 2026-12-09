@@ -32,6 +32,22 @@ public enum ResidenceStatus
     DaChuyenDi
 }
 
+/// <summary>
+/// Quan hệ của nhân khẩu với chủ hộ. Mỗi hộ có đúng một nhân khẩu là chủ hộ (ChuHo);
+/// lưu trong DB dạng chuỗi, thêm giá trị mới thì sửa cả check constraint và ResidentRelationshipLabels.
+/// </summary>
+public enum ResidentRelationship
+{
+    Khac,
+    ChuHo,
+    VoChong,
+    Con,
+    ChaMe,
+    AnhChiEm,
+    OngBa,
+    Chau
+}
+
 public class ApartmentEntity
 {
     public int Id { get; set; }
@@ -87,5 +103,9 @@ public class ResidentEntity
 
     /// <summary>Nhân khẩu có trước PBI-007 nhận mặc định ThuongTru.</summary>
     public ResidenceStatus ResidenceStatus { get; set; } = ResidenceStatus.ThuongTru;
+
+    /// <summary>Quan hệ với chủ hộ; dữ liệu cũ mặc định Khac và được backfill khi nâng cấp.</summary>
+    public ResidentRelationship Relationship { get; set; } = ResidentRelationship.Khac;
+
     public HouseholdEntity Household { get; set; } = null!;
 }

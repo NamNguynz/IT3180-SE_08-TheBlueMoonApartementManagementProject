@@ -51,10 +51,12 @@ public class ApartmentProfileAcceptanceTests(BlueMoonAppFactory factory, ITestOu
     private CreateHouseholdRequest Household(string suffix, params ResidentProfileRequest[] residents) => new()
     {
         HouseholdNumber = _prefix + suffix,
-        HeadName = "Trần Văn Chủ Hộ",
         HouseNumber = "P" + suffix,
         RegisteredAt = RegisteredAt,
-        Residents = [.. residents]
+        // Nhân khẩu đầu tiên là chủ hộ (mỗi hộ đúng một chủ hộ)
+        Residents = residents.Length > 0
+            ? [residents[0] with { Relationship = ResidentRelationship.ChuHo }, .. residents.Skip(1)]
+            : []
     };
 
     // ===== Hàm hỗ trợ =====
@@ -227,11 +229,14 @@ public class ApartmentProfileAcceptanceTests(BlueMoonAppFactory factory, ITestOu
             var householdUpdate = new UpdateHouseholdRequest
             {
                 HouseholdNumber = household.HouseholdNumber,
-                HeadName = "Lê Văn Một",
                 HouseNumber = household.HouseNumber,
                 RegisteredAt = household.RegisteredAt,
-                // Sửa nhân khẩu 1, thêm nhân khẩu mới, không gửi nhân khẩu 2
-                Residents = [Resident("Lê Văn Một", first.Id, "Kỹ sư"), Resident("Lê Văn Ba")]
+                // Sửa nhân khẩu 1 (giữ là chủ hộ), thêm nhân khẩu mới, không gửi nhân khẩu 2
+                Residents =
+                [
+                    Resident("Lê Văn Một", first.Id, "Kỹ sư") with { Relationship = ResidentRelationship.ChuHo },
+                    Resident("Lê Văn Ba")
+                ]
             };
             await ReadAsync<HouseholdProfileResponse>(
                 await admin.PutAsJsonAsync($"/api/ho-gia-dinh/{household.Id}", householdUpdate, UiFlow.Json), HttpStatusCode.OK);
@@ -320,7 +325,7 @@ public class ApartmentProfileAcceptanceTests(BlueMoonAppFactory factory, ITestOu
     [Trait("Acceptance", "Y7")]
     [InlineData("ma-can-ho", "Code")]
     [InlineData("so-ho-khau", "HouseholdNumber")]
-    [InlineData("ten-chu-ho", "HeadName")]
+    [InlineData("chu-ho", "chủ hộ")]
     [InlineData("ho-ten-nhan-khau", "FullName")]
     [InlineData("ngay-lap-ho-khau", "Ngày lập hộ khẩu")]
     [InlineData("ngay-sinh", "Ngày sinh")]
@@ -343,7 +348,10 @@ public class ApartmentProfileAcceptanceTests(BlueMoonAppFactory factory, ITestOu
                 var request = kind switch
                 {
                     "so-ho-khau" => valid with { HouseholdNumber = "" },
-                    "ten-chu-ho" => valid with { HeadName = "" },
+                    "chu-ho" => valid with
+                    {
+                        Residents = [Resident("Đỗ Văn Bảy") with { Relationship = ResidentRelationship.Khac }]
+                    },
                     "ho-ten-nhan-khau" => valid with { Residents = [Resident("")] },
                     "ngay-lap-ho-khau" => valid with { RegisteredAt = default },
                     "ngay-sinh" => valid with { Residents = [Resident("Đỗ Văn Bảy") with { DateOfBirth = default }] },
@@ -434,7 +442,6 @@ public class ApartmentProfileAcceptanceTests(BlueMoonAppFactory factory, ITestOu
                 var updateHousehold = new UpdateHouseholdRequest
                 {
                     HouseholdNumber = household.HouseholdNumber,
-                    HeadName = "Bị sửa trái phép",
                     HouseNumber = household.HouseNumber,
                     RegisteredAt = household.RegisteredAt,
                     Residents = []
@@ -450,7 +457,7 @@ public class ApartmentProfileAcceptanceTests(BlueMoonAppFactory factory, ITestOu
 
             var read = await UiFlow.GetJsonAsync<ApartmentProfileResponse>(admin, $"/api/can-ho/{apartment.Id}");
             Assert.Equal(72.5m, read.Area);
-            Assert.Equal("Trần Văn Chủ Hộ", read.Household!.HeadName);
+            Assert.Equal("Hoàng Văn Mười", read.Household!.HeadName);
             Assert.Equal((1, 1), await CountMineAsync());
         }
         finally

@@ -42,59 +42,94 @@ public sealed class FeeItemService(
     public async Task<FeeItemOperationResult<FeeItemResponse>> CreateAsync(
         int actorId, string actorName, CreateFeeItemRequest request, CancellationToken ct = default)
     {
-        if (request.FeeType is not FeeType feeType
-            || request.FeeScope is not FeeScope feeScope
-            || request.FeeCycle is not FeeCycle feeCycle
-            || request.CalculationBasis is not CalculationBasis basis)
-            return Invalid<FeeItemResponse>("Thiếu loại khoản thu, phạm vi, chu kỳ hoặc cơ sở tính.");
+        if (request.FeeType is not FeeType feeType || request.FeeCycle is not FeeCycle feeCycle)
+            return Invalid<FeeItemResponse>("Thiếu loại khoản thu hoặc chu kỳ.");
 
         var code = request.Code.Trim().ToUpperInvariant();
         var name = request.Name.Trim();
-        var unit = request.Unit.Trim();
 
-        var error = ValidateInfo(code, name, unit)
-                    ?? ValidateMode(basis, request.RateMode, request.TypeRates);
+        var error = ValidateCodeAndName(code, name);
         if (error is not null)
             return Invalid<FeeItemResponse>(error);
-
-        // Chế độ Chung giữ nguyên luồng cũ; chế độ TheoLoai chỉ có ba giá riêng, không tạo giá chung.
-        error = request.RateMode == RateMode.TheoLoai
-            ? ValidateTypeRates(feeType, request.TypeRates, request.EffectiveFrom, request.EffectiveTo)
-            : ValidateRate(feeType, request.Rate, request.EffectiveFrom, request.EffectiveTo);
-        if (error is not null)
-            return Invalid<FeeItemResponse>(error);
-
-        if (feeType == FeeType.BaoTriRieng && !MaintenanceFeeEnabled)
-            return new(FeeItemStatus.FeatureUnavailable, Message: "Tính năng không khả dụng.");
 
         if (await repo.CodeExistsAsync(code, null, ct))
             return Conflict<FeeItemResponse>("Mã khoản thu đã tồn tại.");
 
-        var entity = new FeeItemEntity
+        FeeItemEntity entity;
+        if (feeType == FeeType.TuNguyen)
         {
-            Code = code,
-            Name = name,
-            FeeType = feeType,
-            FeeScope = feeScope,
-            FeeCycle = feeCycle,
-            CalculationBasis = basis,
-            Unit = unit,
-            Note = NormalizeOptional(request.Note),
-            RateMode = request.RateMode,
-            CreatedById = actorId,
-            CreatedAt = clock.GetUtcNow(),
-            Rates = request.RateMode == RateMode.Chung
-                ? [new FeeRateEntity
-                    {
-                        Rate = request.Rate,
-                        EffectiveFrom = request.EffectiveFrom,
-                        EffectiveTo = request.EffectiveTo
-                    }]
-                : [],
-            TypeRates = request.RateMode == RateMode.TheoLoai
-                ? request.TypeRates.Select(r => ToTypeRate(r, request.EffectiveFrom)).ToList()
-                : []
-        };
+            // Khoản tự nguyện không có đơn giá: không có cơ sở tính, đơn vị, cách đặt giá;
+            // phạm vi luôn là toàn chung cư, hiệu lực lưu ngay trên khoản thu.
+            if (request.EffectiveFrom == default)
+                return Invalid<FeeItemResponse>("Ngày hiệu lực là bắt buộc.");
+            if (request.EffectiveTo is { } effectiveTo && effectiveTo <= request.EffectiveFrom)
+                return Invalid<FeeItemResponse>("Ngày hết hiệu lực phải sau ngày hiệu lực.");
+
+            entity = new FeeItemEntity
+            {
+                Code = code,
+                Name = name,
+                FeeType = feeType,
+                FeeScope = FeeScope.Chung,
+                FeeCycle = feeCycle,
+                CalculationBasis = null,
+                Unit = null,
+                Note = NormalizeOptional(request.Note),
+                EffectiveFrom = request.EffectiveFrom,
+                EffectiveTo = request.EffectiveTo,
+                RateMode = RateMode.Chung,
+                CreatedById = actorId,
+                CreatedAt = clock.GetUtcNow()
+            };
+        }
+        else
+        {
+            if (request.FeeScope is not FeeScope feeScope
+                || request.CalculationBasis is not CalculationBasis basis)
+                return Invalid<FeeItemResponse>("Thiếu phạm vi hoặc cơ sở tính.");
+
+            var unit = request.Unit?.Trim() ?? string.Empty;
+            error = ValidateUnit(unit)
+                        ?? ValidateMode(basis, request.RateMode, request.TypeRates);
+            if (error is not null)
+                return Invalid<FeeItemResponse>(error);
+
+            // Chế độ Chung giữ nguyên luồng cũ; chế độ TheoLoai chỉ có ba giá riêng, không tạo giá chung.
+            error = request.RateMode == RateMode.TheoLoai
+                ? ValidateTypeRates(feeType, request.TypeRates, request.EffectiveFrom, request.EffectiveTo)
+                : ValidateRate(feeType, request.Rate, request.EffectiveFrom, request.EffectiveTo);
+            if (error is not null)
+                return Invalid<FeeItemResponse>(error);
+
+            if (feeType == FeeType.BaoTriRieng && !MaintenanceFeeEnabled)
+                return new(FeeItemStatus.FeatureUnavailable, Message: "Tính năng không khả dụng.");
+
+            entity = new FeeItemEntity
+            {
+                Code = code,
+                Name = name,
+                FeeType = feeType,
+                FeeScope = feeScope,
+                FeeCycle = feeCycle,
+                CalculationBasis = basis,
+                Unit = unit,
+                Note = NormalizeOptional(request.Note),
+                RateMode = request.RateMode,
+                CreatedById = actorId,
+                CreatedAt = clock.GetUtcNow(),
+                Rates = request.RateMode == RateMode.Chung
+                    ? [new FeeRateEntity
+                        {
+                            Rate = request.Rate,
+                            EffectiveFrom = request.EffectiveFrom,
+                            EffectiveTo = request.EffectiveTo
+                        }]
+                    : [],
+                TypeRates = request.RateMode == RateMode.TheoLoai
+                    ? request.TypeRates.Select(r => ToTypeRate(r, request.EffectiveFrom)).ToList()
+                    : []
+            };
+        }
 
         await repo.AddAsync(entity, ct);
         if (!await SaveAsync(ct))
@@ -103,7 +138,9 @@ public sealed class FeeItemService(
         await audit.LogAsync(AuditAction.CreateFeeItem, actorName, actorId,
             entity.Id.ToString(),
             $"Tạo khoản thu {entity.Code} - {entity.Name}" +
-            (entity.RateMode == RateMode.TheoLoai ? " (đơn giá theo loại căn hộ)" : ""), ct);
+            (entity.FeeType == FeeType.TuNguyen
+                ? " (tự nguyện)"
+                : entity.RateMode == RateMode.TheoLoai ? " (đơn giá theo loại căn hộ)" : ""), ct);
 
         return new(FeeItemStatus.Success, Map(entity));
     }
@@ -115,7 +152,10 @@ public sealed class FeeItemService(
         if (entity is null)
             return new(FeeItemStatus.NotFound, Message: "Không tìm thấy khoản thu.");
 
-        var error = ValidateMode(entity.CalculationBasis, request.RateMode, request.TypeRates);
+        if (entity.FeeType == FeeType.TuNguyen)
+            return Invalid<FeeItemResponse>("Khoản thu tự nguyện không có đơn giá để thay đổi.");
+
+        var error = ValidateMode(entity.CalculationBasis ?? CalculationBasis.CoDinh, request.RateMode, request.TypeRates);
         if (error is not null)
             return Invalid<FeeItemResponse>(error);
 
@@ -198,11 +238,11 @@ public sealed class FeeItemService(
         var day = date ?? Today();
         // Cùng quy tắc chọn đơn giá với bảng kê (PBI-015)
         var rate = FeeCalculator.RateOn(entity.Rates, day);
-        if (rate is null)
+        if (rate is null || entity.CalculationBasis is not { } basis || string.IsNullOrWhiteSpace(entity.Unit))
             return null;
 
         return new FeeRateLookupResponse(entity.Id, entity.Code, entity.Name,
-            entity.CalculationBasis, entity.Unit, day, rate.Rate, rate.EffectiveFrom, rate.EffectiveTo);
+            basis, entity.Unit, day, rate.Rate, rate.EffectiveFrom, rate.EffectiveTo);
     }
 
     /// <summary>
@@ -226,17 +266,23 @@ public sealed class FeeItemService(
             .ToList();
 
         return new FeeTypeRateLookupResponse(entity.Id, entity.Code, entity.Name,
-            entity.CalculationBasis, entity.Unit, entity.RateMode, day, rates);
+            entity.CalculationBasis ?? CalculationBasis.CoDinh,
+            entity.Unit ?? string.Empty, entity.RateMode, day, rates);
     }
 
     // ---- Validation rules (AC-006, AC-009) ----
 
-    private static string? ValidateInfo(string code, string name, string unit)
+    private static string? ValidateCodeAndName(string code, string name)
     {
         if (code.Length == 0 || code.Length > 30 || !CodeRegex.IsMatch(code))
             return "Mã khoản thu chỉ gồm chữ in hoa, số, gạch dưới hoặc gạch ngang, tối đa 30 ký tự.";
         if (name.Length == 0 || name.Length > 100)
             return "Tên khoản thu là bắt buộc, tối đa 100 ký tự.";
+        return null;
+    }
+
+    private static string? ValidateUnit(string unit)
+    {
         if (unit.Length == 0 || unit.Length > 20)
             return "Đơn vị tính là bắt buộc, tối đa 20 ký tự.";
         return null;
@@ -339,5 +385,7 @@ public sealed class FeeItemService(
                 .OrderBy(r => r.ApartmentType)
                 .ThenByDescending(r => r.EffectiveFrom)
                 .Select(r => new FeeTypeRateResponse(r.Id, r.ApartmentType, r.Rate, r.EffectiveFrom, r.EffectiveTo))
-                .ToList());
+                .ToList(),
+            f.EffectiveFrom,
+            f.EffectiveTo);
 }

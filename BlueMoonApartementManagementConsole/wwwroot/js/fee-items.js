@@ -8,11 +8,13 @@
     var RATE_MODE_LABELS = { Chung: 'Chung', TheoLoai: 'Theo loại' };
     var APT_TYPES = ['CanHo', 'Kiot', 'Penthouse'];
     var APT_LABELS = { CanHo: 'Căn hộ ở', Kiot: 'Kiot', Penthouse: 'Penthouse' };
+    var TABS = ['BatBuoc', 'TuNguyen', 'DichVu', 'BaoTriRieng'];
 
     var items = [];
     var canManage = false;
     var page = 1;
     var pageSize = 10;
+    var activeTab = 'BatBuoc';
 
     function byId(id) { return document.getElementById(id); }
 
@@ -118,6 +120,28 @@
         box.hidden = false;
     }
 
+    // ---- Tab ----
+
+    function setTab(tab) {
+        activeTab = TABS.indexOf(tab) >= 0 ? tab : 'BatBuoc';
+        var root = pageRoot();
+        if (root) root.dataset.feeTab = activeTab;
+
+        document.querySelectorAll('.fee-tabs [data-fee-tab]').forEach(function (button) {
+            var selected = button.dataset.feeTab === activeTab;
+            button.classList.toggle('is-active', selected);
+            button.setAttribute('aria-selected', String(selected));
+        });
+
+        ['BatBuoc', 'TuNguyen', 'DichVu', 'BaoTriRieng'].forEach(function (type) {
+            var panel = byId('feePanel' + (type === 'BaoTriRieng' ? 'BaoTri' : type));
+            if (panel) panel.hidden = type !== activeTab;
+        });
+
+        page = 1;
+        render();
+    }
+
     // ---- Tải và hiển thị ----
 
     async function load() {
@@ -131,23 +155,22 @@
         render();
     }
 
+    function activeItems() {
+        return items.filter(function (item) { return item.feeType === activeTab; });
+    }
+
     function applyFilters(list) {
-        var type = byId('fee-filter-type') ? byId('fee-filter-type').value : '';
         var text = byId('fee-filter-text') ? byId('fee-filter-text').value.trim().toLowerCase() : '';
         return list.filter(function (item) {
-            if (type && item.feeType !== type) return false;
             if (text && item.code.toLowerCase().indexOf(text) < 0 && item.name.toLowerCase().indexOf(text) < 0) return false;
             return true;
         });
     }
 
     function render() {
-        var body = byId('fee-items-body');
-        var empty = byId('fee-empty');
-        if (!body) return;
+        var isListTab = activeTab === 'BatBuoc' || activeTab === 'TuNguyen';
+        var filtered = applyFilters(activeItems());
 
-        var filtered = applyFilters(items);
-        // Enhanced navigation có thể thay select bằng bản SSR (mặc định 10) trong khi JS giữ giá trị cũ.
         var sizeSelect = byId('feePageSize');
         if (sizeSelect) pageSize = Number(sizeSelect.value) || 10;
         var total = filtered.length;
@@ -156,15 +179,40 @@
         var start = (page - 1) * pageSize;
         var shown = filtered.slice(start, start + pageSize);
 
-        body.textContent = '';
-        shown.forEach(function (item) {
-            body.appendChild(buildRow(item));
-            body.appendChild(buildDetailRow(item));
-        });
-        if (empty) empty.hidden = total > 0;
+        var mainWrap = byId('feeTableWrap');
+        var volunteerWrap = byId('feeVolunteerWrap');
+        var placeholder = byId('feeTabEmpty');
+        var empty = byId('fee-empty');
+        if (mainWrap) mainWrap.hidden = activeTab !== 'BatBuoc';
+        if (volunteerWrap) volunteerWrap.hidden = activeTab !== 'TuNguyen';
+        if (placeholder) placeholder.hidden = isListTab;
+
+        if (activeTab === 'BatBuoc') {
+            var body = byId('fee-items-body');
+            if (body) {
+                body.textContent = '';
+                shown.forEach(function (item) {
+                    body.appendChild(buildRow(item));
+                    body.appendChild(buildDetailRow(item));
+                });
+            }
+        } else if (activeTab === 'TuNguyen') {
+            var volunteerBody = byId('fee-volunteer-body');
+            if (volunteerBody) {
+                volunteerBody.textContent = '';
+                shown.forEach(function (item) {
+                    volunteerBody.appendChild(buildVolunteerRow(item));
+                });
+            }
+        }
+
+        if (empty) {
+            empty.hidden = !isListTab || total > 0;
+            empty.textContent = activeTab === 'TuNguyen' ? 'Chưa có khoản thu tự nguyện nào.' : 'Chưa có khoản thu nào.';
+        }
 
         var pager = byId('feePager');
-        if (pager) pager.hidden = total === 0;
+        if (pager) pager.hidden = !isListTab || total === 0;
         var info = byId('feePageInfo');
         if (info) info.textContent = 'Trang ' + page + ' / ' + totalPages + ' (' + total + ' bản ghi)';
         var prev = byId('feePrev');
@@ -204,9 +252,9 @@
         tr.appendChild(cell(TYPE_LABELS[item.feeType] || item.feeType));
         tr.appendChild(cell(SCOPE_LABELS[item.feeScope] || item.feeScope));
         tr.appendChild(cell(CYCLE_LABELS[item.feeCycle] || item.feeCycle));
-        tr.appendChild(cell(BASIS_LABELS[item.calculationBasis] || item.calculationBasis));
+        tr.appendChild(cell(BASIS_LABELS[item.calculationBasis] || item.calculationBasis || ''));
         tr.appendChild(cell(RATE_MODE_LABELS[item.rateMode] || item.rateMode || 'Chung'));
-        tr.appendChild(cell(item.unit));
+        tr.appendChild(cell(item.unit || ''));
         if (item.rateMode === 'TheoLoai') {
             var rates = APT_TYPES.map(function (type) {
                 var r = currentTypeRate(item, type);
@@ -223,6 +271,22 @@
         if (canManage) actions.appendChild(actionButton('Đổi đơn giá', 'rate', item.id));
         tr.appendChild(actions);
 
+        return tr;
+    }
+
+    function effectiveText(item) {
+        if (!item.effectiveFrom) return 'Không thời hạn';
+        var end = item.effectiveTo ? ' đến ' + formatDate(item.effectiveTo) : '';
+        return 'Từ ' + formatDate(item.effectiveFrom) + end;
+    }
+
+    function buildVolunteerRow(item) {
+        var tr = document.createElement('tr');
+        tr.appendChild(cell(item.code));
+        tr.appendChild(cell(item.name));
+        tr.appendChild(cell(CYCLE_LABELS[item.feeCycle] || item.feeCycle));
+        tr.appendChild(cell(effectiveText(item)));
+        tr.appendChild(cell(item.note || ''));
         return tr;
     }
 
@@ -289,16 +353,16 @@
                 }
             });
         } else {
-            item.rates.forEach(function (r) { addHistory('Giá chung', r); });
+            (item.rates || []).forEach(function (r) { addHistory('Giá chung', r); });
         }
         wrap.appendChild(ul);
         return wrap;
     }
 
-    function labeled(text, input) {
+    function labeled(text, inputEl) {
         var label = document.createElement('label');
         label.textContent = text;
-        label.appendChild(input);
+        label.appendChild(inputEl);
         return label;
     }
 
@@ -368,7 +432,7 @@
         var body = {
             code: f.namedItem('code').value.trim(),
             name: f.namedItem('name').value.trim(),
-            feeType: f.namedItem('feeType').value,
+            feeType: 'BatBuoc',
             feeScope: f.namedItem('feeScope').value,
             feeCycle: f.namedItem('feeCycle').value,
             calculationBasis: f.namedItem('calculationBasis').value,
@@ -389,7 +453,6 @@
         if (btn) btn.disabled = true;
         try {
             var result = await api('/api/khoan-thu', { method: 'POST', body: body });
-            console.log('POST khoan-thu', result.status, result.body);
             if (!result.ok) {
                 showMessage(errorText(result), 'warn');
                 return;
@@ -400,6 +463,36 @@
             await load();
         } finally {
             var again = document.querySelector('#fee-create-form button[type="submit"]');
+            if (again) again.disabled = false;
+        }
+    }
+
+    async function onVolunteerSubmit(form) {
+        var f = form.elements;
+        var body = {
+            code: f.namedItem('code').value.trim(),
+            name: f.namedItem('name').value.trim(),
+            feeType: 'TuNguyen',
+            feeScope: 'Chung',
+            feeCycle: f.namedItem('feeCycle').value,
+            note: f.namedItem('note').value.trim() || null,
+            effectiveFrom: f.namedItem('effectiveFrom').value,
+            effectiveTo: f.namedItem('effectiveTo').value || null
+        };
+
+        var btn = form.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        try {
+            var result = await api('/api/khoan-thu', { method: 'POST', body: body });
+            if (!result.ok) {
+                showMessage(errorText(result), 'warn');
+                return;
+            }
+            form.reset();
+            showMessage('Đã tạo khoản thu tự nguyện ' + result.body.code + '.', 'success');
+            await load();
+        } finally {
+            var again = document.querySelector('#fee-volunteer-form button[type="submit"]');
             if (again) again.disabled = false;
         }
     }
@@ -478,6 +571,12 @@
         var root = pageRoot();
         if (!root) return;
 
+        var tabBtn = event.target.closest ? event.target.closest('button[data-fee-tab]') : null;
+        if (tabBtn && root.contains(tabBtn)) {
+            setTab(tabBtn.dataset.feeTab);
+            return;
+        }
+
         var pagerBtn = event.target.closest ? event.target.closest('#feePrev, #feeNext') : null;
         if (pagerBtn && root.contains(pagerBtn)) {
             page = Number(pagerBtn.dataset.page);
@@ -519,6 +618,8 @@
         event.preventDefault();
         if (form.id === 'fee-create-form') {
             onCreateSubmit(form);
+        } else if (form.id === 'fee-volunteer-form') {
+            onVolunteerSubmit(form);
         } else if (form.classList.contains('rate-form')) {
             onRateSubmit(form);
         }
@@ -537,7 +638,7 @@
             render();
             return;
         }
-        if (event.target.id === 'fee-filter-type' || event.target.id === 'fee-filter-text') {
+        if (event.target.id === 'fee-filter-text') {
             page = 1;
             render();
         }
@@ -558,6 +659,8 @@
         if (!pageRoot()) return;
         bindOnce();
         syncRateModeFields(byId('fee-create-form'));
+        // DOM sau điều hướng được render lại mặc định tab Bắt buộc; đưa trạng thái JS về cùng.
+        setTab('BatBuoc');
         load();
     }
 

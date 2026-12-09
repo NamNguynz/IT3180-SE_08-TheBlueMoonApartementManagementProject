@@ -170,7 +170,7 @@ public sealed class BillingPeriodService(
 
             foreach (var household in payersByFeeItem[feeItem.Id])
             {
-                var quantity = FeeCalculator.QuantityFor(feeItem.CalculationBasis, household);
+                var quantity = FeeCalculator.QuantityFor(feeItem.CalculationBasis!.Value, household);
                 if (quantity <= 0)
                     continue;
 
@@ -239,10 +239,10 @@ public sealed class BillingPeriodService(
         if (error is not null)
             return new(FeeItemStatus.Invalid, Message: error);
 
-        var quantity = FeeCalculator.QuantityFor(feeItem.CalculationBasis, household);
+        var quantity = FeeCalculator.QuantityFor(feeItem.CalculationBasis!.Value, household);
         var effective = RateFor(selected!, household.ApartmentType);
         return new(FeeItemStatus.Success, new FeeCalculationResponse(
-            feeItem.Id, feeItem.Code, feeItem.Name, feeItem.CalculationBasis, feeItem.Unit,
+            feeItem.Id, feeItem.Code, feeItem.Name, feeItem.CalculationBasis.Value, feeItem.Unit!,
             household.HouseholdId, household.HouseholdNumber, household.ApartmentCode,
             day, quantity, selected!.Mode,
             selected.Mode == RateMode.TheoLoai ? household.ApartmentType : null,
@@ -459,8 +459,8 @@ public sealed class BillingPeriodService(
 
         var itemResponses = items
             .Select(i => new BillingPeriodItemResponse(
-                i.FeeItemId, i.FeeItem.Code, i.FeeItem.Name, i.FeeItem.FeeCycle, i.FeeItem.CalculationBasis,
-                i.FeeItem.Unit, i.RateMode, i.Rate, i.FeeRate?.EffectiveFrom,
+                i.FeeItemId, i.FeeItem.Code, i.FeeItem.Name, i.FeeItem.FeeCycle, i.FeeItem.CalculationBasis!.Value,
+                i.FeeItem.Unit!, i.RateMode, i.Rate, i.FeeRate?.EffectiveFrom,
                 i.TypeRates.OrderBy(r => r.ApartmentType)
                     .Select(r => new BillingPeriodItemTypeRateResponse(
                         r.ApartmentType, r.Rate, r.EffectiveFrom))

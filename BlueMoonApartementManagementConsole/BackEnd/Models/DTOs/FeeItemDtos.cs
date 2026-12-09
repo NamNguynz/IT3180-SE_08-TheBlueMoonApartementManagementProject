@@ -30,11 +30,14 @@ public sealed record CreateFeeItemRequest
     [Required]
     public FeeCycle? FeeCycle { get; init; }
 
-    [Required]
+    /// <summary>
+    /// Cơ sở tính giá; bắt buộc với khoản bắt buộc, để trống với khoản tự nguyện
+    /// (service kiểm tra theo loại khoản thu).
+    /// </summary>
     public CalculationBasis? CalculationBasis { get; init; }
 
-    [Required, StringLength(20)]
-    public required string Unit { get; init; }
+    [StringLength(20)]
+    public string? Unit { get; init; }
 
     [StringLength(500)]
     public string? Note { get; init; }
@@ -71,12 +74,14 @@ public sealed record FeeItemResponse(
     FeeType FeeType,
     FeeScope FeeScope,
     FeeCycle FeeCycle,
-    CalculationBasis CalculationBasis,
+    CalculationBasis? CalculationBasis,
     RateMode RateMode,
-    string Unit,
+    string? Unit,
     string? Note,
     IReadOnlyList<FeeRateResponse> Rates,
-    IReadOnlyList<FeeTypeRateResponse> TypeRates);
+    IReadOnlyList<FeeTypeRateResponse> TypeRates,
+    DateOnly? EffectiveFrom = null,
+    DateOnly? EffectiveTo = null);
 
 public sealed record FeeRateResponse(
     int Id,

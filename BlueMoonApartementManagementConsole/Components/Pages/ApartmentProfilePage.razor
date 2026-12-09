@@ -8,7 +8,7 @@
 <PageTitle>Hồ sơ căn hộ - Bluemoon</PageTitle>
 
 <HeadContent>
-    <link rel="stylesheet" href="css/apartment-profiles.css?v=4" />
+    <link rel="stylesheet" href="css/apartment-profiles.css?v=5" />
 </HeadContent>
 
 <section id="apartmentProfiles" class="page apartment-profiles">
@@ -60,14 +60,14 @@
         </aside>
 
         <div class="ap-detail-column">
-            <section id="buildingPanel" class="card-box ap-section">
-                <div class="ap-section-heading">
+            <details id="buildingPanel" class="card-box ap-section ap-collapsible" open>
+                <summary class="ap-section-heading ap-collapsible-summary">
                     <div>
                         <span class="ap-eyebrow">TÒA NHÀ</span>
                         <h2 class="card-title">Thêm tòa nhà</h2>
                     </div>
                     <span id="buildingCount" class="muted small"></span>
-                </div>
+                </summary>
                 <form id="buildingForm" class="ap-building-form ap-form">
                     <label>
                         Tên tòa nhà <span class="required-mark">*</span>
@@ -75,7 +75,7 @@
                     </label>
                     <button type="submit" class="btn-approve">Thêm tòa nhà</button>
                 </form>
-            </section>
+            </details>
             @* Bảng kéo thả: mỗi cột là một ApartmentStatus, JS đổ thẻ căn hộ và gọi PATCH khi thả. *@
             <section id="apStatusBoard" class="card-box ap-board" aria-label="Bảng trạng thái căn hộ">
                 <div class="ap-section-heading">
@@ -101,108 +101,124 @@
             </div>
 
             <div id="apSelection" hidden>
-                <section class="card-box ap-section">
+                <section class="card-box ap-section ap-tabs-card">
                     <div class="ap-section-heading">
                         <div>
-                            <span class="ap-eyebrow">THÔNG TIN CĂN HỘ</span>
+                            <span class="ap-eyebrow">HỒ SƠ CHI TIẾT</span>
                             <h2 id="apSelectedTitle" class="card-title">Căn hộ mới</h2>
                         </div>
                         <span id="apSelectedBadge" class="badge">Chưa lưu</span>
                     </div>
 
-                    <form id="apartmentForm" class="ap-form">
-                        <div class="ap-form-grid">
-                            <label>Mã căn hộ <span class="required-mark">*</span>
-                                <input name="code" maxlength="30" required placeholder="Ví dụ: A-101" />
-                            </label>
-                            <label>Tòa nhà <span class="required-mark">*</span>
-                                <select name="buildingId" required>
-                                    <option value="">Chọn tòa nhà</option>
-                                </select>
-                            </label>
-                            <label>Tầng <span class="required-mark">*</span>
-                                <input name="floor" type="number" min="0" max="200" required />
-                            </label>
-                            <label>Diện tích (m²) <span class="required-mark">*</span>
-                                <input name="area" type="number" min="0.01" max="100000" step="0.01" required />
-                            </label>
-                            <label>Số phòng ngủ <span class="required-mark">*</span>
-                                <input name="bedroomCount" type="number" min="0" max="50" required />
-                            </label>
-                            <label>Trạng thái <span class="required-mark">*</span>
-                                <select name="status" required>
-                                    @foreach (var (status, label) in ApartmentStatusLabels.All)
-                                    {
-                                        <option value="@status">@label</option>
-                                    }
-                                </select>
-                                <span id="apStatusHint" class="ap-field-hint" hidden>
-                                    Căn hộ đang có nhân khẩu chưa chuyển đi: chỉ có thể chọn Đã cho thuê.
-                                </span>
-                            </label>
-                            <label>Loại hình <span class="required-mark">*</span>
-                                <select name="type" required>
-                                    <option value="">Chọn loại hình</option>
-                                    @foreach (var (type, label) in ApartmentTypeLabels.All)
-                                    {
-                                        <option value="@type">@label</option>
-                                    }
-                                </select>
-                            </label>
-                            <label class="ap-span-2">Ghi chú
-                                <textarea name="notes" rows="2" maxlength="500" placeholder="Thông tin bổ sung về căn hộ"></textarea>
-                            </label>
-                        </div>
-                        <div class="ap-form-actions">
-                            <button type="button" class="btn-secondary" data-action="cancel-apartment">Hủy</button>
-                            <button type="submit" class="btn-approve" data-action="save-apartment" data-role="save-apartment">Tạo căn hộ</button>
-                        </div>
-                    </form>
-                </section>
-
-                <section id="householdPanel" class="card-box ap-section">
-                    <div class="ap-section-heading">
-                        <div>
-                            <span class="ap-eyebrow">HỘ KHẨU & NHÂN KHẨU</span>
-                            <h2 id="householdTitle" class="card-title">Hồ sơ hộ gia đình</h2>
-                        </div>
-                        <span id="householdBadge" class="badge badge-muted">Chưa lập hộ khẩu</span>
+                    <div class="tabs" role="tablist" aria-label="Hồ sơ căn hộ">
+                        <button type="button" class="tab-button is-active" role="tab" id="apTabInfoBtn"
+                                aria-selected="true" aria-controls="apTabInfo" data-ap-tab="apTabInfo">
+                            Thông tin căn hộ
+                        </button>
+                        <button type="button" class="tab-button" role="tab" id="apTabHouseholdBtn"
+                                aria-selected="false" aria-controls="apTabHousehold" data-ap-tab="apTabHousehold">
+                            Hộ khẩu và nhân khẩu
+                        </button>
                     </div>
 
-                    <div id="householdHint" class="ap-hint" hidden>
-                        Căn hộ này chưa có hộ khẩu. Nhập thông tin bên dưới để tạo hồ sơ và khai báo nhân khẩu.
-                    </div>
-
-                    <form id="householdForm" class="ap-form">
-                        <div class="ap-form-grid">
-                            <label>Số hộ khẩu <span class="required-mark">*</span>
-                                <input name="householdNumber" maxlength="30" required placeholder="Ví dụ: HK-0001" />
-                            </label>
-                            <label>Họ tên chủ hộ <span class="required-mark">*</span>
-                                <input name="headName" maxlength="100" required />
-                            </label>
-                            <label>Số nhà <span class="required-mark">*</span>
-                                <input name="houseNumber" maxlength="30" required />
-                            </label>
-                            <label>Ngày lập hộ khẩu <span class="required-mark">*</span>
-                                <input name="registeredAt" type="date" required />
-                            </label>
-                        </div>
-
-                        <div class="ap-resident-heading">
-                            <div>
-                                <h3>Danh sách nhân khẩu</h3>
-                                <p class="muted small">Thêm mới hoặc chỉnh sửa thông tin từng thành viên trong hộ.</p>
+                    <div id="apTabInfo" class="tab-panel is-active" role="tabpanel" aria-labelledby="apTabInfoBtn">
+                        <form id="apartmentForm" class="ap-form">
+                            <div class="ap-form-grid">
+                                <label>Mã căn hộ <span class="required-mark">*</span>
+                                    <input name="code" maxlength="30" required placeholder="Ví dụ: A-101" />
+                                </label>
+                                <label>Tòa nhà <span class="required-mark">*</span>
+                                    <select name="buildingId" required>
+                                        <option value="">Chọn tòa nhà</option>
+                                    </select>
+                                </label>
+                                <label>Tầng <span class="required-mark">*</span>
+                                    <input name="floor" type="number" min="0" max="200" required />
+                                </label>
+                                <label>Diện tích (m²) <span class="required-mark">*</span>
+                                    <input name="area" type="number" min="0.01" max="100000" step="0.01" required />
+                                </label>
+                                <label>Số phòng ngủ <span class="required-mark">*</span>
+                                    <input name="bedroomCount" type="number" min="0" max="50" required />
+                                </label>
+                                <label>Trạng thái <span class="required-mark">*</span>
+                                    <select name="status" required>
+                                        @foreach (var (status, label) in ApartmentStatusLabels.All)
+                                        {
+                                            <option value="@status">@label</option>
+                                        }
+                                    </select>
+                                    <span id="apStatusHint" class="ap-field-hint" hidden>
+                                        Căn hộ đang có nhân khẩu chưa chuyển đi: chỉ có thể chọn Đã cho thuê.
+                                    </span>
+                                </label>
+                                <label>Loại hình <span class="required-mark">*</span>
+                                    <select name="type" required>
+                                        <option value="">Chọn loại hình</option>
+                                        @foreach (var (type, label) in ApartmentTypeLabels.All)
+                                        {
+                                            <option value="@type">@label</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label class="ap-span-2">Ghi chú
+                                    <textarea name="notes" rows="2" maxlength="500" placeholder="Thông tin bổ sung về căn hộ"></textarea>
+                                </label>
                             </div>
-                            <button type="button" class="btn-secondary" data-action="add-resident">+ Thêm nhân khẩu</button>
-                        </div>
-                        <div id="residentList" class="resident-list"></div>
-                        <div id="residentEmpty" class="ap-resident-empty">Chưa khai báo nhân khẩu.</div>
+                            <div class="ap-form-actions">
+                                <button type="button" class="btn-secondary" data-action="cancel-apartment">Hủy</button>
+                                <button type="submit" class="btn-approve" data-action="save-apartment" data-role="save-apartment">Tạo căn hộ</button>
+                            </div>
+                        </form>
+                    </div>
 
-                        <div class="ap-form-actions">
-                            <button type="submit" class="btn-approve" data-action="save-household" data-role="save-household">Tạo hồ sơ hộ khẩu</button>
+                    <div id="apTabHousehold" class="tab-panel" role="tabpanel" aria-labelledby="apTabHouseholdBtn">
+                        <div id="householdPanel" class="ap-household-tab">
+                            <div class="ap-section-heading">
+                                <div>
+                                    <span class="ap-eyebrow">HỘ KHẨU & NHÂN KHẨU</span>
+                                    <h2 id="householdTitle" class="card-title">Hồ sơ hộ gia đình</h2>
+                                </div>
+                                <span id="householdBadge" class="badge badge-muted">Chưa lập hộ khẩu</span>
+                            </div>
+
+                            <div id="householdHint" class="ap-hint" hidden>
+                                Căn hộ này chưa có hộ khẩu. Nhập thông tin bên dưới để tạo hồ sơ và khai báo nhân khẩu.
+                            </div>
+
+                            <p id="householdHeadLine" class="ap-head-line" hidden>
+                                Chủ hộ hiện tại: <strong id="householdHeadName">chưa chọn</strong>
+                            </p>
+
+                            <form id="householdForm" class="ap-form">
+                                <div class="ap-form-grid">
+                                    <label>Số hộ khẩu <span class="required-mark">*</span>
+                                        <input name="householdNumber" maxlength="30" required placeholder="Ví dụ: HK-0001" />
+                                    </label>
+                                    <label>Số nhà <span class="required-mark">*</span>
+                                        <input name="houseNumber" maxlength="30" required />
+                                    </label>
+                                    <label>Ngày lập hộ khẩu <span class="required-mark">*</span>
+                                        <input name="registeredAt" type="date" required />
+                                    </label>
+                                </div>
+
+                                <div class="ap-resident-heading">
+                                    <div>
+                                        <h3>Danh sách nhân khẩu</h3>
+                                        <p class="muted small">Thêm mới hoặc chỉnh sửa thông tin từng thành viên trong hộ.</p>
+                                    </div>
+                                    <button type="button" class="btn-secondary" data-action="add-resident">+ Thêm nhân khẩu</button>
+                                </div>
+                                <div id="residentList" class="resident-list"></div>
+                                <div id="residentEmpty" class="ap-resident-empty">Chưa khai báo nhân khẩu.</div>
+
+                                <div class="ap-form-actions">
+                                    <button type="submit" class="btn-approve" data-action="save-household" data-role="save-household">Tạo hồ sơ hộ khẩu</button>
+                                </div>
+                            </form>
                         </div>
-                    </form>
+                    </div>
                 </section>
             </div>
         </div>
@@ -235,6 +251,14 @@
                             <option value="Nam">Nam</option>
                             <option value="Nữ">Nữ</option>
                             <option value="Khác">Khác</option>
+                        </select>
+                    </label>
+                    <label>Quan hệ với chủ hộ <span class="required-mark">*</span>
+                        <select name="relationship" required>
+                            @foreach (var (relationship, label) in ResidentRelationshipLabels.All)
+                            {
+                                <option value="@relationship">@label</option>
+                            }
                         </select>
                     </label>
                     <label>Nơi sinh
@@ -285,6 +309,14 @@
         @foreach (var (status, label) in ResidentChangeLabels.Statuses)
         {
             <option value="@status">@label</option>
+        }
+    </datalist>
+
+    @* Nhãn quan hệ với chủ hộ để thẻ nhân khẩu hiển thị badge mà không hard-code tiếng Việt *@
+    <datalist id="apRelationshipLabels">
+        @foreach (var (relationship, label) in ResidentRelationshipLabels.All)
+        {
+            <option value="@relationship">@label</option>
         }
     </datalist>
 

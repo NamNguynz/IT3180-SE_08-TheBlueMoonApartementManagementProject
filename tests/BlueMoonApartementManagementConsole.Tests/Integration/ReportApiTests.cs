@@ -289,7 +289,6 @@ public class ReportApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoon
             $"/api/ho-gia-dinh/can-ho/{apartment.Id}", new CreateHouseholdRequest
             {
                 HouseholdNumber = code,
-                HeadName = "Nguyễn Văn Báo Cáo",
                 HouseNumber = code,
                 RegisteredAt = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
                 Residents =
@@ -298,7 +297,8 @@ public class ReportApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoon
                     {
                         FullName = "Nhân khẩu test báo cáo",
                         DateOfBirth = new DateTimeOffset(1990, 1, 1, 0, 0, 0, TimeSpan.Zero),
-                        Gender = "Nam"
+                        Gender = "Nam",
+                        Relationship = ResidentRelationship.ChuHo
                     }
                 ]
             }, Json), HttpStatusCode.Created);

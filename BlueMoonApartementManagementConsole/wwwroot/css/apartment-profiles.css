@@ -288,6 +288,47 @@
     min-width: 0;
 }
 
+/* Card tòa nhà thu gọn được và card hồ sơ 2 tab */
+.ap-collapsible-summary {
+    margin-bottom: 0;
+    align-items: center;
+    cursor: pointer;
+}
+
+.ap-collapsible[open] > .ap-collapsible-summary {
+    margin-bottom: 18px;
+}
+
+.ap-collapsible-summary .card-title {
+    margin: 0;
+}
+
+.ap-tabs-card .tabs {
+    margin-bottom: 18px;
+}
+
+.ap-household-tab .ap-section-heading {
+    margin-bottom: 14px;
+}
+
+/* Chủ hộ là một nhân khẩu: badge quan hệ trên thẻ và dòng chủ hộ hiện tại */
+.resident-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.ap-head-line {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.ap-head-line strong {
+    color: var(--text);
+}
+
 .ap-selection-empty {
     padding: 44px 24px;
 }

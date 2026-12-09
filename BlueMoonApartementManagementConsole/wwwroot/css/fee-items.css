@@ -76,3 +76,20 @@
     margin: 6px 0 0;
     padding-left: 20px;
 }
+
+/* 4 tab loại khoản thu */
+#fee-items-page .fee-tabs {
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+#fee-items-page .fee-create-panel h2 {
+    margin: 0 0 14px;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+#fee-items-page .fee-tab-empty p {
+    margin: 0;
+}

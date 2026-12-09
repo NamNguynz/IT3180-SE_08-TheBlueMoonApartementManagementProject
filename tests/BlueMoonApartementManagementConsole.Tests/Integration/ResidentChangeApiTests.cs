@@ -201,10 +201,9 @@ public class ResidentChangeApiTests(BlueMoonAppFactory factory) : IClassFixture<
             $"/api/ho-gia-dinh/can-ho/{apartment.Id}", new CreateHouseholdRequest
             {
                 HouseholdNumber = _prefix + suffix,
-                HeadName = "Nguyễn Văn Thử",
                 HouseNumber = "P" + suffix,
                 RegisteredAt = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
-                Residents = [Resident("Nguyễn Văn Thử")]
+                Residents = [Resident("Nguyễn Văn Thử") with { Relationship = ResidentRelationship.ChuHo }]
             }, Json), HttpStatusCode.Created);
 
         return (apartment.Id, household);
