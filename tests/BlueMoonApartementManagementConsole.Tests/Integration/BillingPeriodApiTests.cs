@@ -331,14 +331,14 @@ public class BillingPeriodApiTests(BlueMoonAppFactory factory) : IClassFixture<B
             $"/api/ho-gia-dinh/can-ho/{apartment.Id}", new CreateHouseholdRequest
             {
                 HouseholdNumber = code,
-                HeadName = "Nguyễn Văn Kỳ",
                 HouseNumber = code,
                 RegisteredAt = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
                 Residents = Enumerable.Range(1, residents).Select(i => new ResidentProfileRequest
                 {
                     FullName = $"Nhân khẩu test {i}",
                     DateOfBirth = new DateTimeOffset(1990, 1, i, 0, 0, 0, TimeSpan.Zero),
-                    Gender = "Nam"
+                    Gender = "Nam",
+                    Relationship = i == 1 ? ResidentRelationship.ChuHo : ResidentRelationship.Khac
                 }).ToList()
             }, Json), HttpStatusCode.Created);
 

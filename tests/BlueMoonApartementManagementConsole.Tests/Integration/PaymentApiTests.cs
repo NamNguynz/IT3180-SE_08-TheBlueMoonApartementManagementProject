@@ -221,14 +221,14 @@ public class PaymentApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
             $"/api/ho-gia-dinh/can-ho/{apartment.Id}", new CreateHouseholdRequest
             {
                 HouseholdNumber = _prefix + "-A",
-                HeadName = "Nguyễn Văn Nộp",
                 HouseNumber = _prefix + "-A",
                 RegisteredAt = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
                 Residents = [new ResidentProfileRequest
                 {
                     FullName = "Nguyễn Văn Nộp",
                     DateOfBirth = new DateTimeOffset(1985, 3, 4, 0, 0, 0, TimeSpan.Zero),
-                    Gender = "Nam"
+                    Gender = "Nam",
+                    Relationship = ResidentRelationship.ChuHo
                 }]
             }, Json), HttpStatusCode.Created);
 

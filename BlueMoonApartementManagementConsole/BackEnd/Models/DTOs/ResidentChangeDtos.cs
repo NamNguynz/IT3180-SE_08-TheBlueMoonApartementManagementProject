@@ -48,7 +48,8 @@ public sealed record ResidentResidencyResponse(
     string Gender,
     ResidenceStatus ResidenceStatus,
     DateOnly? StatusUntil,
-    DateOnly? LastChangeDate);
+    DateOnly? LastChangeDate,
+    ResidentRelationship Relationship = ResidentRelationship.Khac);
 
 /// <summary>Một dòng lịch sử biến động.</summary>
 public sealed record ResidentChangeResponse(

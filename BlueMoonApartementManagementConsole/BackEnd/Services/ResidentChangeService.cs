@@ -62,6 +62,15 @@ public sealed class ResidentChangeService(
             resident.ResidenceStatus = StatusAfter(request.Type);
             // Nơi ở trước (chuyển đến) / nơi thường trú (tạm trú) chỉ nhập một lần, ở ô nơi đi/đến của biến động
             resident.PreviousResidence ??= place;
+            // Một hộ chỉ có một chủ hộ: người mới nhận là chủ hộ thì người cũ chuyển thành Khác.
+            if (resident.Relationship == ResidentRelationship.ChuHo)
+            {
+                foreach (var other in household.Residents.Where(r =>
+                             r.Relationship == ResidentRelationship.ChuHo
+                             && r.ResidenceStatus != ResidenceStatus.DaChuyenDi))
+                    other.Relationship = ResidentRelationship.Khac;
+                household.HeadName = resident.FullName;
+            }
             household.Residents.Add(resident);
         }
         else
@@ -231,7 +240,7 @@ public sealed class ResidentChangeService(
                 // Theo bảng chuyển trạng thái, đang tạm trú/tạm vắng thì lần gần nhất chính là lần khai báo đó
                 var until = r.ResidenceStatus is ResidenceStatus.TamTru or ResidenceStatus.TamVang ? latest?.ToDate : null;
                 return new ResidentResidencyResponse(r.Id, r.FullName, r.DateOfBirth, r.Gender,
-                    r.ResidenceStatus, until, latest?.FromDate);
+                    r.ResidenceStatus, until, latest?.FromDate, r.Relationship);
             })
             .ToList();
 

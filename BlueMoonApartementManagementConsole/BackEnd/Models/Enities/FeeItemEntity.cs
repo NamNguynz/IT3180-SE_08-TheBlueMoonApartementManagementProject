@@ -19,9 +19,24 @@ public class FeeItemEntity
     public FeeType FeeType { get; set; }
     public FeeScope FeeScope { get; set; }
     public FeeCycle FeeCycle { get; set; }
-    public CalculationBasis CalculationBasis { get; set; }
-    public string Unit { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Cơ sở tính giá. Null với khoản thu tự nguyện vì không có đơn giá để tính.
+    /// </summary>
+    public CalculationBasis? CalculationBasis { get; set; }
+
+    /// <summary>Đơn vị tính; null với khoản thu tự nguyện.</summary>
+    public string? Unit { get; set; }
+
     public string? Note { get; set; }
+
+    /// <summary>
+    /// Hiệu lực của khoản thu (dùng cho khoản tự nguyện, không có đơn giá để lưu hiệu lực).
+    /// Với khoản bắt buộc, hiệu lực nằm ở từng dòng đơn giá.
+    /// </summary>
+    public DateOnly? EffectiveFrom { get; set; }
+    public DateOnly? EffectiveTo { get; set; }
+
     public int CreatedById { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public RateMode RateMode { get; set; } = RateMode.Chung;

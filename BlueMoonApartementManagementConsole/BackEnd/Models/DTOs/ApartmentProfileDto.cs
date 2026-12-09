@@ -75,9 +75,6 @@ public sealed record CreateHouseholdRequest
     [Required, StringLength(30)]
     public required string HouseholdNumber { get; init; }
 
-    [Required, StringLength(100)]
-    public required string HeadName { get; init; }
-
     [Required, StringLength(30)]
     public required string HouseNumber { get; init; }
 
@@ -95,9 +92,6 @@ public sealed record UpdateHouseholdRequest
 {
     [Required, StringLength(30)]
     public required string HouseholdNumber { get; init; }
-
-    [Required, StringLength(100)]
-    public required string HeadName { get; init; }
 
     [Required, StringLength(30)]
     public required string HouseNumber { get; init; }
@@ -155,6 +149,12 @@ public sealed record ResidentProfileRequest
 
     [StringLength(500)]
     public string? Notes { get; init; }
+
+    /// <summary>
+    /// Quan hệ với chủ hộ. Bắt buộc ở form hộ khẩu; để trống ở luồng biến động nhân khẩu
+    /// (khi đó giữ mặc định Khác).
+    /// </summary>
+    public ResidentRelationship? Relationship { get; init; }
 }
 
 /// <summary>Apartment and optional household information returned by the API.</summary>
@@ -202,7 +202,8 @@ public sealed record ResidentProfileResponse(
     string? IdentityIssuePlace,
     string? PreviousResidence,
     string? Notes,
-    ResidenceStatus ResidenceStatus);
+    ResidenceStatus ResidenceStatus,
+    ResidentRelationship Relationship = ResidentRelationship.Khac);
 
 public enum ProfileStatus
 {

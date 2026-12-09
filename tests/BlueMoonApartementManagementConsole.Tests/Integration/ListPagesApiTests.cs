@@ -95,10 +95,12 @@ public class ListPagesApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueM
     private CreateHouseholdRequest NewHousehold(string suffix, params ResidentProfileRequest[] residents) => new()
     {
         HouseholdNumber = _prefix + suffix,
-        HeadName = residents[0].FullName,
         HouseNumber = "P" + suffix,
         RegisteredAt = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
-        Residents = [.. residents]
+        // Nhân khẩu đầu tiên là chủ hộ (mỗi hộ đúng một chủ hộ)
+        Residents = residents.Length > 0
+            ? [residents[0] with { Relationship = ResidentRelationship.ChuHo }, .. residents.Skip(1)]
+            : []
     };
 
     private async Task<HouseholdProfileResponse> CreateHouseholdAsync(

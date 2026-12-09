@@ -64,7 +64,6 @@ Content-Type: application/json
 
 {
   "householdNumber": "HK-0001",
-  "headName": "Nguyễn Văn An",
   "houseNumber": "A-101",
   "registeredAt": "2026-11-08T00:00:00+07:00",
   "residents": [
@@ -73,6 +72,7 @@ Content-Type: application/json
       "alias": null,
       "dateOfBirth": "1980-04-20T00:00:00+07:00",
       "gender": "Nam",
+      "relationship": "ChuHo",
       "placeOfBirth": "Hà Nội",
       "hometown": "Nam Định",
       "ethnicity": "Kinh",
@@ -94,7 +94,6 @@ Content-Type: application/json
 
 {
   "householdNumber": "HK-0001",
-  "headName": "Nguyễn Văn An",
   "houseNumber": "A-101",
   "registeredAt": "2026-11-08T00:00:00+07:00",
   "residents": [
@@ -104,6 +103,7 @@ Content-Type: application/json
       "alias": null,
       "dateOfBirth": "1980-04-20T00:00:00+07:00",
       "gender": "Nam",
+      "relationship": "ChuHo",
       "placeOfBirth": "Hà Nội",
       "hometown": "Nam Định",
       "ethnicity": "Kinh",

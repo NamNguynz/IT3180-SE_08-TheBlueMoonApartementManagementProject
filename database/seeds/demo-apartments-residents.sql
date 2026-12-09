@@ -585,4 +585,17 @@ SELECT setval(pg_get_serial_sequence('public."households"', 'Id'), (SELECT COALE
 SELECT setval(pg_get_serial_sequence('public."residents"', 'Id'), (SELECT COALESCE(MAX("Id"), 1) FROM "residents"), true);
 SELECT setval(pg_get_serial_sequence('public."resident_changes"', 'Id'), (SELECT COALESCE(MAX("Id"), 1) FROM "resident_changes"), true);
 
+-- Quan hệ với chủ hộ: nhân khẩu trùng họ tên chủ hộ là chủ hộ, mỗi hộ chỉ một người.
+WITH matched AS (
+    SELECT r."Id",
+           ROW_NUMBER() OVER (PARTITION BY r."HouseholdId" ORDER BY r."Id") AS rn
+    FROM residents r
+    INNER JOIN households h ON h."Id" = r."HouseholdId"
+    WHERE lower(btrim(r."FullName")) = lower(btrim(h."HeadName"))
+)
+UPDATE residents r
+SET "Relationship" = 'ChuHo'
+FROM matched m
+WHERE r."Id" = m."Id" AND m.rn = 1;
+
 COMMIT;

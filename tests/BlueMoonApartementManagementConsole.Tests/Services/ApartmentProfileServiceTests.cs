@@ -39,7 +39,6 @@ public sealed class ApartmentProfileServiceTests
             1, "admin", apartment.Id, new CreateHouseholdRequest
             {
                 HouseholdNumber = " HK-1 ",
-                HeadName = " Nguyen Van An ",
                 HouseNumber = " A-101 ",
                 RegisteredAt = registeredAt,
                 Residents = [Resident(" Nguyen Van An ", birthDate)]
@@ -47,11 +46,38 @@ public sealed class ApartmentProfileServiceTests
 
         Assert.Equal(ProfileStatus.Success, result.Status);
         Assert.Equal("HK-1", result.Data!.HouseholdNumber);
+        Assert.Equal("Nguyen Van An", result.Data.HeadName);
         Assert.Equal("Nguyen Van An", Assert.Single(result.Data.Residents).FullName);
         Assert.Equal(new DateTimeOffset(2026, 11, 8, 0, 0, 0, TimeSpan.Zero), result.Data.RegisteredAt);
         Assert.Equal(new DateTimeOffset(1980, 4, 20, 0, 0, 0, TimeSpan.Zero),
             result.Data.Residents[0].DateOfBirth);
         Assert.Equal(AuditAction.CreateHouseholdProfile, Assert.Single(_audit.Entries).Action);
+    }
+
+    [Fact]
+    public async Task CreateHousehold_WithoutHead_IsRejected()
+    {
+        var apartment = _repository.SeedApartment("A-101");
+        var registeredAt = DateTimeOffset.Parse("2026-11-08T00:00:00+00:00");
+
+        var result = await _service.CreateHouseholdAsync(
+            1, "admin", apartment.Id, new CreateHouseholdRequest
+            {
+                HouseholdNumber = "HK-1",
+                HouseNumber = "A-101",
+                RegisteredAt = registeredAt,
+                Residents =
+                [
+                    Resident("Nguyen Van An", registeredAt) with
+                    {
+                        Relationship = ResidentRelationship.Khac
+                    }
+                ]
+            });
+
+        Assert.Equal(ProfileStatus.Invalid, result.Status);
+        Assert.Contains("chủ hộ", result.Message);
+        Assert.Empty(_audit.Entries);
     }
 
     [Fact]
@@ -66,7 +92,6 @@ public sealed class ApartmentProfileServiceTests
             1, "admin", household.Id, new UpdateHouseholdRequest
             {
                 HouseholdNumber = "HK-1",
-                HeadName = "Nguyen Van An",
                 HouseNumber = "A-101",
                 RegisteredAt = DateTimeOffset.Parse("2026-11-08T00:00:00+00:00"),
                 Residents = [Resident(existingResident.Id, "Nguyen Van An", "2000")]
@@ -92,7 +117,6 @@ public sealed class ApartmentProfileServiceTests
             1, "admin", household.Id, new UpdateHouseholdRequest
             {
                 HouseholdNumber = "HK-1",
-                HeadName = "Nguyen Van An",
                 HouseNumber = "A-101",
                 RegisteredAt = DateTimeOffset.UtcNow,
                 Residents = [Resident(otherResident.Id, "Other Resident", "003")]
@@ -229,7 +253,8 @@ public sealed class ApartmentProfileServiceTests
         FullName = name,
         DateOfBirth = dateOfBirth,
         Gender = "Nam",
-        IdentityNumber = "001"
+        IdentityNumber = "001",
+        Relationship = ResidentRelationship.ChuHo
     };
 
     private static ResidentProfileRequest Resident(int id, string name, string identityNumber) => new()
@@ -238,7 +263,8 @@ public sealed class ApartmentProfileServiceTests
         FullName = name,
         DateOfBirth = DateTimeOffset.Parse("1980-04-20T00:00:00+00:00"),
         Gender = "Nam",
-        IdentityNumber = identityNumber
+        IdentityNumber = identityNumber,
+        Relationship = ResidentRelationship.ChuHo
     };
 
     private sealed class FakeApartmentProfileRepository : IApartmentProfileRepository

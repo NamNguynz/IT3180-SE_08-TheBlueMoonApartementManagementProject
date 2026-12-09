@@ -9,7 +9,7 @@
 
 <HeadContent>
     @* ?v=3: file CSS có thêm rule cuộn/xuống dòng cho board và lịch sử biến động. Tăng số khi sửa CSS để trình duyệt không dùng bản đã cache *@
-    <link rel="stylesheet" href="css/apartment-profiles.css?v=4" />
+    <link rel="stylesheet" href="css/apartment-profiles.css?v=5" />
 </HeadContent>
 
 @* PBI-007: dùng lại bố cục và class của trang Hồ sơ căn hộ. Xử lý ở wwwroot/js/resident-changes.js,
@@ -130,6 +130,14 @@
                             <option value="Nam">Nam</option>
                             <option value="Nữ">Nữ</option>
                             <option value="Khác">Khác</option>
+                        </select>
+                    </label>
+                    <label><span>Quan hệ với chủ hộ <span class="required-mark">*</span></span>
+                        <select name="relationship" required>
+                            @foreach (var (relationship, label) in ResidentRelationshipLabels.All)
+                            {
+                                <option value="@relationship">@label</option>
+                            }
                         </select>
                     </label>
                     <label>Bí danh

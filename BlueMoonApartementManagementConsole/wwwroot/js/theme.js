@@ -7,10 +7,17 @@
     const root = document.documentElement;
 
     const normalize = (value) => (THEMES.includes(value) ? value : 'modern');
-    const current = () => normalize(root.dataset.theme);
+    const stored = () => {
+        try { return localStorage.getItem(KEY); } catch { return null; }
+    };
+    // Enhanced navigation thay lại <html> từ HTML server (không có data-theme),
+    // nên khi thiếu thuộc tính phải đọc lại localStorage thay vì mặc định Modern.
+    const current = () => normalize(root.dataset.theme || stored());
 
     const sync = () => {
         const theme = current();
+        // Phục hồi data-theme nếu Blazor vừa thay <html> và làm mất thuộc tính.
+        if (root.dataset.theme !== theme) root.dataset.theme = theme;
         const label = LABELS[theme];
         document.querySelectorAll('.theme-toggle-text').forEach((node) => {
             // Chỉ ghi khi khác để MutationObserver không lặp vô hạn (childList đổi mỗi lần gán textContent).
@@ -33,9 +40,7 @@
     };
 
     // Đặt ngay khi script chạy (script nằm trong head, trước CSS)
-    root.dataset.theme = normalize((() => {
-        try { return localStorage.getItem(KEY); } catch { return null; }
-    })());
+    root.dataset.theme = normalize(stored());
 
     document.addEventListener('click', (event) => {
         if (!event.target.closest?.('#themeToggle')) return;

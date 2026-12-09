@@ -275,13 +275,23 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
             var household = await ReadCreatedAsync<HouseholdProfileResponse>(await admin.PostAsJsonAsync($"/api/ho-gia-dinh/can-ho/{apartment.Id}",
                 new CreateHouseholdRequest
                 {
-                    HouseholdNumber = code, HeadName = "Nguyễn Văn Thử", HouseNumber = "P501",
-                    RegisteredAt = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero), Residents = []
+                    HouseholdNumber = code, HouseNumber = "P501",
+                    RegisteredAt = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero),
+                    Residents =
+                    [
+                        new ResidentProfileRequest
+                        {
+                            FullName = "Nguyễn Văn Thử",
+                            DateOfBirth = new DateTimeOffset(1990, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                            Gender = "Nam",
+                            Relationship = ResidentRelationship.ChuHo
+                        }
+                    ]
                 }, UiFlow.Json));
             await UiFlow.ReadOkJsonAsync<HouseholdProfileResponse>(await admin.PutAsJsonAsync($"/api/ho-gia-dinh/{household.Id}",
                 new UpdateHouseholdRequest
                 {
-                    HouseholdNumber = code, HeadName = "Nguyễn Văn Thử Sửa", HouseNumber = "P501",
+                    HouseholdNumber = code, HouseNumber = "P501",
                     RegisteredAt = household.RegisteredAt, Residents = []
                 }, UiFlow.Json));
 

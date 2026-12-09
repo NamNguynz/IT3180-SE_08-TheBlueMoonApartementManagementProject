@@ -318,6 +318,17 @@
 
         toggleFields($('#rcNewResident'), config.newResident);
 
+        // Quan hệ với chủ hộ: hộ đã có chủ hộ thì ẩn lựa chọn "Là chủ hộ" cho nhân khẩu mới.
+        const relationshipSelect = form.elements.namedItem('relationship');
+        const hasHead = residency.residents.some((item) =>
+            item.relationship === 'ChuHo' && item.residenceStatus !== 'DaChuyenDi');
+        [...relationshipSelect.options].forEach((option) => {
+            const hide = option.value === 'ChuHo' && hasHead;
+            option.hidden = hide;
+            option.disabled = hide;
+        });
+        if (config.newResident) relationshipSelect.value = hasHead ? 'Khac' : 'ChuHo';
+
         form.querySelector('[data-role="from-label"]').textContent = config.fromLabel;
         const fromDate = form.elements.namedItem('fromDate');
         fromDate.max = today();
@@ -339,6 +350,7 @@
         alias: formValue(form, 'alias').trim() || null,
         dateOfBirth: dateTimeValue(formValue(form, 'dateOfBirth')),
         gender: formValue(form, 'gender'),
+        relationship: formValue(form, 'relationship') || null,
         placeOfBirth: formValue(form, 'placeOfBirth').trim() || null,
         hometown: formValue(form, 'hometown').trim() || null,
         ethnicity: formValue(form, 'ethnicity').trim() || null,
