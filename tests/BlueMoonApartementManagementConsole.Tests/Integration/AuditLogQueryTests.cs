@@ -62,13 +62,7 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         return logs; // EF đã gán Id thật
     }
 
-    private async Task<HttpClient> AdminClientAsync()
-    {
-        var client = factory.CreateHttpsClient();
-        var response = await client.PostAsync(BlueMoonAppFactory.TestSignInPath, null);
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        return client;
-    }
+    private Task<HttpClient> AdminClientAsync() => factory.CreateSignedInAdminClientAsync();
 
     /// <summary>Cùng định dạng với Date.toISOString() mà audit-log.js gửi lên.</summary>
     private static string Iso(DateTimeOffset t) =>
@@ -453,9 +447,7 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
     [InlineData("DELETE", HttpStatusCode.MethodNotAllowed)]
     [InlineData("PUT", HttpStatusCode.MethodNotAllowed)]
     [InlineData("PATCH", HttpStatusCode.MethodNotAllowed)]
-    // Ghi nhận hành vi hiện tại (J6): POST cũng bị routing trả 405, nhưng UseStatusCodePagesWithReExecute
-    // chạy lại request tới trang /not-found bằng POST, trang Blazor đó trả 400. Request vẫn bị chặn.
-    [InlineData("POST", HttpStatusCode.BadRequest)]
+    [InlineData("POST", HttpStatusCode.MethodNotAllowed)]
     public async Task NonGetMethods_AreRejected(string method, HttpStatusCode expected)
     {
         SkipIfNoDatabase();

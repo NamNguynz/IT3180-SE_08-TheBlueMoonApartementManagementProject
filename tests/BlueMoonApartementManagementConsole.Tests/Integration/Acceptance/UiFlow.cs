@@ -60,15 +60,32 @@ public static class UiFlow
 
     public static Task<PageResult> GetAsync(HttpClient client, string url) => SendAsync(client.GetAsync(url));
 
-    public static Task<PageResult> LoginAsync(HttpClient client, string username, string password, UserRole role, string? returnUrl = null)
+    public static async Task<PageResult> LoginAsync(HttpClient client, string username, string password, UserRole role, string? returnUrl = null)
     {
         var url = returnUrl is null ? "/login" : "/login?ReturnUrl=" + Uri.EscapeDataString(returnUrl);
-        return SubmitFormAsync(client, url, new Dictionary<string, string>
+        var result = await SubmitFormAsync(client, url, new Dictionary<string, string>
         {
             ["Input.Username"] = username,
             ["Input.Password"] = password,
             ["Input.Role"] = role.ToString()
         });
+        // Token antiforgery gắn với danh tính: token lấy ở trang login (ẩn danh) không dùng được sau khi đăng nhập.
+        if (result.IsRedirect) await RefreshAntiforgeryAsync(client);
+        return result;
+    }
+
+    /// <summary>Lấy token antiforgery mới (đã đăng nhập) từ #csrfToken của layout và gắn vào header mặc định.</summary>
+    public static async Task RefreshAntiforgeryAsync(HttpClient client)
+    {
+        var response = await client.GetAsync("/ho-so");
+        if (!response.IsSuccessStatusCode) return;
+
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        var token = Regex.Match(html, "id=\"csrfToken\"[^>]*data-token=\"([^\"]+)\"").Groups[1].Value;
+        if (token.Length == 0) return;
+
+        client.DefaultRequestHeaders.Remove("RequestVerificationToken");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("RequestVerificationToken", token);
     }
 
     public static Task<PageResult> RegisterAsync(HttpClient client, string username, string password, string fullName, UserRole role) =>
@@ -179,6 +196,13 @@ public static class UiFlow
         }
         foreach (var (key, value) in fields)
             form[key] = value;
+
+        // Giữ token antiforgery cho các lệnh fetch/API sau khi đăng nhập trên cùng client.
+        if (form.TryGetValue("__RequestVerificationToken", out var antiforgeryToken))
+        {
+            client.DefaultRequestHeaders.Remove("RequestVerificationToken");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("RequestVerificationToken", antiforgeryToken);
+        }
 
         return await SendAsync(client.PostAsync(url, new FormUrlEncodedContent(form)));
     }

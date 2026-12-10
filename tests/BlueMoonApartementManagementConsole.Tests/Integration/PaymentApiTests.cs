@@ -165,13 +165,7 @@ public class PaymentApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
     private static void SkipIfNoDatabase() =>
         Skip.If(BlueMoonAppFactory.ConnectionString is null, BlueMoonAppFactory.SkipReason);
 
-    private async Task<HttpClient> AdminClientAsync()
-    {
-        var client = factory.CreateHttpsClient();
-        var response = await client.PostAsync(BlueMoonAppFactory.TestSignInPath, null);
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        return client;
-    }
+    private Task<HttpClient> AdminClientAsync() => factory.CreateSignedInAdminClientAsync();
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, HttpStatusCode expected)
     {
