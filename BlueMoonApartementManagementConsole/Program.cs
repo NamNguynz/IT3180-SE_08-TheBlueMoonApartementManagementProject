@@ -230,6 +230,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUserEntity>>();
 
+    await MigrationBaselineRepair.ApplyAsync(db, app.Logger);
     await db.Database.MigrateAsync();
 
     // PBI-030: mã hóa dữ liệu nhân khẩu còn lưu bản rõ từ trước, để máy dev không phải xóa database
