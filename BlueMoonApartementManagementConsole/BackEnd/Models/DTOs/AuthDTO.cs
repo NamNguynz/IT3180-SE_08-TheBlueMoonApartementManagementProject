@@ -5,7 +5,6 @@ namespace BlueMoonApartementManagementConsole.BackEnd.Models.DTOs
     // Role trên LoginRequest chỉ còn để tương thích mã cũ; đăng nhập không kiểm tra tư cách,
     // vai trò hiển thị lấy theo danh sách vai trò của tài khoản (mạnh nhất trước).
     public record LoginRequest(string Username, string Password, UserRole? Role = null);
-    public record LoginResponse(string Username, string FullName, string Role);
     // Đăng ký tự phục vụ luôn tạo tài khoản Cư dân; các vai trò khác do BQT cấp sau.
     public record RegisterRequest(string Username, string Password, string FullName, UserRole? Role = null);
     public record PendingUserDto(
