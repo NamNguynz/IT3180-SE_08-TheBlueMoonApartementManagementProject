@@ -35,6 +35,9 @@ Desktop.ini
 # Environment variables
 .env
 
+# Seed Database
+database/
+
 # User-specific files
 BlueMoonApartementManagementConsole/appsettings.json
 

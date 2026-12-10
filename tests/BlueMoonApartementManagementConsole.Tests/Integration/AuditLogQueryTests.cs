@@ -392,12 +392,11 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     [SkippableFact]
     [Trait("TestId", "Q10")]
-    public async Task WrongRoleLogin_RehashedPasswordIsStillSaved()
+    public async Task StaleRoleLogin_RehashedPasswordIsStillSaved()
     {
-        // Lỗi #2 cho rằng: hash được tạo lại khi đăng nhập sẽ không được lưu nếu chọn sai tư cách,
-        // vì nhánh đó không gọi users.SaveChangesAsync. Nhưng AuditRepository và AppUserRepo dùng chung
-        // một AppDbContext trong mỗi scope, nên audit.LogAsync (có SaveChanges) lưu luôn hash mới.
-        // Test chạy đúng các service thật của app để xem kết quả trên database.
+        // Lỗi #2 cho rằng: hash được tạo lại khi đăng nhập sẽ không được lưu nếu chọn "sai tư cách".
+        // Từ mô hình đa vai trò, vai trò chọn ở form không còn là điều kiện đăng nhập; test giữ lại
+        // phần quan trọng: hash V2 cũ được băm lại và lưu xuống database sau lần đăng nhập thành công.
         SkipIfNoDatabase();
         const string password = "MatKhauCu@123";
         var username = _prefix + "rehash";
@@ -428,8 +427,8 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
-            var result = await auth.LoginAsync(new LoginRequest(username, password, UserRole.BQT)); // đúng mật khẩu, sai tư cách
-            Assert.Equal(LoginStatus.InvalidCredentials, result.Status);
+            var result = await auth.LoginAsync(new LoginRequest(username, password, UserRole.BQT)); // vai trò chọn không còn là điều kiện
+            Assert.Equal(LoginStatus.Success, result.Status);
         }
 
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -443,8 +442,7 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
             Assert.Equal(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(stored, stored.PasswordHash, password));
 
             var log = await db.AuditLogs.AsNoTracking().SingleAsync(a => a.Username == username);
-            Assert.Equal(AuditAction.LoginFailed, log.Action);
-            Assert.Contains("Sai tư cách đăng nhập", log.Detail);
+            Assert.Equal(AuditAction.LoginSuccess, log.Action);
         }
     }
 

@@ -25,12 +25,13 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
     private const string WrongPassword = "SaiMatKhau@1";
     private static readonly TimeSpan Vn = TimeSpan.FromHours(7);
 
-    /// <summary>12 loại thao tác có từ đầu (trước khi thêm nhật ký cho hồ sơ căn hộ và khoản thu).</summary>
-    private static readonly AuditAction[] TwelveActions =
+    /// <summary>Các loại thao tác lõi được ghi nhật ký và có thể lọc (gồm cấp quyền của mô hình đa vai trò).</summary>
+    private static readonly AuditAction[] CoreActions =
     [
         AuditAction.LoginSuccess, AuditAction.LoginFailed, AuditAction.LoginLocked, AuditAction.Logout,
         AuditAction.Register, AuditAction.ApproveAccount, AuditAction.CreateAccount, AuditAction.DisableAccount,
-        AuditAction.EnableAccount, AuditAction.UnlockAccount, AuditAction.ResetPassword, AuditAction.ChangePassword
+        AuditAction.EnableAccount, AuditAction.UnlockAccount, AuditAction.ResetPassword, AuditAction.ChangePassword,
+        AuditAction.GrantRole
     ];
 
     private sealed record Flow(HttpClient Admin, long Mark, DateTimeOffset StartedAt, int AdminId,
@@ -48,28 +49,28 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
         var cudan = Accounts.Name("cudan_nk");
         var ketoan = Accounts.Name("ketoan_nk");
         await UiFlow.RegisterAsync(guest, cudan, Pw, "Cu Dan NK", UserRole.CU_DAN);                 // 2
-        await UiFlow.RegisterAsync(guest, ketoan, Pw, "Ke Toan NK", UserRole.KE_TOAN);              // 3
-        Assert.Equal(UiFlow.PendingMessage, (await UiFlow.LoginAsync(guest, ketoan, Pw, UserRole.KE_TOAN)).Alert); // 4
-        var ketoanId = (await Accounts.FindAsync(ketoan))!.Id;
+        var pending = await Accounts.SeedAsync("ketoan_nk", UserRole.KE_TOAN, UserStatus.PendingApproval); // 3
+        Assert.Equal(UiFlow.PendingMessage, (await UiFlow.LoginAsync(guest, pending.Username, Pw, UserRole.KE_TOAN)).Alert); // 4
+        var ketoanId = pending.Id;
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{ketoanId}/xac-nhan")).StatusCode); // 5
 
-        await UiFlow.LoginAsync(guest, cudan, Pw, UserRole.KE_TOAN);                                // 6
         var ghost = Accounts.Name("khongtontai");
-        await UiFlow.LoginAsync(guest, ghost, "abc12345", UserRole.CU_DAN);                         // 7
-        await UiFlow.LoginOkAsync(guest, cudan, Pw, UserRole.CU_DAN);                               // 8
-        await UiFlow.LogoutAsync(guest);                                                            // 9
+        await UiFlow.LoginAsync(guest, ghost, "abc12345", UserRole.CU_DAN);                         // 6
+        await UiFlow.LoginOkAsync(guest, cudan, Pw, UserRole.CU_DAN);                               // 7
+        await UiFlow.LogoutAsync(guest);                                                            // 8
         for (var i = 0; i < 5; i++)
-            await UiFlow.LoginAsync(guest, cudan, WrongPassword, UserRole.CU_DAN);                  // 10
-        Assert.Equal(UiFlow.LockedMessage, (await UiFlow.LoginAsync(guest, cudan, "abc12345", UserRole.CU_DAN)).Alert); // 11
+            await UiFlow.LoginAsync(guest, cudan, WrongPassword, UserRole.CU_DAN);                  // 9
+        Assert.Equal(UiFlow.LockedMessage, (await UiFlow.LoginAsync(guest, cudan, "abc12345", UserRole.CU_DAN)).Alert); // 10
 
         var cudanId = (await Accounts.FindAsync(cudan))!.Id;
-        Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{cudanId}/mo-khoa")).StatusCode); // 12
-        var temp = await UiFlow.ResetPasswordAsync(admin, cudanId);                                 // 13
-        await UiFlow.LoginOkAsync(guest, cudan, temp, UserRole.CU_DAN);                             // 14
+        Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{cudanId}/mo-khoa")).StatusCode); // 11
+        var temp = await UiFlow.ResetPasswordAsync(admin, cudanId);                                 // 12
+        await UiFlow.LoginOkAsync(guest, cudan, temp, UserRole.CU_DAN);                             // 13
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.ChangePasswordAsync(guest, temp, "NewPass@02")).StatusCode);
 
         var bqt = Accounts.Name("bqt_nk");
-        var created = await UiFlow.CreateAccountAsync(admin, bqt, UserRole.BQT);                    // 15
+        var created = await UiFlow.CreateAccountAsync(admin, bqt, UserRole.BQT);                    // 14
+        await UiFlow.GrantRoleAsync(admin, created.Id, UserRole.BQT);                               // 15
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{cudanId}/vo-hieu-hoa")).StatusCode); // 16
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{cudanId}/kich-hoat")).StatusCode);   // 17
 
@@ -101,10 +102,8 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
 
         Has(AuditAction.LoginSuccess, "admin", f.AdminId);
         Has(AuditAction.Register, f.Cudan, f.CudanId, "Vai trò CU_DAN, trạng thái Approved");
-        Has(AuditAction.Register, f.Ketoan, f.KetoanId, "Vai trò KE_TOAN, trạng thái PendingApproval");
         Has(AuditAction.LoginFailed, f.Ketoan, detail: "Tài khoản đang chờ xác nhận");
         Has(AuditAction.ApproveAccount, "admin", f.KetoanId, $"Xác nhận tài khoản {f.Ketoan}");
-        Has(AuditAction.LoginFailed, f.Cudan, detail: "Sai tư cách đăng nhập: chọn KE_TOAN");
         Has(AuditAction.LoginFailed, f.Ghost, detail: "Tài khoản không tồn tại hoặc bị vô hiệu");
         Has(AuditAction.LoginSuccess, f.Cudan, f.CudanId);
         Has(AuditAction.Logout, f.Cudan, f.CudanId);
@@ -114,12 +113,13 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
         Has(AuditAction.UnlockAccount, "admin", f.CudanId, $"Mở khóa tài khoản {f.Cudan}");
         Has(AuditAction.ResetPassword, "admin", f.CudanId, $"Cấp lại mật khẩu cho {f.Cudan}");
         Has(AuditAction.ChangePassword, f.Cudan, f.CudanId);
-        Has(AuditAction.CreateAccount, "admin", f.BqtId, $"Tạo tài khoản {f.Bqt}, vai trò BQT");
+        Has(AuditAction.CreateAccount, "admin", f.BqtId, $"Tạo tài khoản {f.Bqt}, vai trò CU_DAN");
+        Has(AuditAction.GrantRole, "admin", f.BqtId);
         Has(AuditAction.DisableAccount, "admin", f.CudanId, $"Tài khoản {f.Cudan}");
         Has(AuditAction.EnableAccount, "admin", f.CudanId, $"Tài khoản {f.Cudan}");
 
-        // Bước 18: chọn từng giá trị ở ô Hành động, cả 12 loại đều có ít nhất 1 dòng
-        foreach (var action in TwelveActions)
+        // Bước 18: chọn từng giá trị ở ô Hành động, mọi loại thao tác lõi đều có ít nhất 1 dòng
+        foreach (var action in CoreActions)
             Assert.True((await QueryAsync(f.Admin, $"action={action}&from={Iso(f.StartedAt)}")).Total >= 1, $"Không có dòng {action}");
     }
 
@@ -133,12 +133,12 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
 
         var failed = await QueryAsync(f.Admin, $"action=LoginFailed&from={from}&pageSize=100");
         Assert.All(failed.Items, i => Assert.Equal("LoginFailed", i.Action));
-        Assert.Equal(8, failed.Total); // bước 4, 6, 7 và 5 lần ở bước 10
+        Assert.Equal(7, failed.Total); // 1 lần tài khoản chờ duyệt, 1 lần tài khoản không tồn tại và 5 lần sai mật khẩu
 
         Assert.Equal(1, (await QueryAsync(f.Admin, $"action=ResetPassword&from={from}")).Total);
 
         var all = await QueryAsync(f.Admin, $"from={from}&pageSize=100");
-        Assert.Equal(TwelveActions.Select(a => a.ToString()).Order(), all.Items.Select(i => i.Action).Distinct().Order());
+        Assert.Equal(CoreActions.Select(a => a.ToString()).Order(), all.Items.Select(i => i.Action).Distinct().Order());
     }
 
     [SkippableFact]
@@ -198,7 +198,7 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
         var rows = await QueryAsync(f.Admin,
             $"action=LoginFailed&username={f.Cudan}&from={Iso(today)}&to={Iso(today.AddDays(1))}&pageSize=100");
 
-        Assert.Equal(6, rows.Total); // bước 6 và 5 lần ở bước 10
+        Assert.Equal(5, rows.Total); // 5 lần sai mật khẩu
         Assert.All(rows.Items, i =>
         {
             Assert.Equal("LoginFailed", i.Action);

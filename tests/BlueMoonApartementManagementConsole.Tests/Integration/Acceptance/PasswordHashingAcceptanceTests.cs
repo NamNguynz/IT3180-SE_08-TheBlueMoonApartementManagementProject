@@ -27,8 +27,8 @@ public class PasswordHashingAcceptanceTests(BlueMoonAppFactory factory)
         var r2 = await UiFlow.RegisterAsync(browser, name2, Pw, "Cu dan AT 02", UserRole.CU_DAN);
         var r3 = await UiFlow.RegisterAsync(browser, name3, "Abc@123", "Cu dan AT 03", UserRole.CU_DAN);
 
-        Assert.Equal("Đăng ký thành công. Bạn có thể đăng nhập ngay.", r1.Alert);
-        Assert.Equal("Đăng ký thành công. Bạn có thể đăng nhập ngay.", r2.Alert);
+        Assert.Equal(UiFlow.RegisterOk, r1.Alert);
+        Assert.Equal(UiFlow.RegisterOk, r2.Alert);
         Assert.Contains("Mật khẩu tối thiểu 8 ký tự.", r3.Html);
 
         var u1 = await Accounts.FindAsync(name1);
@@ -41,7 +41,7 @@ public class PasswordHashingAcceptanceTests(BlueMoonAppFactory factory)
 
     [SkippableFact]
     [Trait("Acceptance", "A2")]
-    public async Task A2_Login_WrongRoleOrPassword_SameMessage_LocksAfterFiveFailures()
+    public async Task A2_Login_WrongPassword_SameMessage_LocksAfterFiveFailures()
     {
         SkipIfNoDatabase();
         var user = await Accounts.SeedAsync("at01", UserRole.CU_DAN);
@@ -49,8 +49,6 @@ public class PasswordHashingAcceptanceTests(BlueMoonAppFactory factory)
 
         Assert.True((await UiFlow.LoginAsync(browser, user.Username, Pw, UserRole.CU_DAN)).IsRedirect);
         await UiFlow.LogoutAsync(browser);
-
-        Assert.Equal(UiFlow.WrongCredentials, (await UiFlow.LoginAsync(browser, user.Username, Pw, UserRole.KE_TOAN)).Alert);
 
         for (var i = 1; i <= 4; i++)
             Assert.Equal(UiFlow.WrongCredentials, (await UiFlow.LoginAsync(browser, user.Username, WrongPassword, UserRole.CU_DAN)).Alert);

@@ -165,6 +165,8 @@ public class LoginChangePasswordAcceptanceTests(BlueMoonAppFactory factory)
         var admin = await AdminAsync();
         var name = Accounts.Name("bqt_c");
         var created = await UiFlow.CreateAccountAsync(admin, name, UserRole.BQT);
+        // Tạo tài khoản luôn là Cư dân; vai trò BQT do Ban quản trị cấp thêm.
+        await UiFlow.GrantRoleAsync(admin, created.Id, UserRole.BQT);
         Assert.Equal(12, created.TempPassword.Length);
 
         var browser = await LoginAsync(name, UserRole.BQT, created.TempPassword);

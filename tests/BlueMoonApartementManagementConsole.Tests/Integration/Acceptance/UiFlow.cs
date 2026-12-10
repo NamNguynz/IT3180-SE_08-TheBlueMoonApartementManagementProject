@@ -56,6 +56,7 @@ public static class UiFlow
     public const string WrongCredentials = "Tài khoản, mật khẩu hoặc tư cách đăng nhập không đúng.";
     public const string LockedMessage = "Tài khoản tạm bị khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau 15 phút.";
     public const string PendingMessage = "Tài khoản đang chờ Ban quản trị xác nhận.";
+    public const string RegisterOk = "Đăng ký thành công. Bạn có thể đăng nhập ngay bằng vai trò Cư dân.";
 
     public static Task<PageResult> GetAsync(HttpClient client, string url) => SendAsync(client.GetAsync(url));
 
@@ -106,6 +107,16 @@ public static class UiFlow
 
     /// <summary>Các nút thao tác trên trang (Vô hiệu hóa, Mở khóa, Xác nhận, ...) gọi POST không có body.</summary>
     public static Task<HttpResponseMessage> PostAsync(HttpClient client, string url) => client.PostAsync(url, null);
+
+    /// <summary>BQT cấp thêm vai trò cho tài khoản (màn hình Phân quyền gọi API này).</summary>
+    public static async Task GrantRoleAsync(HttpClient client, int userId, UserRole role)
+    {
+        var response = await client.PostAsJsonAsync($"/api/tai-khoan/{userId}/cap-quyen",
+            new { role = role.ToString() }, Json);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.NoContent,
+            $"Cấp {role} cho tài khoản #{userId} trả {(int)response.StatusCode}: {body}");
+    }
 
     private sealed record TempPasswordResponse(string TempPassword);
 
