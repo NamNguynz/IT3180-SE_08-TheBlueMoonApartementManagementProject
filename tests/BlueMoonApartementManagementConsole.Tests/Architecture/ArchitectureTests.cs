@@ -57,10 +57,9 @@ public class ArchitectureTests
     // ===== A6.4: Controller chỉ phụ thuộc Service =====
 
     [Fact]
-    public void Controller_DoesNotDependOn_Repositories_ExceptProfileController()
+    public void Controller_DoesNotDependOn_Repositories()
     {
-        // Ngoại lệ L6: ProfileController dùng IAppUserRepo, sẽ sửa ở G1 (P2b)
-        Assert.Equal(["ProfileController"], DependingOn(Controllers, Repositories));
+        Assert.Empty(DependingOn(Controllers, Repositories));
     }
 
     [Fact]

@@ -16,12 +16,19 @@ namespace BlueMoonApartementManagementConsole.BackEnd.Models.DTOs
         ManageStatus Status,
         string? TempPassword = null,   // chỉ có khi tạo hoặc cấp lại mật khẩu; hiển thị một lần
         int? Id = null,
-        string? Message = null);
+        string? Message = null,
+        string? SecurityStamp = null // chỉ có sau khi đổi mật khẩu, để cấp lại cookie cho phiên hiện tại
+    );
     // Tạo tài khoản chỉ cho phép Cư dân; Role giữ lại để tương thích payload cũ nhưng bị bỏ qua.
     public record CreateAccountRequest(string Username, string FullName, UserRole? Role = null);
     public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
     public record GrantRoleRequest(UserRole Role);
     public record SwitchRoleRequest(UserRole Role);
+    // Kết quả đổi vai trò đang dùng trong phiên: danh sách vai trò khả dụng để controller dựng lại claim.
+    public record SwitchRoleResult(
+        ManageStatus Status,
+        IReadOnlyList<UserRole>? AvailableRoles = null,
+        string? Message = null);
     public record AccountDto(
         int Id,
         string Username,

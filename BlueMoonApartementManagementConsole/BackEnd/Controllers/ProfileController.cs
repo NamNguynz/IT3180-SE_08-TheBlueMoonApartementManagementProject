@@ -1,7 +1,6 @@
 ﻿using System.Security.Claims;
 using BlueMoonApartementManagementConsole.BackEnd.Models;
 using BlueMoonApartementManagementConsole.BackEnd.Models.DTOs;
-using BlueMoonApartementManagementConsole.BackEnd.Repositories;
 using BlueMoonApartementManagementConsole.BackEnd.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -13,7 +12,7 @@ namespace BlueMoonApartementManagementConsole.BackEnd.Controllers;
 [ApiController]
 [Route("api/ho-so")]
 [Authorize]
-public class ProfileController(IAccountManagementService accounts, IAppUserRepo users) : ControllerBase
+public class ProfileController(IAccountManagementService accounts) : ControllerBase
 {
     [HttpPost("doi-mat-khau")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest req, CancellationToken ct)
@@ -32,17 +31,13 @@ public class ProfileController(IAccountManagementService accounts, IAppUserRepo 
 
         // Đổi mật khẩu đã đổi SecurityStamp, nên mọi phiên khác bị đăng xuất (G2).
         // Cấp lại cookie với mã mới cho chính phiên đang đổi để người dùng không bị đăng xuất theo.
-        var user = await users.GetByIdAsync(userId, ct);
-        if (user is not null)
+        if (r.SecurityStamp is { } securityStamp)
         {
             var claims = User.Claims
                 .Where(c => c.Type is not (AppClaimTypes.SecurityStamp or "must_change_password"))
-                .Append(new Claim(AppClaimTypes.SecurityStamp, user.SecurityStamp))
+                .Append(new Claim(AppClaimTypes.SecurityStamp, securityStamp))
                 .Append(new Claim("must_change_password", "0"));
-            await HttpContext.SignInAsync(
-                CookieAuthenticationDefaults.AuthenticationScheme,
-                new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
-                new AuthenticationProperties { IsPersistent = false });
+            await SignInAsync(claims);
         }
 
         return NoContent();
@@ -71,25 +66,31 @@ public class ProfileController(IAccountManagementService accounts, IAppUserRepo 
     public async Task<IActionResult> SwitchRole([FromBody] SwitchRoleRequest req, CancellationToken ct)
     {
         var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var user = await users.GetByIdAsync(userId, ct);
-        if (user is null) return NotFound(new ApiError("NOT_FOUND", "Không tìm thấy tài khoản."));
-
-        var available = user.RoleList;
-        if (!available.Contains(req.Role))
-            return BadRequest(new ApiError("ROLE_NOT_AVAILABLE", "Tài khoản không có vai trò này."));
+        var r = await accounts.SwitchRoleAsync(userId, req.Role, ct);
+        if (r.Status != ManageStatus.Success)
+        {
+            return r.Status switch
+            {
+                ManageStatus.NotFound => NotFound(new ApiError("NOT_FOUND", r.Message ?? "Không tìm thấy tài khoản.")),
+                _ => BadRequest(new ApiError("ROLE_NOT_AVAILABLE", r.Message ?? "Tài khoản không có vai trò này."))
+            };
+        }
 
         var claims = User.Claims
             .Where(c => c.Type is not (ClaimTypes.Role or "active_role" or "available_roles"))
             .ToList();
         claims.Add(new Claim(ClaimTypes.Role, req.Role.ToString()));
         claims.Add(new Claim("active_role", req.Role.ToString()));
-        claims.Add(new Claim("available_roles", string.Join(",", available)));
-
-        await HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
-            new AuthenticationProperties { IsPersistent = false });
+        claims.Add(new Claim("available_roles", string.Join(",", r.AvailableRoles!)));
+        await SignInAsync(claims);
 
         return Ok(new { role = req.Role.ToString() });
     }
+
+    /// <summary>Ký lại cookie cho phiên hiện tại sau khi claim thay đổi (đổi mật khẩu, đổi vai trò).</summary>
+    private Task SignInAsync(IEnumerable<Claim> claims) =>
+        HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
+            new AuthenticationProperties { IsPersistent = false });
 }
