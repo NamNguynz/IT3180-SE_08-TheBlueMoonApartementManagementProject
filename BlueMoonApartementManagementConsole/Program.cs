@@ -9,6 +9,7 @@ using BlueMoonApartementManagementConsole.Components;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
@@ -63,7 +64,12 @@ builder.Services.AddScoped<IReportExcelService, ReportExcelService>();
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(o =>
+    {
+        // Mọi endpoint ghi của controller (POST/PUT/PATCH/DELETE) phải kèm token chống CSRF.
+        // JS gửi header RequestVerificationToken lấy từ #csrfToken của layout.
+        o.Filters.Add<AntiforgeryValidationFilter>();
+    })
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // Add services to the container.
@@ -185,6 +191,17 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+
+app.Use(async (ctx, next) =>
+{
+    // POST tới route không tồn tại bị re-execute sang /not-found bằng POST; trang Blazor chỉ xử lý
+    // GET nên đọc form với Content-Type rỗng và trả 500. Đổi method cho lần re-execute,
+    // status gốc (405) vẫn được giữ.
+    if (ctx.Request.Path.StartsWithSegments("/not-found") && !HttpMethods.IsGet(ctx.Request.Method))
+        ctx.Request.Method = HttpMethods.Get;
+
+    await next();
+});
 
 // Phải nằm sau UseStatusCodePagesWithReExecute và UseExceptionHandler: hai middleware này
 // chạy lại pipeline từ vị trí của chúng, nếu antiforgery ở trước thì trang /not-found và /Error

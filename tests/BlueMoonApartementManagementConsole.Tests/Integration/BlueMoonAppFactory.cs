@@ -71,6 +71,31 @@ public sealed class BlueMoonAppFactory : WebApplicationFactory<Program>
             HandleCookies = handleCookies
         });
 
+    /// <summary>
+    /// Client đã đăng nhập admin bằng endpoint test, kèm header antiforgery cho các lệnh ghi qua controller.
+    /// Token đọc từ #csrfToken của layout (giống csrf.js) nên khớp danh tính và cookie của chính client này.
+    /// </summary>
+    public async Task<HttpClient> CreateSignedInAdminClientAsync()
+    {
+        var client = CreateHttpsClient();
+        var response = await client.PostAsync(TestSignInPath, null);
+        if (response.StatusCode != System.Net.HttpStatusCode.NoContent)
+            throw new InvalidOperationException($"Đăng nhập test trả {(int)response.StatusCode}.");
+
+        var profile = await client.GetAsync("/ho-so");
+        if (!profile.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Mở /ho-so sau đăng nhập test trả {(int)profile.StatusCode}.");
+
+        var html = System.Net.WebUtility.HtmlDecode(await profile.Content.ReadAsStringAsync());
+        var token = System.Text.RegularExpressions.Regex
+            .Match(html, "id=\"csrfToken\"[^>]*data-token=\"([^\"]+)\"").Groups[1].Value;
+        if (token.Length == 0)
+            throw new InvalidOperationException("Không tìm thấy token antiforgery trong layout.");
+
+        client.DefaultRequestHeaders.TryAddWithoutValidation("RequestVerificationToken", token);
+        return client;
+    }
+
     /// <summary>Không cho test chạy trên database dev/thật: tên database phải chứa "IntegrationTest".</summary>
     private static void EnsureDedicatedTestDatabase(string connectionString)
     {

@@ -7,6 +7,7 @@
 @using BlueMoonApartementManagementConsole.BackEnd.Models.Enities
 
 @inject NavigationManager Nav
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 
 <AuthorizeView Context="auth">
     <Authorized>
@@ -209,6 +210,14 @@
                 </main>
             </div>
         </div>
+
+        @{
+            // Token chống CSRF cho các lệnh fetch ghi dữ liệu; csrf.js gắn vào header RequestVerificationToken.
+            var csrfToken = HttpContext is null
+                ? null
+                : Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
+        }
+        <span id="csrfToken" data-token="@csrfToken" hidden></span>
     </Authorized>
 
     <NotAuthorized>
@@ -217,6 +226,8 @@
 </AuthorizeView>
 
 @code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
     private static int RoleRank(UserRole role) => role switch
     {
         UserRole.BQT => 3,

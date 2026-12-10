@@ -69,13 +69,7 @@ public class PerformanceTests(BlueMoonAppFactory factory, ITestOutputHelper outp
         }
     }
 
-    private async Task<HttpClient> AdminClientAsync()
-    {
-        var client = factory.CreateHttpsClient();
-        var response = await client.PostAsync(BlueMoonAppFactory.TestSignInPath, null);
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        return client;
-    }
+    private Task<HttpClient> AdminClientAsync() => factory.CreateSignedInAdminClientAsync();
 
     /// <summary>Gọi 1 lần làm nóng rồi đo <see cref="Iterations"/> lần, trả p95 (ms). Mọi lần phải 200.</summary>
     private static async Task<double> MeasureP95Async(Func<Task<HttpResponseMessage>> call)
