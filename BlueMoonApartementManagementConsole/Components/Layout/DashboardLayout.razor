@@ -56,6 +56,13 @@
                         <span>Trang chủ</span>
                     </NavLink>
 
+                    <AuthorizeView Roles="CU_DAN">
+                        <NavLink class="nav-link" href="/cu-dan">
+                            <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/person.svg'); width: 18px; height: 18px;"></span>
+                            <span>Hộ của tôi</span>
+                        </NavLink>
+                    </AuthorizeView>
+
                     <AuthorizeView Roles="BQT">
                         <details class="nav-group" open>
                             <summary class="nav-title">
@@ -110,6 +117,7 @@
                             <div class="nav-items">
                                 <NavLink class="nav-link" href="/quan-tri/tai-khoan">Tài khoản và phân quyền</NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/duyet-tai-khoan">Duyệt tài khoản</NavLink>
+                                <NavLink class="nav-link" href="/quan-tri/duyet-cu-dan">Duyệt liên kết cư dân</NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/nhat-ky">Nhật ký</NavLink>
                             </div>
                         </details>
@@ -259,7 +267,9 @@
         ["bao-cao/thu-chi"] = "Thu chi",
         ["quan-tri/tai-khoan"] = "Tài khoản và phân quyền",
         ["quan-tri/duyet-tai-khoan"] = "Duyệt tài khoản",
+        ["quan-tri/duyet-cu-dan"] = "Duyệt liên kết cư dân",
         ["quan-tri/nhat-ky"] = "Nhật ký",
+        ["cu-dan"] = "Hộ của tôi",
         ["ho-so"] = "Hồ sơ cá nhân",
         ["tai-chinh/khoan-thu"] = "Khoản thu và đơn giá"
     };

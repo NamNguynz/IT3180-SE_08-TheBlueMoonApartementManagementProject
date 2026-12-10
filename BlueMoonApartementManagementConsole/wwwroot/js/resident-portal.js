@@ -1,0 +1,191 @@
+// Cổng cư dân: xem hộ của mình, gửi yêu cầu liên kết tài khoản với nhân khẩu.
+(() => {
+    const el = (id) => document.getElementById(id);
+    const root = () => el('rpTabHousehold');
+    if (!root()) return;
+
+    const labelsFrom = (id) => Object.fromEntries(
+        [...(el(id)?.options ?? [])].map((o) => [o.value, o.textContent.trim()]));
+
+    const formatDate = (iso) => {
+        if (!iso) return '—';
+        const [y, m, d] = String(iso).slice(0, 10).split('-');
+        return `${d}/${m}/${y}`;
+    };
+    const formatDateTime = (value) => value
+        ? new Date(value).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : '—';
+
+    const showAlert = (message, ok) => {
+        const box = el('rpAlert');
+        box.className = 'alert' + (ok ? ' alert-success' : '');
+        box.textContent = message;
+        box.hidden = false;
+    };
+
+    const api = async (url, options = {}) => {
+        const headers = { Accept: 'application/json' };
+        if (options.body) headers['Content-Type'] = 'application/json';
+        const res = await fetch(url, {
+            method: options.method || 'GET',
+            credentials: 'same-origin',
+            headers,
+            body: options.body ? JSON.stringify(options.body) : undefined
+        });
+        if (res.status === 401) {
+            location.assign('/login');
+            return { ok: false, status: 401, data: null };
+        }
+        let data = null;
+        try { data = await res.json(); } catch { /* 204 hoặc không phải JSON */ }
+        return { ok: res.ok, status: res.status, data };
+    };
+
+    const switchTab = (tabId) => {
+        document.querySelectorAll('[data-rp-tab]').forEach((button) => {
+            const active = button.dataset.rpTab === tabId;
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('#rpTabHousehold, #rpTabClaims').forEach((panel) => {
+            panel.classList.toggle('is-active', panel.id === tabId);
+        });
+    };
+
+    // ---- Hộ của tôi ----
+
+    const cell = (text, className) => {
+        const td = document.createElement('td');
+        td.textContent = text ?? '';
+        if (className) td.className = className;
+        return td;
+    };
+
+    const renderHousehold = (household) => {
+        el('rpHouseholdEmpty').hidden = true;
+        el('rpHouseholdContent').hidden = false;
+        el('rpHouseholdTitle').textContent = `Hộ khẩu ${household.householdNumber}`;
+        el('rpApartmentBadge').textContent = household.apartmentCode;
+        el('rpApartmentInfo').textContent = household.buildingName
+            ? `${household.buildingName} · Căn hộ ${household.apartmentCode}`
+            : `Căn hộ ${household.apartmentCode}`;
+
+        const relationships = labelsFrom('rpRelationshipLabels');
+        const residence = labelsFrom('rpResidenceLabels');
+        const body = el('rpMembers');
+        body.replaceChildren(...(household.members ?? []).map((member) => {
+            const tr = document.createElement('tr');
+            const name = document.createElement('td');
+            name.textContent = member.fullName;
+            if (member.isHead) {
+                const badge = document.createElement('span');
+                badge.className = 'badge badge-ok';
+                badge.textContent = 'Chủ hộ';
+                name.append(' ', badge);
+            }
+            tr.append(
+                name,
+                cell(relationships[member.relationship] ?? member.relationship),
+                cell(member.gender),
+                cell(formatDate(member.dateOfBirth)),
+                cell(member.maskedIdentityNumber),
+                cell(residence[member.residenceStatus] ?? member.residenceStatus));
+            return tr;
+        }));
+    };
+
+    const loadHousehold = async () => {
+        const result = await api('/api/cu-dan/ho-cua-toi');
+        if (result.status === 401) return;
+        if (result.status === 404) {
+            el('rpHouseholdEmpty').hidden = false;
+            el('rpHouseholdContent').hidden = true;
+            return;
+        }
+        if (!result.ok) {
+            showAlert(result.data?.message || 'Không tải được thông tin hộ.', false);
+            return;
+        }
+        renderHousehold(result.data);
+    };
+
+    // ---- Yêu cầu liên kết ----
+
+    const statusBadge = (status) => {
+        const span = document.createElement('span');
+        if (status === 'ChapNhan') { span.className = 'badge badge-ok'; span.textContent = 'Đã chấp nhận'; }
+        else if (status === 'TuChoi') { span.className = 'badge badge-warn'; span.textContent = 'Bị từ chối'; }
+        else { span.className = 'badge badge-muted'; span.textContent = 'Chờ duyệt'; }
+        return span;
+    };
+
+    const loadClaims = async () => {
+        const result = await api('/api/cu-dan/yeu-cau');
+        if (result.status === 401 || !result.ok) return;
+
+        const claims = result.data ?? [];
+        el('rpClaimEmpty').hidden = claims.length > 0;
+        const body = el('rpClaimList');
+        body.replaceChildren(...claims.map((claim) => {
+            const tr = document.createElement('tr');
+            const status = document.createElement('td');
+            status.append(statusBadge(claim.status));
+            tr.append(
+                cell(claim.householdNumber),
+                cell(claim.proposedFullName),
+                status,
+                cell(formatDateTime(claim.createdAt)),
+                cell(claim.reviewNote || ''));
+            return tr;
+        }));
+    };
+
+    const onSubmit = async (event) => {
+        if (event.target.id !== 'rpClaimForm') return;
+        event.preventDefault();
+
+        const form = event.target;
+        if (!form.reportValidity()) return;
+        const body = {
+            householdNumber: form.elements.namedItem('householdNumber').value.trim(),
+            fullName: form.elements.namedItem('fullName').value.trim(),
+            dateOfBirth: form.elements.namedItem('dateOfBirth').value,
+            note: form.elements.namedItem('note').value.trim() || null
+        };
+
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+            const result = await api('/api/cu-dan/yeu-cau-lien-ket', { method: 'POST', body });
+            if (result.status === 401) return;
+            if (!result.ok) {
+                showAlert(result.data?.message || 'Không gửi được yêu cầu.', false);
+                return;
+            }
+            form.reset();
+            showAlert('Đã gửi yêu cầu. Ban quản trị sẽ xem xét và xác nhận.', true);
+            await loadClaims();
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    document.addEventListener('click', (event) => {
+        const tab = event.target.closest?.('[data-rp-tab]');
+        if (tab) {
+            switchTab(tab.dataset.rpTab);
+            return;
+        }
+        const goto = event.target.closest?.('[data-rp-goto]');
+        if (goto) switchTab(goto.dataset.rpGoto);
+    });
+    document.addEventListener('submit', onSubmit);
+
+    const load = () => {
+        if (!root()) return;
+        loadHousehold();
+        loadClaims();
+    };
+    load();
+    if (window.Blazor?.addEventListener) window.Blazor.addEventListener('enhancedload', load);
+})();

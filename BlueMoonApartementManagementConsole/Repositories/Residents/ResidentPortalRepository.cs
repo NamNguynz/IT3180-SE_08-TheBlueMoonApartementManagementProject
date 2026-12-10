@@ -24,7 +24,8 @@ public interface IResidentPortalRepository
 public sealed class ResidentPortalRepository(AppDbContext db) : IResidentPortalRepository
 {
     public Task<ResidentEntity?> GetResidentByUserIdAsync(int userId, CancellationToken ct = default) =>
-        db.Residents.AsNoTracking()
+        // Không dùng AsNoTracking: Include Household -> Residents tạo vòng lặp, EF chỉ cho phép khi tracking.
+        db.Residents
             .Include(r => r.Household).ThenInclude(h => h.Apartment).ThenInclude(a => a.Building)
             .Include(r => r.Household).ThenInclude(h => h.Residents)
             .FirstOrDefaultAsync(r => r.UserId == userId, ct);
