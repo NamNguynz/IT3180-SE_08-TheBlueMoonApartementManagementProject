@@ -63,5 +63,8 @@ public class ResidentEntity
     /// <summary>Quan hệ với chủ hộ; dữ liệu cũ mặc định Khac và được backfill khi nâng cấp.</summary>
     public ResidentRelationship Relationship { get; set; } = ResidentRelationship.Khac;
 
+    /// <summary>Tài khoản đăng nhập của nhân khẩu (một tài khoản gắn tối đa một nhân khẩu).</summary>
+    public int? UserId { get; set; }
+
     public HouseholdEntity Household { get; set; } = null!;
 }

@@ -45,6 +45,8 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IApartmentProfileService, ApartmentProfileService>();
 builder.Services.AddScoped<IResidentListRepository, ResidentListRepository>();
 builder.Services.AddScoped<IResidentListService, ResidentListService>();
+builder.Services.AddScoped<IResidentPortalRepository, ResidentPortalRepository>();
+builder.Services.AddScoped<IResidentPortalService, ResidentPortalService>();
 builder.Services.AddScoped<IResidentChangeRepository, ResidentChangeRepository>();
 builder.Services.AddScoped<IResidentChangeService, ResidentChangeService>();
 builder.Services.AddSingleton(TimeProvider.System);

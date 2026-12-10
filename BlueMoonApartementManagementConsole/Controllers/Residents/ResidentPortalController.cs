@@ -1,0 +1,44 @@
+using System.Security.Claims;
+using BlueMoonApartementManagementConsole.Models.DTOs;
+using BlueMoonApartementManagementConsole.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BlueMoonApartementManagementConsole.Controllers;
+
+/// <summary>Cổng cư dân: chỉ trả dữ liệu của hộ gắn với tài khoản đang đăng nhập, không nhận id từ client.</summary>
+[ApiController]
+[Route("api/cu-dan")]
+[Authorize(Policy = "CuDan")]
+public sealed class ResidentPortalController(IResidentPortalService portal) : ControllerBase
+{
+    private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private string ActorName => User.Identity?.Name ?? "unknown";
+
+    [HttpGet("ho-cua-toi")]
+    public async Task<IActionResult> GetMyHousehold(CancellationToken ct)
+    {
+        var household = await portal.GetMyHouseholdAsync(UserId, ct);
+        return household is null
+            ? NotFound(new ApiError("NOT_FOUND", "Tài khoản chưa được liên kết với hộ gia đình nào."))
+            : Ok(household);
+    }
+
+    [HttpPost("yeu-cau-lien-ket")]
+    public async Task<IActionResult> SubmitClaim(
+        [FromBody] SubmitResidentClaimRequest request, CancellationToken ct) =>
+        ToResult(await portal.SubmitLinkClaimAsync(UserId, ActorName, request, ct));
+
+    [HttpGet("yeu-cau")]
+    public async Task<ActionResult<IReadOnlyList<ResidentClaimResponse>>> GetMyClaims(CancellationToken ct) =>
+        Ok(await portal.GetMyClaimsAsync(UserId, ct));
+
+    private IActionResult ToResult(ProfileOperationResult<ResidentClaimResponse> result) =>
+        result.Status switch
+        {
+            ProfileStatus.Success => Ok(result.Data),
+            ProfileStatus.NotFound => NotFound(new ApiError("NOT_FOUND", result.Message ?? "Không tìm thấy.")),
+            ProfileStatus.Conflict => Conflict(new ApiError("CONFLICT", result.Message ?? "Dữ liệu đã thay đổi.")),
+            _ => BadRequest(new ApiError("INVALID", result.Message ?? "Dữ liệu không hợp lệ."))
+        };
+}

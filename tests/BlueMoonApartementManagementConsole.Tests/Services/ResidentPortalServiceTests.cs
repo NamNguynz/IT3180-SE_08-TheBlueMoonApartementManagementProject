@@ -1,0 +1,295 @@
+using BlueMoonApartementManagementConsole.Models;
+using BlueMoonApartementManagementConsole.Models.DTOs;
+using BlueMoonApartementManagementConsole.Models.Entities;
+using BlueMoonApartementManagementConsole.Models.Enums;
+using BlueMoonApartementManagementConsole.Repositories;
+using BlueMoonApartementManagementConsole.Services;
+using BlueMoonApartementManagementConsole.Tests.Fakes;
+using Microsoft.Extensions.Time.Testing;
+
+namespace BlueMoonApartementManagementConsole.Tests.Services;
+
+/// <summary>
+/// Cổng cư dân (G4): cư dân chỉ thấy hộ gắn với tài khoản của mình; yêu cầu liên kết phải khớp duy nhất
+/// một nhân khẩu và chỉ có hiệu lực khi BQT duyệt.
+/// </summary>
+public class ResidentPortalServiceTests
+{
+    private readonly FakeResidentPortalRepository _repo = new();
+    private readonly FakeAuditService _audit = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero));
+    private readonly ResidentPortalService _service;
+    private readonly HouseholdEntity _household;
+    private readonly ResidentEntity _head;
+    private readonly ResidentEntity _child;
+
+    public ResidentPortalServiceTests()
+    {
+        _service = new ResidentPortalService(_repo, _audit, _clock);
+
+        var building = new BuildingEntity { Id = 1, Name = "Tòa A" };
+        var apartment = new ApartmentEntity { Id = 1, Code = "A-101", Building = building };
+        _household = new HouseholdEntity
+        {
+            Id = 1, HouseholdNumber = "HK-0001", HouseNumber = "P101", HeadName = "Nguyễn Văn Chủ",
+            Apartment = apartment, RegisteredAt = DateTimeOffset.UtcNow
+        };
+        _head = new ResidentEntity
+        {
+            Id = 1, FullName = "Nguyễn Văn Chủ", Gender = "Nam", Relationship = ResidentRelationship.ChuHo,
+            DateOfBirth = new DateTimeOffset(1980, 4, 20, 0, 0, 0, TimeSpan.Zero),
+            IdentityNumber = "001234567890", ResidenceStatus = ResidenceStatus.ThuongTru, Household = _household
+        };
+        _child = new ResidentEntity
+        {
+            Id = 2, FullName = "Nguyễn Thị Con", Gender = "Nữ", Relationship = ResidentRelationship.Con,
+            DateOfBirth = new DateTimeOffset(2010, 6, 15, 0, 0, 0, TimeSpan.Zero),
+            IdentityNumber = "001234567777", ResidenceStatus = ResidenceStatus.ThuongTru, Household = _household
+        };
+        _household.Residents.Add(_head);
+        _household.Residents.Add(_child);
+        _repo.Households.Add(_household);
+        _repo.Residents.Add(_head);
+        _repo.Residents.Add(_child);
+
+        // Hộ thứ hai để chứng minh không bị lộ chéo
+        var otherHousehold = new HouseholdEntity
+        {
+            Id = 2, HouseholdNumber = "HK-0002", HouseNumber = "P102", HeadName = "Trần Văn Khác",
+            Apartment = new ApartmentEntity { Id = 2, Code = "A-102", Building = building },
+            RegisteredAt = DateTimeOffset.UtcNow
+        };
+        var otherHead = new ResidentEntity
+        {
+            Id = 3, FullName = "Trần Văn Khác", Gender = "Nam", Relationship = ResidentRelationship.ChuHo,
+            DateOfBirth = new DateTimeOffset(1975, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            ResidenceStatus = ResidenceStatus.ThuongTru, Household = otherHousehold
+        };
+        otherHousehold.Residents.Add(otherHead);
+        _repo.Households.Add(otherHousehold);
+        _repo.Residents.Add(otherHead);
+    }
+
+    private static SubmitResidentClaimRequest Claim(int residentDay = 20, string name = "Nguyễn Văn Chủ") => new()
+    {
+        HouseholdNumber = "HK-0001",
+        FullName = name,
+        DateOfBirth = new DateTimeOffset(1980, 4, residentDay, 0, 0, 0, TimeSpan.Zero)
+    };
+
+    // ===== Xem hộ của mình =====
+
+    [Fact]
+    public async Task GetMyHousehold_ReturnsOnlyLinkedHousehold_AndMasksIdentity()
+    {
+        _head.UserId = 5;
+
+        var result = await _service.GetMyHouseholdAsync(5);
+
+        Assert.NotNull(result);
+        Assert.Equal(1, result!.HouseholdId);
+        Assert.Equal("HK-0001", result.HouseholdNumber);
+        Assert.Equal("A-101", result.ApartmentCode);
+        Assert.Equal("Tòa A", result.BuildingName);
+        Assert.Equal(2, result.Members.Count);
+        Assert.True(result.Members[0].IsHead);
+        Assert.Equal("•••890", result.Members[0].MaskedIdentityNumber);
+        Assert.Equal("•••777", result.Members[1].MaskedIdentityNumber);
+    }
+
+    [Fact]
+    public async Task GetMyHousehold_UnlinkedAccount_ReturnsNull()
+    {
+        Assert.Null(await _service.GetMyHouseholdAsync(99));
+    }
+
+    // ===== Gửi yêu cầu liên kết =====
+
+    [Fact]
+    public async Task SubmitLinkClaim_MatchingResident_CreatesPendingClaim()
+    {
+        var result = await _service.SubmitLinkClaimAsync(5, "cudan", Claim());
+
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        var claim = Assert.Single(_repo.Claims);
+        Assert.Equal(ResidentClaimStatus.ChoDuyet, claim.Status);
+        Assert.Equal(_head.Id, claim.ResidentId);
+        Assert.Equal(5, claim.UserId);
+        Assert.Equal(_clock.GetUtcNow(), claim.CreatedAt);
+        Assert.Contains(_audit.Entries, e => e.Action == AuditAction.SubmitResidentClaim);
+    }
+
+    [Theory]
+    [InlineData("Nguyễn Văn Khác", 20)]
+    [InlineData("Nguyễn Văn Chủ", 21)]
+    public async Task SubmitLinkClaim_WrongNameOrBirthDate_IsRejected(string name, int day)
+    {
+        var result = await _service.SubmitLinkClaimAsync(5, "cudan", Claim(day, name));
+
+        Assert.Equal(ProfileStatus.Invalid, result.Status);
+        Assert.Empty(_repo.Claims);
+    }
+
+    [Fact]
+    public async Task SubmitLinkClaim_UnknownHousehold_IsRejected()
+    {
+        var result = await _service.SubmitLinkClaimAsync(5, "cudan", Claim() with { HouseholdNumber = "KHÔNG-CÓ" });
+
+        Assert.Equal(ProfileStatus.Invalid, result.Status);
+        Assert.Empty(_repo.Claims);
+    }
+
+    [Fact]
+    public async Task SubmitLinkClaim_WhenAccountAlreadyLinked_IsConflict()
+    {
+        _head.UserId = 5;
+
+        var result = await _service.SubmitLinkClaimAsync(5, "cudan", Claim());
+
+        Assert.Equal(ProfileStatus.Conflict, result.Status);
+        Assert.Empty(_repo.Claims);
+    }
+
+    [Fact]
+    public async Task SubmitLinkClaim_WhenClaimPending_IsConflict()
+    {
+        _repo.Claims.Add(new ResidentClaimEntity
+        {
+            Id = 1, UserId = 5, ResidentId = _head.Id, Resident = _head,
+            Status = ResidentClaimStatus.ChoDuyet, Kind = ResidentClaimKind.LienKet
+        });
+
+        var result = await _service.SubmitLinkClaimAsync(5, "cudan", Claim());
+
+        Assert.Equal(ProfileStatus.Conflict, result.Status);
+        Assert.Single(_repo.Claims);
+    }
+
+    [Fact]
+    public async Task SubmitLinkClaim_WhenResidentLinkedToOtherAccount_IsConflict()
+    {
+        _head.UserId = 9;
+
+        var result = await _service.SubmitLinkClaimAsync(5, "cudan", Claim());
+
+        Assert.Equal(ProfileStatus.Conflict, result.Status);
+        Assert.Empty(_repo.Claims);
+    }
+
+    // ===== BQT duyệt / từ chối =====
+
+    private ResidentClaimEntity SeedPendingClaim()
+    {
+        var claim = new ResidentClaimEntity
+        {
+            Id = 10, UserId = 5, User = new AppUserEntity { Id = 5, Username = "cudan" },
+            ResidentId = _head.Id, Resident = _head,
+            Kind = ResidentClaimKind.LienKet, Status = ResidentClaimStatus.ChoDuyet,
+            ProposedFullName = _head.FullName, ProposedDateOfBirth = _head.DateOfBirth,
+            CreatedAt = _clock.GetUtcNow()
+        };
+        _repo.Claims.Add(claim);
+        return claim;
+    }
+
+    [Fact]
+    public async Task Approve_LinksAccountToResident_AndAudits()
+    {
+        var claim = SeedPendingClaim();
+
+        var result = await _service.ApproveAsync(1, "admin", claim.Id, new ReviewResidentClaimRequest { Note = "Khớp giấy tờ" });
+
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        Assert.Equal(5, _head.UserId);
+        Assert.Equal(ResidentClaimStatus.ChapNhan, claim.Status);
+        Assert.Equal("Khớp giấy tờ", claim.ReviewNote);
+        Assert.Equal(1, claim.ReviewedById);
+        Assert.Contains(_audit.Entries, e => e.Action == AuditAction.ApproveResidentClaim);
+    }
+
+    [Fact]
+    public async Task Approve_AlreadyReviewed_IsConflict()
+    {
+        var claim = SeedPendingClaim();
+        claim.Status = ResidentClaimStatus.TuChoi;
+
+        var result = await _service.ApproveAsync(1, "admin", claim.Id, new ReviewResidentClaimRequest());
+
+        Assert.Equal(ProfileStatus.Conflict, result.Status);
+        Assert.Null(_head.UserId);
+    }
+
+    [Fact]
+    public async Task Approve_WhenAccountLinkedMeanwhile_IsConflict()
+    {
+        var claim = SeedPendingClaim();
+        _child.UserId = 5;
+
+        var result = await _service.ApproveAsync(1, "admin", claim.Id, new ReviewResidentClaimRequest());
+
+        Assert.Equal(ProfileStatus.Conflict, result.Status);
+        Assert.Null(_head.UserId);
+    }
+
+    [Fact]
+    public async Task Reject_SetsStatusAndNote_DoesNotLink()
+    {
+        var claim = SeedPendingClaim();
+
+        var result = await _service.RejectAsync(1, "admin", claim.Id, new ReviewResidentClaimRequest { Note = "Sai ngày sinh" });
+
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        Assert.Null(_head.UserId);
+        Assert.Equal(ResidentClaimStatus.TuChoi, claim.Status);
+        Assert.Equal("Sai ngày sinh", claim.ReviewNote);
+        Assert.Contains(_audit.Entries, e => e.Action == AuditAction.RejectResidentClaim);
+    }
+
+    private sealed class FakeResidentPortalRepository : IResidentPortalRepository
+    {
+        private int _nextClaimId = 1;
+        public List<ResidentEntity> Residents { get; } = [];
+        public List<HouseholdEntity> Households { get; } = [];
+        public List<ResidentClaimEntity> Claims { get; } = [];
+        public int SaveCount { get; private set; }
+
+        public Task<ResidentEntity?> GetResidentByUserIdAsync(int userId, CancellationToken ct = default) =>
+            Task.FromResult(Residents.FirstOrDefault(r => r.UserId == userId));
+
+        public Task<HouseholdEntity?> GetHouseholdByNumberAsync(string householdNumber, CancellationToken ct = default) =>
+            Task.FromResult(Households.FirstOrDefault(h => h.HouseholdNumber == householdNumber));
+
+        public Task<bool> UserHasResidentAsync(int userId, CancellationToken ct = default) =>
+            Task.FromResult(Residents.Any(r => r.UserId == userId));
+
+        public Task<bool> HasPendingClaimAsync(int userId, CancellationToken ct = default) =>
+            Task.FromResult(Claims.Any(c => c.UserId == userId && c.Status == ResidentClaimStatus.ChoDuyet));
+
+        public Task<ResidentEntity?> GetResidentByIdAsync(int id, CancellationToken ct = default) =>
+            Task.FromResult(Residents.FirstOrDefault(r => r.Id == id));
+
+        public Task AddClaimAsync(ResidentClaimEntity claim, CancellationToken ct = default)
+        {
+            claim.Id = _nextClaimId++;
+            claim.Resident = Residents.First(r => r.Id == claim.ResidentId);
+            claim.User = new AppUserEntity { Id = claim.UserId, Username = "cudan" };
+            Claims.Add(claim);
+            return Task.CompletedTask;
+        }
+
+        public Task<ResidentClaimEntity?> GetClaimByIdAsync(int id, CancellationToken ct = default) =>
+            Task.FromResult(Claims.FirstOrDefault(c => c.Id == id));
+
+        public Task<List<ResidentClaimEntity>> GetClaimsByUserAsync(int userId, CancellationToken ct = default) =>
+            Task.FromResult(Claims.Where(c => c.UserId == userId).ToList());
+
+        public Task<List<ResidentClaimEntity>> GetPendingClaimsAsync(CancellationToken ct = default) =>
+            Task.FromResult(Claims.Where(c => c.Status == ResidentClaimStatus.ChoDuyet).ToList());
+
+        public Task SaveChangesAsync(CancellationToken ct = default)
+        {
+            SaveCount++;
+            return Task.CompletedTask;
+        }
+    }
+}

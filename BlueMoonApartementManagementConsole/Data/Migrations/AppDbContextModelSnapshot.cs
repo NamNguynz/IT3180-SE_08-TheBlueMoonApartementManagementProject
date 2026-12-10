@@ -768,6 +768,73 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ResidentClaimEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("ProposedDateOfBirth")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProposedFullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ResidentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResidentId");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'ChoDuyet'");
+
+                    b.ToTable("resident_claims", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_resident_claims_kind", "\"Kind\" IN ('LienKet','TaoMoi')");
+
+                            t.HasCheckConstraint("ck_resident_claims_status", "\"Status\" IN ('ChoDuyet','ChapNhan','TuChoi')");
+                        });
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ResidentEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -848,6 +915,9 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("ThuongTru");
 
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Workplace")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
@@ -859,6 +929,10 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.HasIndex("IdentityNumberHash")
                         .IsUnique()
                         .HasFilter("\"IdentityNumberHash\" IS NOT NULL");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("\"UserId\" IS NOT NULL");
 
                     b.ToTable("residents", null, t =>
                         {
@@ -1120,6 +1194,32 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Navigation("Resident");
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ResidentClaimEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ResidentEntity", "Resident")
+                        .WithMany()
+                        .HasForeignKey("ResidentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Resident");
+
+                    b.Navigation("ReviewedBy");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ResidentEntity", b =>
                 {
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.HouseholdEntity", "Household")
@@ -1127,6 +1227,11 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasForeignKey("HouseholdId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Household");
                 });
