@@ -31,8 +31,7 @@
         return { ok: res.ok, status: res.status, data };
     };
 
-    const buildQuery = (page) => {
-        const params = new URLSearchParams();
+    const appendFilters = (params) => {
         const names = [
             'fullName', 'dateOfBirthFrom', 'dateOfBirthTo', 'gender',
             'placeOfBirth', 'hometown', 'ethnicity', 'religion', 'workplace', 'identityNumber'
@@ -41,9 +40,21 @@
             const value = field(name);
             if (value) params.set(name, value);
         });
+    };
+
+    const buildQuery = (page) => {
+        const params = new URLSearchParams();
+        appendFilters(params);
         params.set('page', page);
         params.set('pageSize', el('resListPageSize').value);
         return params.toString();
+    };
+
+    // Xuất đúng danh sách theo bộ lọc hiện tại, không kèm phân trang.
+    const exportUrl = () => {
+        const params = new URLSearchParams();
+        appendFilters(params);
+        return '/api/nhan-khau/xuat?' + params.toString();
     };
 
     const formatDate = (iso) => {
@@ -123,6 +134,10 @@
         const pagerButton = event.target.closest?.('#resListPrev, #resListNext');
         if (pagerButton && !pagerButton.disabled) {
             void load(Number(pagerButton.dataset.page));
+            return;
+        }
+        if (event.target.closest?.('#resListExport')) {
+            location.assign(exportUrl());
             return;
         }
         if (event.target.closest?.('#resListReset')) {
