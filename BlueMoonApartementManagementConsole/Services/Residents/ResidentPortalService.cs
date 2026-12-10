@@ -1,0 +1,191 @@
+using BlueMoonApartementManagementConsole.Models;
+using BlueMoonApartementManagementConsole.Models.DTOs;
+using BlueMoonApartementManagementConsole.Models.Entities;
+using BlueMoonApartementManagementConsole.Models.Enums;
+using BlueMoonApartementManagementConsole.Repositories;
+
+namespace BlueMoonApartementManagementConsole.Services;
+
+public sealed class ResidentPortalService(
+    IResidentPortalRepository repo,
+    IAuditService audit,
+    TimeProvider clock) : IResidentPortalService
+{
+    public async Task<ResidentHouseholdResponse?> GetMyHouseholdAsync(int userId, CancellationToken ct = default)
+    {
+        var resident = await repo.GetResidentByUserIdAsync(userId, ct);
+        if (resident?.Household is not { } household)
+            return null;
+
+        var members = household.Residents
+            .OrderByDescending(r => r.Relationship == ResidentRelationship.ChuHo)
+            .ThenBy(r => r.Id)
+            .Select(r => new ResidentMemberResponse(
+                r.Id,
+                r.FullName,
+                r.Relationship,
+                r.Gender,
+                DateOnly.FromDateTime(r.DateOfBirth.DateTime),
+                MaskIdentityNumber(r.IdentityNumber),
+                r.ResidenceStatus,
+                r.Relationship == ResidentRelationship.ChuHo))
+            .ToList();
+
+        return new ResidentHouseholdResponse(
+            household.Id,
+            household.HouseholdNumber,
+            household.Apartment?.Code ?? string.Empty,
+            household.Apartment?.Building?.Name ?? string.Empty,
+            members);
+    }
+
+    public async Task<ProfileOperationResult<ResidentClaimResponse>> SubmitLinkClaimAsync(
+        int userId, string actorName, SubmitResidentClaimRequest request, CancellationToken ct = default)
+    {
+        var householdNumber = request.HouseholdNumber?.Trim() ?? string.Empty;
+        var fullName = request.FullName?.Trim() ?? string.Empty;
+
+        if (householdNumber.Length == 0)
+            return Invalid("Số hộ khẩu là bắt buộc.");
+        if (fullName.Length == 0)
+            return Invalid("Họ tên là bắt buộc.");
+        if (request.DateOfBirth == default)
+            return Invalid("Ngày sinh là bắt buộc.");
+
+        if (await repo.UserHasResidentAsync(userId, ct))
+            return Conflict("Tài khoản đã được liên kết với một nhân khẩu.");
+        if (await repo.HasPendingClaimAsync(userId, ct))
+            return Conflict("Bạn đã có yêu cầu đang chờ duyệt.");
+
+        var household = await repo.GetHouseholdByNumberAsync(householdNumber, ct);
+        if (household is null)
+            return Invalid("Số hộ khẩu không tồn tại.");
+
+        var dateOfBirth = DateOnly.FromDateTime(request.DateOfBirth.DateTime);
+        var matches = household.Residents
+            .Where(r => r.ResidenceStatus != ResidenceStatus.DaChuyenDi)
+            .Where(r => string.Equals(r.FullName.Trim(), fullName, StringComparison.OrdinalIgnoreCase))
+            .Where(r => DateOnly.FromDateTime(r.DateOfBirth.DateTime) == dateOfBirth)
+            .ToList();
+
+        if (matches.Count == 0)
+            return Invalid("Không tìm thấy nhân khẩu khớp số hộ khẩu, họ tên và ngày sinh.");
+        if (matches.Count > 1)
+            return Invalid("Có nhiều nhân khẩu khớp; vui lòng liên hệ Ban quản trị.");
+        var resident = matches[0];
+        if (resident.UserId is not null)
+            return Conflict("Nhân khẩu này đã được liên kết với tài khoản khác.");
+
+        var claim = new ResidentClaimEntity
+        {
+            UserId = userId,
+            ResidentId = resident.Id,
+            Kind = ResidentClaimKind.LienKet,
+            Status = ResidentClaimStatus.ChoDuyet,
+            ProposedFullName = fullName,
+            ProposedDateOfBirth = request.DateOfBirth,
+            Note = Normalize(request.Note),
+            CreatedAt = clock.GetUtcNow()
+        };
+        await repo.AddClaimAsync(claim, ct);
+        await repo.SaveChangesAsync(ct);
+
+        await audit.LogAsync(AuditAction.SubmitResidentClaim, actorName, userId, claim.Id.ToString(),
+            $"Gửi yêu cầu liên kết tài khoản với hộ {householdNumber}", ct);
+
+        var saved = await repo.GetClaimByIdAsync(claim.Id, ct);
+        return new(ProfileStatus.Success, Map(saved ?? claim));
+    }
+
+    public async Task<IReadOnlyList<ResidentClaimResponse>> GetMyClaimsAsync(
+        int userId, CancellationToken ct = default) =>
+        (await repo.GetClaimsByUserAsync(userId, ct)).Select(Map).ToList();
+
+    public async Task<IReadOnlyList<ResidentClaimResponse>> GetPendingClaimsAsync(
+        CancellationToken ct = default) =>
+        (await repo.GetPendingClaimsAsync(ct)).Select(Map).ToList();
+
+    public async Task<ProfileOperationResult<ResidentClaimResponse>> ApproveAsync(
+        int actorId, string actorName, int claimId, ReviewResidentClaimRequest request, CancellationToken ct = default)
+    {
+        var claim = await repo.GetClaimByIdAsync(claimId, ct);
+        var invalid = ValidatePending(claim);
+        if (invalid is not null)
+            return invalid;
+        if (await repo.UserHasResidentAsync(claim!.UserId, ct))
+            return Conflict("Tài khoản đã được liên kết với nhân khẩu khác.");
+
+        claim.Resident.UserId = claim.UserId;
+        claim.Status = ResidentClaimStatus.ChapNhan;
+        claim.ReviewedById = actorId;
+        claim.ReviewedAt = clock.GetUtcNow();
+        claim.ReviewNote = Normalize(request.Note);
+        await repo.SaveChangesAsync(ct);
+
+        await audit.LogAsync(AuditAction.ApproveResidentClaim, actorName, actorId, claim.Id.ToString(),
+            $"Duyệt liên kết tài khoản {claim.User.Username} với nhân khẩu #{claim.ResidentId}", ct);
+
+        return new(ProfileStatus.Success, Map(claim));
+    }
+
+    public async Task<ProfileOperationResult<ResidentClaimResponse>> RejectAsync(
+        int actorId, string actorName, int claimId, ReviewResidentClaimRequest request, CancellationToken ct = default)
+    {
+        var claim = await repo.GetClaimByIdAsync(claimId, ct);
+        var invalid = ValidatePending(claim);
+        if (invalid is not null)
+            return invalid;
+
+        claim!.Status = ResidentClaimStatus.TuChoi;
+        claim.ReviewedById = actorId;
+        claim.ReviewedAt = clock.GetUtcNow();
+        claim.ReviewNote = Normalize(request.Note);
+        await repo.SaveChangesAsync(ct);
+
+        await audit.LogAsync(AuditAction.RejectResidentClaim, actorName, actorId, claim.Id.ToString(),
+            $"Từ chối liên kết tài khoản {claim.User.Username} với nhân khẩu #{claim.ResidentId}", ct);
+
+        return new(ProfileStatus.Success, Map(claim));
+    }
+
+    private static ProfileOperationResult<ResidentClaimResponse>? ValidatePending(ResidentClaimEntity? claim)
+    {
+        if (claim is null)
+            return new(ProfileStatus.NotFound, Message: "Không tìm thấy yêu cầu.");
+        if (claim.Status != ResidentClaimStatus.ChoDuyet)
+            return new(ProfileStatus.Conflict, Message: "Yêu cầu đã được xử lý.");
+        if (claim.Resident.UserId is not null)
+            return new(ProfileStatus.Conflict, Message: "Nhân khẩu đã được liên kết với tài khoản khác.");
+        return null;
+    }
+
+    private static ResidentClaimResponse Map(ResidentClaimEntity claim) =>
+        new(claim.Id,
+            claim.User?.Username ?? string.Empty,
+            claim.Kind,
+            claim.Status,
+            claim.Resident?.Household?.HouseholdNumber ?? string.Empty,
+            claim.ProposedFullName,
+            claim.CreatedAt,
+            claim.ReviewNote);
+
+    /// <summary>Che số giấy tờ: giữ 3 ký tự cuối, không trả bản rõ cho cư dân xem thành viên khác.</summary>
+    private static string MaskIdentityNumber(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "—";
+        var trimmed = value.Trim();
+        return trimmed.Length <= 3
+            ? new string('•', trimmed.Length)
+            : "•••" + trimmed[^3..];
+    }
+
+    private static string? Normalize(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static ProfileOperationResult<ResidentClaimResponse> Invalid(string message) =>
+        new(ProfileStatus.Invalid, Message: message);
+
+    private static ProfileOperationResult<ResidentClaimResponse> Conflict(string message) =>
+        new(ProfileStatus.Conflict, Message: message);
+}

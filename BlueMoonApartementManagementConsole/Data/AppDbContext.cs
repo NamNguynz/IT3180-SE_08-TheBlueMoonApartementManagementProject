@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<ApartmentEntity> Apartments => Set<ApartmentEntity>();
     public DbSet<HouseholdEntity> Households => Set<HouseholdEntity>();
     public DbSet<ResidentEntity> Residents => Set<ResidentEntity>();
+    public DbSet<ResidentClaimEntity> ResidentClaims => Set<ResidentClaimEntity>();
     public DbSet<ResidentChangeEntity> ResidentChanges => Set<ResidentChangeEntity>();
     public DbSet<FeeItemEntity> FeeItems => Set<FeeItemEntity>();
     public DbSet<FeeRateEntity> FeeRates => Set<FeeRateEntity>();
@@ -197,10 +198,43 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.Property(r => r.IdentityNumberHash).HasMaxLength(64);
             e.HasIndex(r => r.IdentityNumberHash).IsUnique()
                 .HasFilter("\"IdentityNumberHash\" IS NOT NULL");
+            // Một tài khoản chỉ gắn một nhân khẩu; tài khoản bị xóa thì nhân khẩu về chưa liên kết.
+            e.HasIndex(r => r.UserId).IsUnique().HasFilter("\"UserId\" IS NOT NULL");
+            e.HasOne<AppUserEntity>().WithMany()
+             .HasForeignKey(r => r.UserId)
+             .OnDelete(DeleteBehavior.SetNull);
             e.HasOne(r => r.Household)
                 .WithMany(h => h.Residents)
                 .HasForeignKey(r => r.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ResidentClaimEntity>(e =>
+        {
+            e.ToTable("resident_claims", t =>
+            {
+                t.HasCheckConstraint("ck_resident_claims_kind", "\"Kind\" IN ('LienKet','TaoMoi')");
+                t.HasCheckConstraint("ck_resident_claims_status", "\"Status\" IN ('ChoDuyet','ChapNhan','TuChoi')");
+            });
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
+            e.Property(c => c.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+            e.Property(c => c.ProposedFullName).HasMaxLength(100).IsRequired();
+            e.Property(c => c.ProposedDateOfBirth).HasColumnType("timestamp with time zone");
+            e.Property(c => c.Note).HasMaxLength(500);
+            e.Property(c => c.ReviewNote).HasMaxLength(500);
+            // Mỗi tài khoản chỉ có một yêu cầu đang chờ duyệt.
+            e.HasIndex(c => c.UserId).IsUnique().HasFilter("\"Status\" = 'ChoDuyet'");
+            e.HasIndex(c => c.ResidentId);
+            e.HasOne(c => c.User).WithMany()
+             .HasForeignKey(c => c.UserId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.Resident).WithMany()
+             .HasForeignKey(c => c.ResidentId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.ReviewedBy).WithMany()
+             .HasForeignKey(c => c.ReviewedById)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         // PBI-007: lịch sử biến động nhân khẩu, chỉ thêm dòng mới, không sửa/xóa
