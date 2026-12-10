@@ -8,6 +8,8 @@ public interface IResidentPortalService
     Task<ResidentHouseholdResponse?> GetMyHouseholdAsync(int userId, CancellationToken ct = default);
     Task<ProfileOperationResult<ResidentClaimResponse>> SubmitLinkClaimAsync(
         int userId, string actorName, SubmitResidentClaimRequest request, CancellationToken ct = default);
+    Task<ProfileOperationResult<ResidentClaimResponse>> SubmitNewResidentClaimAsync(
+        int userId, string actorName, SubmitNewResidentClaimRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<ResidentClaimResponse>> GetMyClaimsAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlyList<ResidentClaimResponse>> GetPendingClaimsAsync(CancellationToken ct = default);
     Task<ProfileOperationResult<ResidentClaimResponse>> ApproveAsync(

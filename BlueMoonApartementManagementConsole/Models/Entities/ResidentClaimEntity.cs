@@ -12,9 +12,13 @@ public class ResidentClaimEntity
     public int UserId { get; set; }
     public AppUserEntity User { get; set; } = null!;
 
-    /// <summary>Nhân khẩu được yêu cầu liên kết (đã khớp duy nhất khi gửi).</summary>
-    public int ResidentId { get; set; }
-    public ResidentEntity Resident { get; set; } = null!;
+    /// <summary>Nhân khẩu được yêu cầu liên kết (LienKet) hoặc được tạo khi duyệt (TaoMoi).</summary>
+    public int? ResidentId { get; set; }
+    public ResidentEntity? Resident { get; set; }
+
+    /// <summary>Hộ mà cư dân khai báo thuộc về (chỉ dùng cho yêu cầu TaoMoi).</summary>
+    public int? HouseholdId { get; set; }
+    public HouseholdEntity? Household { get; set; }
 
     public ResidentClaimKind Kind { get; set; }
 
@@ -23,6 +27,10 @@ public class ResidentClaimEntity
     /// <summary>Thông tin người gửi khai, giữ lại để đối chiếu khi duyệt.</summary>
     public string ProposedFullName { get; set; } = string.Empty;
     public DateTimeOffset ProposedDateOfBirth { get; set; }
+
+    /// <summary>Chỉ dùng cho yêu cầu TaoMoi: giới tính và quan hệ với chủ hộ.</summary>
+    public string? ProposedGender { get; set; }
+    public ResidentRelationship? ProposedRelationship { get; set; }
 
     public string? Note { get; set; }
 

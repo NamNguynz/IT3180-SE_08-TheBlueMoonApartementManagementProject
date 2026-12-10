@@ -226,11 +226,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             // Mỗi tài khoản chỉ có một yêu cầu đang chờ duyệt.
             e.HasIndex(c => c.UserId).IsUnique().HasFilter("\"Status\" = 'ChoDuyet'");
             e.HasIndex(c => c.ResidentId);
+            e.HasIndex(c => c.HouseholdId);
             e.HasOne(c => c.User).WithMany()
              .HasForeignKey(c => c.UserId)
              .OnDelete(DeleteBehavior.Restrict);
             e.HasOne(c => c.Resident).WithMany()
              .HasForeignKey(c => c.ResidentId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.Household).WithMany()
+             .HasForeignKey(c => c.HouseholdId)
              .OnDelete(DeleteBehavior.Restrict);
             e.HasOne(c => c.ReviewedBy).WithMany()
              .HasForeignKey(c => c.ReviewedById)

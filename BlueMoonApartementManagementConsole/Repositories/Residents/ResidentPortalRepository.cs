@@ -50,13 +50,15 @@ public sealed class ResidentPortalRepository(AppDbContext db) : IResidentPortalR
 
     public Task<ResidentClaimEntity?> GetClaimByIdAsync(int id, CancellationToken ct = default) =>
         db.ResidentClaims
-            .Include(c => c.Resident).ThenInclude(r => r.Household)
+            .Include(c => c.Resident).ThenInclude(r => r!.Household)
+            .Include(c => c.Household).ThenInclude(h => h!.Residents)
             .Include(c => c.User)
             .FirstOrDefaultAsync(c => c.Id == id, ct);
 
     public Task<List<ResidentClaimEntity>> GetClaimsByUserAsync(int userId, CancellationToken ct = default) =>
         db.ResidentClaims.AsNoTracking()
-            .Include(c => c.Resident).ThenInclude(r => r.Household)
+            .Include(c => c.Resident).ThenInclude(r => r!.Household)
+            .Include(c => c.Household)
             .Include(c => c.User)
             .Where(c => c.UserId == userId)
             .OrderByDescending(c => c.CreatedAt)
@@ -65,7 +67,8 @@ public sealed class ResidentPortalRepository(AppDbContext db) : IResidentPortalR
 
     public Task<List<ResidentClaimEntity>> GetPendingClaimsAsync(CancellationToken ct = default) =>
         db.ResidentClaims.AsNoTracking()
-            .Include(c => c.Resident).ThenInclude(r => r.Household)
+            .Include(c => c.Resident).ThenInclude(r => r!.Household)
+            .Include(c => c.Household)
             .Include(c => c.User)
             .Where(c => c.Status == ResidentClaimStatus.ChoDuyet)
             .OrderBy(c => c.CreatedAt)

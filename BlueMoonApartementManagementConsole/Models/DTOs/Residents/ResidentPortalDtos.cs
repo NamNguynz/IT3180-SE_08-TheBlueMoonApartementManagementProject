@@ -37,6 +37,25 @@ public sealed record SubmitResidentClaimRequest
     public string? Note { get; init; }
 }
 
+public sealed record SubmitNewResidentClaimRequest
+{
+    [Required, StringLength(30)]
+    public required string HouseholdNumber { get; init; }
+
+    [Required, StringLength(100)]
+    public required string FullName { get; init; }
+
+    public DateTimeOffset DateOfBirth { get; init; }
+
+    [Required, StringLength(20)]
+    public required string Gender { get; init; }
+
+    public ResidentRelationship? Relationship { get; init; }
+
+    [StringLength(500)]
+    public string? Note { get; init; }
+}
+
 /// <summary>Yêu cầu liên kết và trạng thái duyệt, dùng cho cả cư dân và BQT.</summary>
 public sealed record ResidentClaimResponse(
     int Id,

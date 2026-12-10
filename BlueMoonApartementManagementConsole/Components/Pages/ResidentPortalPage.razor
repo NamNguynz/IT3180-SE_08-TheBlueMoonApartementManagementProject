@@ -68,6 +68,12 @@
                 Ban quản trị sẽ kiểm tra và xác nhận trước khi tài khoản được liên kết.
             </p>
             <form id="rpClaimForm" class="filter-bar">
+                <label>Loại yêu cầu
+                    <select name="mode" id="rpClaimMode">
+                        <option value="link">Liên kết hồ sơ có sẵn</option>
+                        <option value="new">Khai báo nhân khẩu mới</option>
+                    </select>
+                </label>
                 <label>Số hộ khẩu
                     <input name="householdNumber" required maxlength="30" placeholder="Ví dụ: HK-0001" />
                 </label>
@@ -77,6 +83,21 @@
                 <label>Ngày sinh
                     <input name="dateOfBirth" type="date" required />
                 </label>
+                <label data-rp-new-field hidden>Giới tính
+                    <select name="gender">
+                        <option value="Nam">Nam</option>
+                        <option value="Nữ">Nữ</option>
+                        <option value="Khác">Khác</option>
+                    </select>
+                </label>
+                <label data-rp-new-field hidden>Quan hệ với chủ hộ
+                    <select name="relationship">
+                        @foreach (var (relationship, label) in ResidentRelationshipLabels.All)
+                        {
+                            <option value="@relationship">@label</option>
+                        }
+                    </select>
+                </label>
                 <label>Ghi chú (không bắt buộc)
                     <input name="note" maxlength="500" />
                 </label>
@@ -84,6 +105,9 @@
                     <button type="submit" class="btn-approve">Gửi yêu cầu</button>
                 </div>
             </form>
+            <p class="muted small">
+                Khai báo mới chỉ tạo hồ sơ ở trạng thái chờ duyệt; Ban quản trị xác nhận thì hồ sơ mới vào dữ liệu chính thức.
+            </p>
         </section>
 
         <section class="card-box" aria-labelledby="rpClaimListTitle">

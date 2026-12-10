@@ -111,6 +111,22 @@
 
     // ---- Yêu cầu liên kết ----
 
+    // Chọn "Khai báo nhân khẩu mới" thì hiện thêm ô giới tính/quan hệ; ô ẩn phải tắt disabled
+    // để form.reportValidity() không kiểm tra chúng.
+    const syncClaimMode = () => {
+        const form = el('rpClaimForm');
+        if (!form) return;
+        const mode = form.elements.namedItem('mode')?.value ?? 'link';
+        form.querySelectorAll('[data-rp-new-field]').forEach((label) => {
+            const isNew = mode === 'new';
+            label.hidden = !isNew;
+            label.querySelectorAll('input, select').forEach((field) => {
+                field.disabled = !isNew;
+                if (field.name === 'gender') field.required = isNew;
+            });
+        });
+    };
+
     const statusBadge = (status) => {
         const span = document.createElement('span');
         if (status === 'ChapNhan') { span.className = 'badge badge-ok'; span.textContent = 'Đã chấp nhận'; }
@@ -146,23 +162,33 @@
 
         const form = event.target;
         if (!form.reportValidity()) return;
+
+        const mode = form.elements.namedItem('mode').value;
         const body = {
             householdNumber: form.elements.namedItem('householdNumber').value.trim(),
             fullName: form.elements.namedItem('fullName').value.trim(),
             dateOfBirth: form.elements.namedItem('dateOfBirth').value,
             note: form.elements.namedItem('note').value.trim() || null
         };
+        if (mode === 'new') {
+            body.gender = form.elements.namedItem('gender').value;
+            body.relationship = form.elements.namedItem('relationship').value;
+        }
+        const endpoint = mode === 'new'
+            ? '/api/cu-dan/yeu-cau-ho-so-moi'
+            : '/api/cu-dan/yeu-cau-lien-ket';
 
         const button = form.querySelector('button[type="submit"]');
         button.disabled = true;
         try {
-            const result = await api('/api/cu-dan/yeu-cau-lien-ket', { method: 'POST', body });
+            const result = await api(endpoint, { method: 'POST', body });
             if (result.status === 401) return;
             if (!result.ok) {
                 showAlert(result.data?.message || 'Không gửi được yêu cầu.', false);
                 return;
             }
             form.reset();
+            syncClaimMode();
             showAlert('Đã gửi yêu cầu. Ban quản trị sẽ xem xét và xác nhận.', true);
             await loadClaims();
         } finally {
@@ -180,9 +206,13 @@
         if (goto) switchTab(goto.dataset.rpGoto);
     });
     document.addEventListener('submit', onSubmit);
+    document.addEventListener('change', (event) => {
+        if (event.target.id === 'rpClaimMode') syncClaimMode();
+    });
 
     const load = () => {
         if (!root()) return;
+        syncClaimMode();
         loadHousehold();
         loadClaims();
     };
