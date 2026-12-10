@@ -19,6 +19,7 @@ public interface IAccountManagementService
     Task<ManageResult> UnlockAsync(int actorId, int targetId, CancellationToken ct = default);
     Task<ManageResult> ResetPasswordAsync(int actorId, int targetId, CancellationToken ct = default);
     Task<ManageResult> ChangeOwnPasswordAsync(int userId, ChangePasswordRequest request, CancellationToken ct = default);
+    Task<ProfileInfoResponse?> GetOwnInfoAsync(int userId, CancellationToken ct = default);
 }
 
 public class AccountManagementService(
@@ -277,6 +278,18 @@ public class AccountManagementService(
             return new(ManageStatus.Invalid, Message: "Tài khoản không có vai trò này.");
 
         return new(ManageStatus.Success, available);
+    }
+
+    /// <summary>Thông tin tài khoản cho trang Hồ sơ; View không đọc DbContext trực tiếp.</summary>
+    public async Task<ProfileInfoResponse?> GetOwnInfoAsync(int userId, CancellationToken ct = default)
+    {
+        var user = await users.GetByIdAsync(userId, ct);
+        return user is null
+            ? null
+            : new ProfileInfoResponse(
+                user.CreatedAt,
+                user.RoleList.Select(role => role.ToString()).ToList(),
+                user.MustChangePassword);
     }
 
     // ===== Phạm vi thao tác =====

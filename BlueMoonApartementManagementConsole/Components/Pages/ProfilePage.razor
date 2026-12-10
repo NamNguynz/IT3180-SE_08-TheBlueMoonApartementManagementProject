@@ -2,16 +2,10 @@
 @attribute [Authorize]
 @layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
 
-@using System.Globalization
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
-@using Microsoft.EntityFrameworkCore
-@using Microsoft.Extensions.DependencyInjection
-@using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts
 @using BlueMoonApartementManagementConsole.Components.Layout
-
-@inject IServiceScopeFactory ScopeFactory
 
 <PageTitle>Hồ sơ cá nhân - Bluemoon</PageTitle>
 
@@ -60,7 +54,7 @@
                 </div>
                 <div class="info-row">
                     <span class="info-label">Ngày tạo</span>
-                    <span class="info-value">@_createdAtText</span>
+                    <span class="info-value" id="profileCreatedAt">@_createdAtText</span>
                 </div>
                 <div class="info-row">
                     <span class="info-label">Trạng thái</span>
@@ -141,8 +135,6 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
-    private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
-
     private string _username = string.Empty;
     private string _displayName = "Unnamed";
     private string _initials = "?";
@@ -176,17 +168,6 @@
         _canAddResident = (_roles.Contains("BQT") || _roles.Contains("KE_TOAN"))
                           && !_roles.Contains("CU_DAN");
         _mustChange = user.FindFirst("must_change_password")?.Value == "1";
-
-        // Dùng scope riêng: layout và trang chạy OnInitializedAsync song song, không dùng chung DbContext scoped.
-        using var scope = ScopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var createdAt = await db.Users.AsNoTracking()
-            .Where(u => u.Username == _username)
-            .Select(u => (DateTimeOffset?)u.CreatedAt)
-            .FirstOrDefaultAsync();
-
-        if (createdAt.HasValue)
-            _createdAtText = createdAt.Value.ToLocalTime().ToString("dd/MM/yyyy", Vi);
     }
 
     private static string Initials(string name)

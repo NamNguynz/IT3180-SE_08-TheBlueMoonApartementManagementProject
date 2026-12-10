@@ -62,6 +62,35 @@
 
     document.addEventListener('submit', onSubmit);
 
+    // Ngày tạo tài khoản do API trả về; trang Hồ sơ không đọc DbContext trực tiếp.
+    const loadProfileInfo = async () => {
+        const target = el('profileCreatedAt');
+        if (!target) return;
+
+        try {
+            const res = await fetch('/api/ho-so/thong-tin', {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (res.status === 401) {
+                location.assign('/login');
+                return;
+            }
+            if (!res.ok) return;
+
+            const data = await res.json();
+            if (data.createdAt) {
+                target.textContent = new Date(data.createdAt).toLocaleDateString('vi-VN', {
+                    day: '2-digit', month: '2-digit', year: 'numeric'
+                });
+            }
+        } catch {
+            // Giữ dấu "—" nếu lỗi mạng
+        }
+    };
+    loadProfileInfo();
+    if (window.Blazor?.addEventListener) window.Blazor.addEventListener('enhancedload', loadProfileInfo);
+
     const showProfileAlert = (message, ok) => {
         const box = el('profileAlert');
         if (!box) return;

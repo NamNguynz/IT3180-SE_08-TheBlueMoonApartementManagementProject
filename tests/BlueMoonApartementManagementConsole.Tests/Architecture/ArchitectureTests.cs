@@ -37,8 +37,8 @@ public class ArchitectureTests
     [Fact]
     public void View_DoesNotDependOn_DbContext_ExceptKnownViolations()
     {
-        // Ngoại lệ đã biết L1–L3, sẽ xóa ở giai đoạn G2 (P2c/P2d)
-        Assert.Equal(["DashboardLayout", "ProfilePage", "WelcomePage"], DependingOn(Components, DbContexts));
+        // Ngoại lệ đã biết L2 của WelcomePage, sẽ xử lý ở G2 (P2d)
+        Assert.Equal(["WelcomePage"], DependingOn(Components, DbContexts));
     }
 
     [Fact]

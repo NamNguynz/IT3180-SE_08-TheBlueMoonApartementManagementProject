@@ -3,13 +3,9 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
-@using Microsoft.EntityFrameworkCore
-@using Microsoft.Extensions.DependencyInjection
-@using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts
 @using BlueMoonApartementManagementConsole.BackEnd.Models.Enities
 
 @inject NavigationManager Nav
-@inject IServiceScopeFactory ScopeFactory
 
 <AuthorizeView Context="auth">
     <Authorized>
@@ -49,7 +45,7 @@
                 <div class="building-card">
                     <span class="building-label">Chung cư đang quản lý</span>
                     <span class="building-name">Bluemoon Residence</span>
-                    <span class="building-stats">@_buildingCount tòa nhà · @_apartmentCount căn hộ</span>
+                    <span class="building-stats" id="sidebarBuildingStats"></span>
                 </div>
 
                 <nav class="dash-nav" aria-label="Điều hướng chính">
@@ -220,20 +216,6 @@
 </AuthorizeView>
 
 @code {
-    private int _buildingCount;
-    private int _apartmentCount;
-
-    protected override async Task OnInitializedAsync()
-    {
-        // "Chung cư đang quản lý" đếm toàn hệ thống, không phụ thuộc bộ lọc của trang.
-        // Dùng scope riêng vì layout và trang con chạy OnInitializedAsync song song;
-        // dùng chung DbContext scoped của request sẽ gây lỗi "second operation started".
-        using var scope = ScopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        _buildingCount = await db.Buildings.CountAsync();
-        _apartmentCount = await db.Apartments.CountAsync();
-    }
-
     private static int RoleRank(UserRole role) => role switch
     {
         UserRole.BQT => 3,
