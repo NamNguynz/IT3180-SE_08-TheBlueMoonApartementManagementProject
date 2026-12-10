@@ -1,5 +1,5 @@
 using System.Reflection;
-using BlueMoonApartementManagementConsole.BackEnd.Controllers;
+using BlueMoonApartementManagementConsole.Controllers;
 using BlueMoonApartementManagementConsole.Components.Pages;
 using Microsoft.AspNetCore.Authorization;
 using ComponentRoute = Microsoft.AspNetCore.Components.RouteAttribute;

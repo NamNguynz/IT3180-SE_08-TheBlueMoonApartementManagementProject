@@ -1,4 +1,4 @@
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
+using BlueMoonApartementManagementConsole.Models.Entities;
 
 namespace BlueMoonApartementManagementConsole.Tests.Integration.Acceptance;
 

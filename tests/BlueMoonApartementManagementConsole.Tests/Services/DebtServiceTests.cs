@@ -1,8 +1,8 @@
-using BlueMoonApartementManagementConsole.BackEnd.Models;
-using BlueMoonApartementManagementConsole.BackEnd.Models.DTOs;
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
-using BlueMoonApartementManagementConsole.BackEnd.Repositories;
-using BlueMoonApartementManagementConsole.BackEnd.Services;
+using BlueMoonApartementManagementConsole.Models;
+using BlueMoonApartementManagementConsole.Models.DTOs;
+using BlueMoonApartementManagementConsole.Models.Entities;
+using BlueMoonApartementManagementConsole.Repositories;
+using BlueMoonApartementManagementConsole.Services;
 using BlueMoonApartementManagementConsole.Tests.Fakes;
 using Microsoft.Extensions.Time.Testing;
 

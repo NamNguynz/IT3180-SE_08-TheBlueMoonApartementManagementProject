@@ -1,6 +1,7 @@
 using System.Security.Claims;
-using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts;
-using BlueMoonApartementManagementConsole.BackEnd.Models;
+using BlueMoonApartementManagementConsole.Data;
+using BlueMoonApartementManagementConsole.Infrastructure.Security;
+using BlueMoonApartementManagementConsole.Models;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;

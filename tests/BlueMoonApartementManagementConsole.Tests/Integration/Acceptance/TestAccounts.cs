@@ -1,5 +1,5 @@
-using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts;
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
+using BlueMoonApartementManagementConsole.Data;
+using BlueMoonApartementManagementConsole.Models.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

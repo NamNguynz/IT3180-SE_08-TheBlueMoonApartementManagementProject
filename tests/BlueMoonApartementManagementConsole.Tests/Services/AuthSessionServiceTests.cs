@@ -1,7 +1,8 @@
 using System.Security.Claims;
-using BlueMoonApartementManagementConsole.BackEnd.Models;
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
-using BlueMoonApartementManagementConsole.BackEnd.Services;
+using BlueMoonApartementManagementConsole.Infrastructure.Security;
+using BlueMoonApartementManagementConsole.Models;
+using BlueMoonApartementManagementConsole.Models.Entities;
+using BlueMoonApartementManagementConsole.Services;
 
 namespace BlueMoonApartementManagementConsole.Tests.Services;
 

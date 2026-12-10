@@ -1,4 +1,4 @@
-using BlueMoonApartementManagementConsole.BackEnd.Services;
+using BlueMoonApartementManagementConsole.Services;
 using BlueMoonApartementManagementConsole.Tests.Integration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,9 +22,9 @@ public class DependencyInjectionTests(BlueMoonAppFactory factory) : IClassFixtur
         var interfaces = typeof(IAuthService).Assembly.GetTypes()
             .Where(t => t.IsInterface && !t.IsGenericTypeDefinition)
             .Where(t => t.Namespace is { } ns
-                        && (ns.StartsWith("BlueMoonApartementManagementConsole.BackEnd.Services", StringComparison.Ordinal)
-                            || ns.StartsWith("BlueMoonApartementManagementConsole.BackEnd.Repositories", StringComparison.Ordinal)
-                            || ns.StartsWith("BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Security", StringComparison.Ordinal)))
+                        && (ns.StartsWith("BlueMoonApartementManagementConsole.Services", StringComparison.Ordinal)
+                            || ns.StartsWith("BlueMoonApartementManagementConsole.Repositories", StringComparison.Ordinal)
+                            || ns.StartsWith("BlueMoonApartementManagementConsole.Infrastructure.Security", StringComparison.Ordinal)))
             .OrderBy(t => t.FullName, StringComparer.Ordinal)
             .ToList();
         Assert.NotEmpty(interfaces);

@@ -1,5 +1,6 @@
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
-using BlueMoonApartementManagementConsole.BackEnd.Services;
+using BlueMoonApartementManagementConsole.Data.Seed;
+using BlueMoonApartementManagementConsole.Models.Entities;
+using BlueMoonApartementManagementConsole.Services;
 using Microsoft.AspNetCore.Identity;
 
 namespace BlueMoonApartementManagementConsole.Tests.Services;

@@ -17,15 +17,25 @@ public class ArchitectureTests
     private static readonly Assembly AppAssembly = typeof(App).Assembly;
 
     private const string Components = "BlueMoonApartementManagementConsole.Components";
-    private const string Services = "BlueMoonApartementManagementConsole.BackEnd.Services";
-    private const string Repositories = "BlueMoonApartementManagementConsole.BackEnd.Repositories";
-    private const string Controllers = "BlueMoonApartementManagementConsole.BackEnd.Controllers";
-    private const string DbContexts = "BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts";
+    private const string Services = "BlueMoonApartementManagementConsole.Services";
+    private const string Repositories = "BlueMoonApartementManagementConsole.Repositories";
+    private const string Controllers = "BlueMoonApartementManagementConsole.Controllers";
+    private const string DbContexts = "BlueMoonApartementManagementConsole.Data";
 
     /// <summary>Các type trong namespace <paramref name="layer"/> có phụ thuộc vào <paramref name="dependency"/>.</summary>
     private static string[] DependingOn(string layer, string dependency) =>
         Types.InAssembly(AppAssembly)
             .That().ResideInNamespace(layer)
+            .And().HaveDependencyOn(dependency)
+            .GetTypes()
+            .Select(t => t.Name)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>Các lớp kế thừa DbContext có phụ thuộc vào namespace <paramref name="dependency"/>.</summary>
+    private static string[] DbContextTypesDependingOn(string dependency) =>
+        Types.InAssembly(AppAssembly)
+            .That().Inherit(typeof(Microsoft.EntityFrameworkCore.DbContext))
             .And().HaveDependencyOn(dependency)
             .GetTypes()
             .Select(t => t.Name)
@@ -96,9 +106,10 @@ public class ArchitectureTests
     [Fact]
     public void DbContext_DoesNotDependOn_ServicesControllersOrView()
     {
-        Assert.Empty(DependingOn(DbContexts, Services));
-        Assert.Empty(DependingOn(DbContexts, Controllers));
-        Assert.Empty(DependingOn(DbContexts, Components));
+        // Chỉ xét type kế thừa DbContext, không theo namespace: namespace Data còn chứa Migrations và Seed.
+        Assert.Empty(DbContextTypesDependingOn(Services));
+        Assert.Empty(DbContextTypesDependingOn(Controllers));
+        Assert.Empty(DbContextTypesDependingOn(Components));
     }
 
     // ===== A6.11: endpoint công khai phải có [Authorize] =====

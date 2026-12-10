@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts;
-using BlueMoonApartementManagementConsole.BackEnd.Models;
-using BlueMoonApartementManagementConsole.BackEnd.Models.DTOs;
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
+using BlueMoonApartementManagementConsole.Data;
+using BlueMoonApartementManagementConsole.Models;
+using BlueMoonApartementManagementConsole.Models.DTOs;
+using BlueMoonApartementManagementConsole.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
