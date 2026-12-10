@@ -1,7 +1,6 @@
-﻿using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts;
-using BlueMoonApartementManagementConsole.BackEnd.Models.DTOs;
+﻿using BlueMoonApartementManagementConsole.BackEnd.Models.DTOs;
 using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
-using Microsoft.EntityFrameworkCore;
+using BlueMoonApartementManagementConsole.BackEnd.Repositories;
 using Npgsql;
 
 namespace BlueMoonApartementManagementConsole.BackEnd.Services;
@@ -13,13 +12,13 @@ public interface IBuildingService
         int actorId, string actorName, CreateBuildingRequest request, CancellationToken ct = default);
 }
 
-public sealed class BuildingService(AppDbContext db, IAuditService audit, TimeProvider clock) : IBuildingService
+public sealed class BuildingService(
+    IBuildingRepository buildings, IAuditService audit, TimeProvider clock) : IBuildingService
 {
     public async Task<IReadOnlyList<BuildingResponse>> GetAllAsync(CancellationToken ct = default) =>
-        await db.Buildings.AsNoTracking()
-            .OrderBy(b => b.Name)
+        (await buildings.GetAllAsync(ct))
             .Select(b => new BuildingResponse(b.Id, b.Name))
-            .ToListAsync(ct);
+            .ToList();
 
     public async Task<ProfileOperationResult<BuildingResponse>> CreateAsync(
         int actorId, string actorName, CreateBuildingRequest request, CancellationToken ct = default)
@@ -28,18 +27,16 @@ public sealed class BuildingService(AppDbContext db, IAuditService audit, TimePr
         if (name.Length == 0)
             return new(ProfileStatus.Invalid, Message: "Tên tòa nhà không được để trống.");
 
-        // So khớp không phân biệt hoa thường (chỉ chặn trùng ở tầng ứng dụng, index DB phân biệt)
-        var key = name.ToLower();
-        if (await db.Buildings.AnyAsync(b => b.Name.ToLower() == key, ct))
+        if (await buildings.NameExistsAsync(name, ct))
             return new(ProfileStatus.Conflict, Message: "Tên tòa nhà đã tồn tại.");
 
         var entity = new BuildingEntity { Name = name, CreatedAt = clock.GetUtcNow() };
-        db.Buildings.Add(entity);
+        await buildings.AddAsync(entity, ct);
         try
         {
-            await db.SaveChangesAsync(ct);
+            await buildings.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (Exception exception) when (IsUniqueViolation(exception))
         {
             return new(ProfileStatus.Conflict, Message: "Tên tòa nhà đã tồn tại.");
         }
@@ -48,5 +45,15 @@ public sealed class BuildingService(AppDbContext db, IAuditService audit, TimePr
             entity.Id.ToString(), $"Tạo tòa nhà {entity.Name}", ct);
 
         return new(ProfileStatus.Success, new BuildingResponse(entity.Id, entity.Name));
+    }
+
+    private static bool IsUniqueViolation(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+                return true;
+        }
+        return false;
     }
 }

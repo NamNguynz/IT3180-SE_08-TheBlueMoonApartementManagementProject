@@ -72,10 +72,9 @@ public class ArchitectureTests
     // ===== A6.5–A6.6: Service không biết DbContext/Controller/View =====
 
     [Fact]
-    public void Service_DoesNotDependOn_DbContext_ExceptBuildingService()
+    public void Service_DoesNotDependOn_DbContext()
     {
-        // Ngoại lệ L5: BuildingService dùng AppDbContext, sẽ sửa ở G1 (P2a)
-        Assert.Equal(["BuildingService"], DependingOn(Services, DbContexts));
+        Assert.Empty(DependingOn(Services, DbContexts));
     }
 
     [Fact]
