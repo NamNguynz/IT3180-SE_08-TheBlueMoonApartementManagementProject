@@ -104,7 +104,6 @@ public class AuthorizationMetadataTests
     [Theory]
     [Trait("TestId", "R17")]
     [InlineData(typeof(FeeItems))]
-    [InlineData(typeof(InDevelopmentFinancePage))]
     [InlineData(typeof(BillingPeriodsPage))]
     [InlineData(typeof(PaymentsPage))]
     [InlineData(typeof(DebtsPage))]
@@ -161,8 +160,8 @@ public class AuthorizationMetadataTests
     // ===== R19: Mỗi route chỉ thuộc một trang =====
 
     /// <summary>
-    /// Link menu chưa có trang thật đang dùng trang tạm InDevelopmentFinancePage.
-    /// Khi làm trang thật mà quên xóa dòng @page ở trang tạm thì hai trang cùng route và app lỗi khi mở link đó.
+    /// Trang tạm (nếu còn) và trang thật không được cùng một route.
+    /// Khi làm trang thật mà quên xóa dòng @page ở trang tạm thì app lỗi khi mở link đó.
     /// </summary>
     [Fact]
     [Trait("TestId", "R19")]
