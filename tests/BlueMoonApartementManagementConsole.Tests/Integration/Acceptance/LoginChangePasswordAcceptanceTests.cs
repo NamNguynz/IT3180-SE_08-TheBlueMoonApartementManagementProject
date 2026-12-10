@@ -1,6 +1,6 @@
 using System.Net;
-using BlueMoonApartementManagementConsole.BackEnd.Models.DTOs;
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
+using BlueMoonApartementManagementConsole.Models.DTOs;
+using BlueMoonApartementManagementConsole.Models.Entities;
 
 namespace BlueMoonApartementManagementConsole.Tests.Integration.Acceptance;
 

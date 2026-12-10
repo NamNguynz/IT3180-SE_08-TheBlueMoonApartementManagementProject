@@ -1,7 +1,7 @@
 using System.Reflection;
-using BlueMoonApartementManagementConsole.BackEnd.Controllers;
-using BlueMoonApartementManagementConsole.BackEnd.Repositories;
-using BlueMoonApartementManagementConsole.BackEnd.Services;
+using BlueMoonApartementManagementConsole.Controllers;
+using BlueMoonApartementManagementConsole.Repositories;
+using BlueMoonApartementManagementConsole.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 

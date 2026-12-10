@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
-using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts;
-using BlueMoonApartementManagementConsole.BackEnd.Models.DTOs;
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
-using BlueMoonApartementManagementConsole.BackEnd.Services;
+using BlueMoonApartementManagementConsole.Data;
+using BlueMoonApartementManagementConsole.Models.DTOs;
+using BlueMoonApartementManagementConsole.Models.Entities;
+using BlueMoonApartementManagementConsole.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

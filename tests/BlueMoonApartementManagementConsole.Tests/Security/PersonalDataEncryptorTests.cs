@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Security;
+using BlueMoonApartementManagementConsole.Infrastructure.Security;
 
 namespace BlueMoonApartementManagementConsole.Tests.Security;
 

@@ -1,5 +1,5 @@
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
-using BlueMoonApartementManagementConsole.BackEnd.Services;
+using BlueMoonApartementManagementConsole.Models.Entities;
+using BlueMoonApartementManagementConsole.Services;
 using BlueMoonApartementManagementConsole.Tests.Fakes;
 using Microsoft.AspNetCore.Identity;
 

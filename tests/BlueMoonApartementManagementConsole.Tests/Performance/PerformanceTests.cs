@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Net;
-using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts;
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
+using BlueMoonApartementManagementConsole.Data;
+using BlueMoonApartementManagementConsole.Models.Entities;
 using BlueMoonApartementManagementConsole.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

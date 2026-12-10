@@ -1,5 +1,5 @@
 using System.Net.Http.Json;
-using BlueMoonApartementManagementConsole.BackEnd.Models.DTOs;
+using BlueMoonApartementManagementConsole.Models.DTOs;
 
 namespace BlueMoonApartementManagementConsole.Tests.Integration;
 

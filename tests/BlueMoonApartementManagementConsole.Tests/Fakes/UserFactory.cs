@@ -1,4 +1,4 @@
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
+using BlueMoonApartementManagementConsole.Models.Entities;
 using Microsoft.AspNetCore.Identity;
 
 namespace BlueMoonApartementManagementConsole.Tests.Fakes;

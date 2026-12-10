@@ -1,5 +1,5 @@
-using BlueMoonApartementManagementConsole.BackEnd.Models.Enities;
-using BlueMoonApartementManagementConsole.BackEnd.Repositories;
+using BlueMoonApartementManagementConsole.Models.Entities;
+using BlueMoonApartementManagementConsole.Repositories;
 
 namespace BlueMoonApartementManagementConsole.Tests.Fakes;
 
