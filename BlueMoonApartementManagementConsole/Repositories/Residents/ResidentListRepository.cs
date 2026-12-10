@@ -20,11 +20,9 @@ public sealed class ResidentListRepository(AppDbContext db, IPersonalDataEncrypt
         ResidentListQuery query, CancellationToken ct = default)
     {
         var filtered = BuildFilteredQuery(query);
-        var encryptedFilter = !string.IsNullOrWhiteSpace(query.Ethnicity) ||
-                              !string.IsNullOrWhiteSpace(query.Religion);
 
         // Không có lọc trên cột mã hóa: đếm và lấy đúng một trang trên SQL.
-        if (!encryptedFilter)
+        if (!HasEncryptedFilter(query))
         {
             var total = await filtered.CountAsync(ct);
             var items = await filtered
@@ -40,16 +38,7 @@ public sealed class ResidentListRepository(AppDbContext db, IPersonalDataEncrypt
         }
 
         // Có lọc Dân tộc/Tôn giáo: EF giải mã khi materialize, lọc tiếp trong bộ nhớ rồi mới phân trang.
-        var candidates = await filtered.OrderBy(r => r.FullName).ThenBy(r => r.Id).ToListAsync(ct);
-        var ethnicity = query.Ethnicity?.Trim();
-        var religion = query.Religion?.Trim();
-
-        var matched = candidates.Where(r =>
-            (string.IsNullOrWhiteSpace(ethnicity) ||
-             Contains(r.Ethnicity, ethnicity)) &&
-            (string.IsNullOrWhiteSpace(religion) ||
-             Contains(r.Religion, religion))).ToList();
-
+        var matched = await MatchEncryptedAsync(query, filtered, ct);
         var itemsAfterDecrypt = matched
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
@@ -57,6 +46,40 @@ public sealed class ResidentListRepository(AppDbContext db, IPersonalDataEncrypt
             .ToList();
 
         return new PagedResult<ResidentListRow>(itemsAfterDecrypt, matched.Count, query.Page, query.PageSize);
+    }
+
+    public async Task<List<ResidentListRow>> QueryAllAsync(
+        ResidentListQuery query, CancellationToken ct = default)
+    {
+        var filtered = BuildFilteredQuery(query);
+
+        if (!HasEncryptedFilter(query))
+        {
+            return await filtered
+                .OrderBy(r => r.FullName)
+                .ThenBy(r => r.Id)
+                .Select(r => new ResidentListRow(
+                    r.Id, r.FullName, r.DateOfBirth, r.Gender, r.PlaceOfBirth, r.Hometown,
+                    r.Ethnicity, r.Religion, r.Workplace, r.IdentityNumber))
+                .ToListAsync(ct);
+        }
+
+        return (await MatchEncryptedAsync(query, filtered, ct)).Select(ToRow).ToList();
+    }
+
+    private static bool HasEncryptedFilter(ResidentListQuery query) =>
+        !string.IsNullOrWhiteSpace(query.Ethnicity) || !string.IsNullOrWhiteSpace(query.Religion);
+
+    private static async Task<List<ResidentEntity>> MatchEncryptedAsync(
+        ResidentListQuery query, IQueryable<ResidentEntity> filtered, CancellationToken ct)
+    {
+        var candidates = await filtered.OrderBy(r => r.FullName).ThenBy(r => r.Id).ToListAsync(ct);
+        var ethnicity = query.Ethnicity?.Trim();
+        var religion = query.Religion?.Trim();
+
+        return candidates.Where(r =>
+            (string.IsNullOrWhiteSpace(ethnicity) || Contains(r.Ethnicity, ethnicity)) &&
+            (string.IsNullOrWhiteSpace(religion) || Contains(r.Religion, religion))).ToList();
     }
 
     private IQueryable<ResidentEntity> BuildFilteredQuery(ResidentListQuery query)
