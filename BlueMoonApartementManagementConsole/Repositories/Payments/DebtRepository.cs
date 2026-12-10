@@ -13,22 +13,6 @@ public sealed record DebtPaidRow(int BillingPeriodId, int HouseholdId, decimal A
 
 public sealed record ReminderSummaryRow(int BillingPeriodId, int HouseholdId, DateTimeOffset LastRemindedAt, int Count);
 
-public interface IDebtRepository
-{
-    Task<bool> PeriodExistsAsync(int periodId, CancellationToken ct = default);
-
-    /// <summary>Số phải thu theo (kỳ, hộ); periodId null thì lấy mọi kỳ.</summary>
-    Task<List<DebtDueRow>> GetDuesAsync(int? periodId, CancellationToken ct = default);
-
-    Task<List<DebtPaidRow>> GetPaidAsync(int? periodId, CancellationToken ct = default);
-    Task<List<ReminderSummaryRow>> GetReminderSummariesAsync(int? periodId, CancellationToken ct = default);
-
-    /// <summary>Các lần nhắc một hộ trong một kỳ, mới nhất trước, kèm người nhắc.</summary>
-    Task<List<DebtReminderEntity>> GetRemindersAsync(int periodId, int householdId, CancellationToken ct = default);
-
-    Task AddRemindersAsync(IEnumerable<DebtReminderEntity> reminders, CancellationToken ct = default);
-    Task SaveChangesAsync(CancellationToken ct = default);
-}
 
 public sealed class DebtRepository(AppDbContext db) : IDebtRepository
 {

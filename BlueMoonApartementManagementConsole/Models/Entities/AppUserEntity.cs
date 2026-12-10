@@ -2,17 +2,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BlueMoonApartementManagementConsole.Models.Entities
 {
-    public enum UserRole
-    {
-        BQT,
-        KE_TOAN,
-        CU_DAN
-    }
-    public enum UserStatus
-    {
-        PendingApproval,
-        Approved
-    }
     public class AppUserEntity
     {
         public int Id { get; set; }

@@ -96,14 +96,6 @@ public sealed record FeeTypeRateResponse(
     DateOnly EffectiveFrom,
     DateOnly? EffectiveTo);
 
-public enum FeeItemStatus
-{
-    Success,
-    NotFound,
-    Conflict,
-    Invalid,
-    FeatureUnavailable
-}
 
 public sealed record FeeRateLookupResponse(
     int FeeItemId,

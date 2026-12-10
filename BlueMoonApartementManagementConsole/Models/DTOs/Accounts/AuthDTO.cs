@@ -11,7 +11,6 @@ namespace BlueMoonApartementManagementConsole.Models.DTOs
         int Id, string Username, string FullName, string Role, DateTimeOffset CreatedAt,
         IReadOnlyList<string>? Roles = null);
     public record ApiError(string Code, string Message);
-    public enum ManageStatus { Success, NotFound, Forbidden, Self, Conflict, Invalid, Locked }
     public record ManageResult(
         ManageStatus Status,
         string? TempPassword = null,   // chỉ có khi tạo hoặc cấp lại mật khẩu; hiển thị một lần

@@ -5,12 +5,6 @@ using Npgsql;
 
 namespace BlueMoonApartementManagementConsole.Services;
 
-public interface IBuildingService
-{
-    Task<IReadOnlyList<BuildingResponse>> GetAllAsync(CancellationToken ct = default);
-    Task<ProfileOperationResult<BuildingResponse>> CreateAsync(
-        int actorId, string actorName, CreateBuildingRequest request, CancellationToken ct = default);
-}
 
 public sealed class BuildingService(
     IBuildingRepository buildings, IAuditService audit, TimeProvider clock) : IBuildingService

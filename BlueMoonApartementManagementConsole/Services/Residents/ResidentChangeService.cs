@@ -7,12 +7,6 @@ using Npgsql;
 
 namespace BlueMoonApartementManagementConsole.Services;
 
-public interface IResidentChangeService
-{
-    Task<HouseholdResidencyResponse?> GetHouseholdResidencyAsync(int householdId, CancellationToken ct = default);
-    Task<ProfileOperationResult<HouseholdResidencyResponse>> RecordAsync(
-        int actorId, string actorName, int householdId, RecordResidentChangeRequest request, CancellationToken ct = default);
-}
 
 /// <summary>
 /// Ghi nhận biến động nhân khẩu (PBI-007, US-007, FEA-006).

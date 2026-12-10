@@ -6,10 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BlueMoonApartementManagementConsole.Repositories;
 
-public interface IResidentListRepository
-{
-    Task<PagedResult<ResidentListRow>> QueryAsync(ResidentListQuery query, CancellationToken ct = default);
-}
 
 /// <summary>
 /// Truy vấn trang Hộ &amp; nhân khẩu. Các cột lưu rõ được lọc trên SQL; Dân tộc/Tôn giáo được mã hóa
