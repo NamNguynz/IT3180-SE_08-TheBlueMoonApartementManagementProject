@@ -35,10 +35,9 @@ public class ArchitectureTests
     // ===== A6.1–A6.3: View không biết DbContext/Repository/Service =====
 
     [Fact]
-    public void View_DoesNotDependOn_DbContext_ExceptKnownViolations()
+    public void View_DoesNotDependOn_DbContext()
     {
-        // Ngoại lệ đã biết L2 của WelcomePage, sẽ xử lý ở G2 (P2d)
-        Assert.Equal(["WelcomePage"], DependingOn(Components, DbContexts));
+        Assert.Empty(DependingOn(Components, DbContexts));
     }
 
     [Fact]
