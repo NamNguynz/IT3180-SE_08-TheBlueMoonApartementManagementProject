@@ -27,6 +27,10 @@ public class ReportApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoon
     private readonly string _prefix = "BC" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
     private readonly List<int> _periodIds = [];
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+    // Báo cáo thu nhóm theo ngày Việt Nam (SQL AT TIME ZONE 'Asia/Ho_Chi_Minh'); máy CI chạy UTC
+    // nên phải tính "hôm nay" theo giờ Việt Nam, không dùng DateTime.Now của máy.
+    private static DateOnly TodayVn =>
+        DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -165,7 +169,8 @@ public class ReportApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoon
         var admin = await AdminClientAsync();
         var (periodId, householdId, _) = await BillOneHouseholdAsync(admin);
         await RecordPaymentAsync(admin, periodId, householdId, 40_000m);
-        var today = Today.ToString("yyyy-MM-dd");
+        var todayVn = TodayVn;
+        var today = todayVn.ToString("yyyy-MM-dd");
 
         var report = await ReadAsync<IncomeReportResult>(await admin.GetAsync(
             $"/api/bao-cao/thu-chi?ky=Thang&from={today}&to={today}&page=1&pageSize=5"), HttpStatusCode.OK);
@@ -175,7 +180,7 @@ public class ReportApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoon
         var row = Assert.Single(report.Rows.Items);
         Assert.Equal(40_000m, row.ByFeeType["BatBuoc"]);
         Assert.Equal(0m, row.ByFeeType["TuNguyen"]);
-        Assert.Equal("Tháng " + Today.Month.ToString("00") + "/" + Today.Year, row.Label);
+        Assert.Equal("Tháng " + todayVn.Month.ToString("00") + "/" + todayVn.Year, row.Label);
 
         var badOrder = await ReadAsync<ApiError>(await admin.GetAsync(
             "/api/bao-cao/thu-chi?ky=Thang&from=2026-06-02&to=2026-06-01"), HttpStatusCode.BadRequest);
