@@ -141,7 +141,6 @@ var app = builder.Build();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseAntiforgery();
 app.MapControllers();
 
 app.Use(async (ctx, next) =>
@@ -182,6 +181,11 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+
+// Phải nằm sau UseStatusCodePagesWithReExecute và UseExceptionHandler: hai middleware này
+// chạy lại pipeline từ vị trí của chúng, nếu antiforgery ở trước thì trang /not-found và /Error
+// sẽ thiếu middleware xử lý antiforgery metadata.
+app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

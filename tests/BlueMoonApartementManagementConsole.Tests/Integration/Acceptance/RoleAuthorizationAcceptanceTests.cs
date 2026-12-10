@@ -13,8 +13,7 @@ namespace BlueMoonApartementManagementConsole.Tests.Integration.Acceptance;
 public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
     : AcceptanceTestBase(factory), IClassFixture<BlueMoonAppFactory>
 {
-    private const string RegisterOk = "Đăng ký thành công. Bạn có thể đăng nhập ngay.";
-    private const string RegisterPending = "Đăng ký thành công. Tài khoản cần được Ban quản trị khác xác nhận trước khi đăng nhập.";
+    private const string RegisterOk = UiFlow.RegisterOk;
     private const string UsernameTaken = "Tài khoản này đã tồn tại.";
 
     private static readonly (string Path, string Title)[] AdminPages =
@@ -51,7 +50,7 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
             ("/bao-cao/thu-chi", "<h1>Báo cáo thu chi</h1>")
         ];
 
-    private static string RoleLine(string label) => $"Bạn đang đăng nhập với vai trò <strong>{label}</strong>.";
+    private static string RoleLine(string label) => $"<span class=\"account-role\">{label}</span>";
 
     /// <summary>Các link trên trang chủ mà người dùng bấm được: menu bên trái, thẻ truy cập nhanh, tên tài khoản.</summary>
     private static async Task<string[]> LinksOnHomeAsync(HttpClient browser)
@@ -80,8 +79,6 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
         Assert.Equal(UsernameTaken, (await UiFlow.RegisterAsync(browser, cudan, "Khac@1234", "Trung ten", UserRole.KE_TOAN)).Alert);
         Assert.Equal(UsernameTaken, (await UiFlow.RegisterAsync(browser, bqtA.Username, Pw, "Trung ten", UserRole.CU_DAN)).Alert);
 
-        Assert.Equal(UiFlow.WrongCredentials, (await UiFlow.LoginAsync(browser, cudan, Pw, UserRole.KE_TOAN)).Alert);
-
         (string Username, UserRole Role, string Label, string FullName)[] cases =
         [
             (cudan, UserRole.CU_DAN, "Cư Dân", "Cu Dan 01"),
@@ -98,21 +95,23 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
 
     [SkippableFact]
     [Trait("Acceptance", "B2")]
-    public async Task B2_SelfRegisteredAccountant_WaitsForApproval_ThenCanLogin()
+    public async Task B2_SelfRegistration_IsResident_AndAccountantRoleComesFromAdmin()
     {
         SkipIfNoDatabase();
         var name = Accounts.Name("ketoan_tudk");
         var browser = NewBrowser();
 
-        Assert.Equal(RegisterPending, (await UiFlow.RegisterAsync(browser, name, Pw, "Ke toan tu dang ky", UserRole.KE_TOAN)).Alert);
-        Assert.Equal(UiFlow.PendingMessage, (await UiFlow.LoginAsync(browser, name, Pw, UserRole.KE_TOAN)).Alert);
+        // Tự đăng ký chỉ tạo được Cư dân và được xác nhận ngay
+        Assert.Equal(RegisterOk,
+            (await UiFlow.RegisterAsync(browser, name, Pw, "Ke toan tu dang ky", UserRole.KE_TOAN)).Alert);
+        await UiFlow.LoginOkAsync(browser, name, Pw, UserRole.CU_DAN);
+        Assert.Contains(RoleLine("Cư Dân"), (await UiFlow.GetAsync(browser, "/")).Html);
 
+        // Vai trò Kế toán do BQT cấp trong cây quyền
         var admin = await AdminAsync();
-        var pending = await UiFlow.GetJsonAsync<List<PendingUserDto>>(admin, "/api/tai-khoan/cho-xac-nhan");
-        var row = Assert.Single(pending, p => p.Username == name);
-
-        Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{row.Id}/xac-nhan")).StatusCode);
-        Assert.DoesNotContain(await UiFlow.GetJsonAsync<List<PendingUserDto>>(admin, "/api/tai-khoan/cho-xac-nhan"), p => p.Username == name);
+        var id = (await Accounts.FindAsync(name))!.Id;
+        await UiFlow.GrantRoleAsync(admin, id, UserRole.KE_TOAN);
+        await UiFlow.LogoutAsync(browser);
 
         await UiFlow.LoginOkAsync(browser, name, Pw, UserRole.KE_TOAN);
         Assert.Contains(RoleLine("Kế Toán"), (await UiFlow.GetAsync(browser, "/")).Html);
@@ -130,14 +129,16 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
 
         var expected = new[]
         {
-            (bqtA.Username, UserRole.BQT, new[] { "Căn hộ & cư dân", "Tài chính", "Báo cáo", "Quản trị" }),
+            (bqtA.Username, UserRole.BQT, new[] { "Căn hộ và cư dân", "Tài chính", "Báo cáo", "Quản trị" }),
             (ketoan.Username, UserRole.KE_TOAN, new[] { "Tài chính", "Báo cáo" }),
             (cudan.Username, UserRole.CU_DAN, Array.Empty<string>())
         };
         foreach (var (username, role, groups) in expected)
         {
             var html = (await UiFlow.GetAsync(await LoginAsync(username, role), "/")).Html;
-            var shown = Regex.Matches(html, "<div class=\"nav-title\">(.*?)</div>").Select(m => m.Groups[1].Value).ToArray();
+            var shown = Regex.Matches(html, "<summary class=\"nav-title\">(.*?)</summary>", RegexOptions.Singleline)
+                .Select(m => Regex.Replace(m.Groups[1].Value, "<[^>]+>", string.Empty).Trim())
+                .ToArray();
 
             Assert.Equal(groups, shown);
             // Menu có thể bọc thêm <span> cho/icon; chỉ cần đảm bảo link Trang chủ vẫn có chữ.
@@ -286,27 +287,26 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
         var mark = await Accounts.LastLogIdAsync();
         var admin = await AdminAsync();
 
-        // admin tạo bqt_a, bqt_b. bqt_a đổi mật khẩu tạm rồi tạo ketoan_a1
+        // admin tạo bqt_a, bqt_b. bqt_a (được cấp BQT) đổi mật khẩu tạm rồi tạo ketoan_a1
         var bqtA = await UiFlow.CreateAccountAsync(admin, Accounts.Name("bqt_a"), UserRole.BQT);
-        var bqtB = await UiFlow.CreateAccountAsync(admin, Accounts.Name("bqt_b"), UserRole.BQT);
+        await UiFlow.CreateAccountAsync(admin, Accounts.Name("bqt_b"), UserRole.BQT);
+        await UiFlow.GrantRoleAsync(admin, bqtA.Id, UserRole.BQT);
         var browserA = await LoginAsync(Accounts.Name("bqt_a"), UserRole.BQT, bqtA.TempPassword);
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.ChangePasswordAsync(browserA, bqtA.TempPassword, Pw)).StatusCode);
         var ketoanA1 = await UiFlow.CreateAccountAsync(browserA, Accounts.Name("ketoan_a1"), UserRole.KE_TOAN);
 
-        // admin xác nhận ketoan_tudk tự đăng ký
-        var tudk = Accounts.Name("ketoan_tudk");
-        await UiFlow.RegisterAsync(NewBrowser(), tudk, Pw, "Ke toan tu dang ky", UserRole.KE_TOAN);
-        var tudkId = (await Accounts.FindAsync(tudk))!.Id;
-        Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{tudkId}/xac-nhan")).StatusCode);
+        // admin xác nhận một tài khoản đang chờ duyệt (dữ liệu chuẩn bị thẳng trong DB)
+        var tudk = await Accounts.SeedAsync("ketoan_tudk", UserRole.KE_TOAN, UserStatus.PendingApproval);
+        Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{tudk.Id}/xac-nhan")).StatusCode);
 
         // bqt_a vô hiệu hóa rồi kích hoạt ketoan_a1
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(browserA, $"/api/tai-khoan/{ketoanA1.Id}/vo-hieu-hoa")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(browserA, $"/api/tai-khoan/{ketoanA1.Id}/kich-hoat")).StatusCode);
 
-        // cudan_01 đăng nhập sai tư cách
+        // cudan_01 đăng nhập sai mật khẩu: nhật ký ghi đúng người thực hiện
         var cudan = Accounts.Name("cudan_01");
         await UiFlow.RegisterAsync(NewBrowser(), cudan, Pw, "Cu Dan 01", UserRole.CU_DAN);
-        await UiFlow.LoginAsync(NewBrowser(), cudan, Pw, UserRole.KE_TOAN);
+        await UiFlow.LoginAsync(NewBrowser(), cudan, "SaiMatKhau@1", UserRole.CU_DAN);
 
         var logs = await Accounts.LogsAfterAsync(mark);
         void AssertLogged(AuditAction action, string actor, int? target)
@@ -316,13 +316,13 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
         }
 
         AssertLogged(AuditAction.CreateAccount, TestAccounts.AdminUsername, bqtA.Id);
-        AssertLogged(AuditAction.CreateAccount, TestAccounts.AdminUsername, bqtB.Id);
+        AssertLogged(AuditAction.GrantRole, TestAccounts.AdminUsername, bqtA.Id);
         AssertLogged(AuditAction.CreateAccount, Accounts.Name("bqt_a"), ketoanA1.Id);
-        AssertLogged(AuditAction.ApproveAccount, TestAccounts.AdminUsername, tudkId);
+        AssertLogged(AuditAction.ApproveAccount, TestAccounts.AdminUsername, tudk.Id);
         AssertLogged(AuditAction.DisableAccount, Accounts.Name("bqt_a"), ketoanA1.Id);
         AssertLogged(AuditAction.EnableAccount, Accounts.Name("bqt_a"), ketoanA1.Id);
         Assert.Contains(logs, l => l.Action == AuditAction.LoginFailed && l.Username == cudan
-            && l.Detail == "Sai tư cách đăng nhập: chọn KE_TOAN");
+            && l.Detail!.StartsWith("Sai mật khẩu"));
     }
 
     [SkippableFact]
