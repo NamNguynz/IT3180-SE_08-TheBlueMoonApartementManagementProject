@@ -29,6 +29,11 @@ namespace BlueMoonApartementManagementConsole.BackEnd.Models.DTOs
         ManageStatus Status,
         IReadOnlyList<UserRole>? AvailableRoles = null,
         string? Message = null);
+    // Thông tin tài khoản đang đăng nhập cho trang Hồ sơ (không cần View truy vấn DbContext).
+    public record ProfileInfoResponse(
+        DateTimeOffset CreatedAt,
+        IReadOnlyList<string> Roles,
+        bool MustChangePassword);
     public record AccountDto(
         int Id,
         string Username,

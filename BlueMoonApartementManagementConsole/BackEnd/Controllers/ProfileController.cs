@@ -61,6 +61,17 @@ public class ProfileController(IAccountManagementService accounts) : ControllerB
         };
     }
 
+    /// <summary>Thông tin tài khoản đang đăng nhập cho trang Hồ sơ (ngày tạo, vai trò, cờ mật khẩu tạm).</summary>
+    [HttpGet("thong-tin")]
+    public async Task<IActionResult> GetOwnInfo(CancellationToken ct)
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var info = await accounts.GetOwnInfoAsync(userId, ct);
+        return info is null
+            ? NotFound(new ApiError("NOT_FOUND", "Không tìm thấy tài khoản."))
+            : Ok(info);
+    }
+
     /// <summary>Đổi vai trò đang dùng trong phiên hiện tại; không thay đổi danh sách vai trò được cấp.</summary>
     [HttpPost("doi-vai-tro")]
     public async Task<IActionResult> SwitchRole([FromBody] SwitchRoleRequest req, CancellationToken ct)
@@ -86,7 +97,6 @@ public class ProfileController(IAccountManagementService accounts) : ControllerB
 
         return Ok(new { role = req.Role.ToString() });
     }
-
     /// <summary>Ký lại cookie cho phiên hiện tại sau khi claim thay đổi (đổi mật khẩu, đổi vai trò).</summary>
     private Task SignInAsync(IEnumerable<Claim> claims) =>
         HttpContext.SignInAsync(

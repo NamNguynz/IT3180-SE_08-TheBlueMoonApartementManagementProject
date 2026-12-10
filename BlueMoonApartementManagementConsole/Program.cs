@@ -36,6 +36,8 @@ builder.Services.AddScoped<IAccountManagementService, AccountManagementService>(
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IBuildingRepository, BuildingRepository>();
 builder.Services.AddScoped<IBuildingService, BuildingService>();
+builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IApartmentProfileService, ApartmentProfileService>();
 builder.Services.AddScoped<IResidentListRepository, ResidentListRepository>();
 builder.Services.AddScoped<IResidentListService, ResidentListService>();
