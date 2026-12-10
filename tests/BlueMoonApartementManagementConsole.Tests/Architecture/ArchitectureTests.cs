@@ -49,7 +49,8 @@ public class ArchitectureTests
     [Fact]
     public void View_DoesNotDependOn_Services_ExceptLogin()
     {
-        // Ngoại lệ L4: Login.razor gọi IAuthService, sẽ xử lý ở G2 (P2e)
+        // Ngoại lệ RX2 đã được người duyệt chấp nhận: Login.razor gọi IAuthService/IAuthSessionService
+        // cho luồng đăng nhập tĩnh (ghi trong .claude/docs/architecture.md).
         Assert.Equal(["Login"], DependingOn(Components, Services));
     }
 
