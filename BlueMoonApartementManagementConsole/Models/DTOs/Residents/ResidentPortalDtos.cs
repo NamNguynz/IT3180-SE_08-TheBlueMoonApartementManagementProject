@@ -45,7 +45,9 @@ public sealed record ResidentClaimResponse(
     ResidentClaimStatus Status,
     string HouseholdNumber,
     string ProposedFullName,
+    DateTimeOffset ProposedDateOfBirth,
     DateTimeOffset CreatedAt,
+    string? Note,
     string? ReviewNote);
 
 public sealed record ReviewResidentClaimRequest

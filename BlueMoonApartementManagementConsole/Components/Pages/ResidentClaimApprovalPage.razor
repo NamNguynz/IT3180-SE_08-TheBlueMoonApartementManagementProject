@@ -1,0 +1,50 @@
+@page "/quan-tri/duyet-cu-dan"
+@attribute [Authorize(Policy = "QuanTriHeThong")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Duyệt liên kết cư dân - Bluemoon</PageTitle>
+
+<section class="page">
+    <div class="page-head">
+        <h1>Duyệt liên kết cư dân</h1>
+        <p class="muted">Yêu cầu của tài khoản cư dân muốn gắn với một nhân khẩu trong hộ gia đình.</p>
+    </div>
+
+    <div id="rcpAlert" class="alert" role="alert" hidden></div>
+
+    <div class="card-box">
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tài khoản</th>
+                        <th>Hộ khẩu</th>
+                        <th>Họ tên khai</th>
+                        <th>Ngày sinh</th>
+                        <th>Ngày gửi</th>
+                        <th>Ghi chú</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="rcpBody"></tbody>
+            </table>
+        </div>
+        <p id="rcpEmpty" class="muted" hidden>Không có yêu cầu nào chờ duyệt.</p>
+    </div>
+
+    <dialog id="rcpDialog" class="acc-confirm-dialog" aria-labelledby="rcpDialogTitle">
+        <form method="dialog" class="acc-confirm-form">
+            <h2 id="rcpDialogTitle" class="acc-confirm-title"></h2>
+            <p id="rcpDialogMessage" class="acc-confirm-message"></p>
+            <label>Ghi chú cho cư dân (không bắt buộc)
+                <textarea id="rcpNote" rows="2" maxlength="500"></textarea>
+            </label>
+            <div class="acc-role-actions">
+                <button type="submit" value="cancel" class="btn-secondary">Hủy</button>
+                <button type="submit" value="ok" class="btn-approve" id="rcpConfirm">Đồng ý</button>
+            </div>
+        </form>
+    </dialog>
+</section>

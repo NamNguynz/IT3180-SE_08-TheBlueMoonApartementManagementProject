@@ -25,7 +25,7 @@ public sealed class ResidentPortalService(
                 r.FullName,
                 r.Relationship,
                 r.Gender,
-                DateOnly.FromDateTime(r.DateOfBirth.DateTime),
+                VietnamDate(r.DateOfBirth),
                 MaskIdentityNumber(r.IdentityNumber),
                 r.ResidenceStatus,
                 r.Relationship == ResidentRelationship.ChuHo))
@@ -61,11 +61,11 @@ public sealed class ResidentPortalService(
         if (household is null)
             return Invalid("Số hộ khẩu không tồn tại.");
 
-        var dateOfBirth = DateOnly.FromDateTime(request.DateOfBirth.DateTime);
+        var dateOfBirth = VietnamDate(request.DateOfBirth);
         var matches = household.Residents
             .Where(r => r.ResidenceStatus != ResidenceStatus.DaChuyenDi)
             .Where(r => string.Equals(r.FullName.Trim(), fullName, StringComparison.OrdinalIgnoreCase))
-            .Where(r => DateOnly.FromDateTime(r.DateOfBirth.DateTime) == dateOfBirth)
+            .Where(r => VietnamDate(r.DateOfBirth) == dateOfBirth)
             .ToList();
 
         if (matches.Count == 0)
@@ -83,7 +83,8 @@ public sealed class ResidentPortalService(
             Kind = ResidentClaimKind.LienKet,
             Status = ResidentClaimStatus.ChoDuyet,
             ProposedFullName = fullName,
-            ProposedDateOfBirth = request.DateOfBirth,
+            // Ngày lịch lưu nửa đêm UTC (như ApartmentProfileService.NormalizeDate): Npgsql chỉ nhận offset 0.
+            ProposedDateOfBirth = new DateTimeOffset(dateOfBirth.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
             Note = Normalize(request.Note),
             CreatedAt = clock.GetUtcNow()
         };
@@ -166,8 +167,17 @@ public sealed class ResidentPortalService(
             claim.Status,
             claim.Resident?.Household?.HouseholdNumber ?? string.Empty,
             claim.ProposedFullName,
+            claim.ProposedDateOfBirth,
             claim.CreatedAt,
+            claim.Note,
             claim.ReviewNote);
+
+    /// <summary>
+    /// Ngày sinh là ngày lịch, không phải thời điểm. Dữ liệu mới lưu nửa đêm UTC, dữ liệu seed lưu nửa đêm +07,
+    /// nên quy về ngày Việt Nam trước khi so sánh/hiển thị để cả hai cách lưu cho cùng một ngày.
+    /// </summary>
+    private static DateOnly VietnamDate(DateTimeOffset value) =>
+        DateOnly.FromDateTime(value.ToOffset(TimeSpan.FromHours(7)).DateTime);
 
     /// <summary>Che số giấy tờ: giữ 3 ký tự cuối, không trả bản rõ cho cư dân xem thành viên khác.</summary>
     private static string MaskIdentityNumber(string? value)

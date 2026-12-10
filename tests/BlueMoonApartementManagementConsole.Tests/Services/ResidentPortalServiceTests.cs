@@ -116,6 +116,7 @@ public class ResidentPortalServiceTests
         Assert.Equal(_head.Id, claim.ResidentId);
         Assert.Equal(5, claim.UserId);
         Assert.Equal(_clock.GetUtcNow(), claim.CreatedAt);
+        Assert.Equal(TimeSpan.Zero, claim.ProposedDateOfBirth.Offset);
         Assert.Contains(_audit.Entries, e => e.Action == AuditAction.SubmitResidentClaim);
     }
 

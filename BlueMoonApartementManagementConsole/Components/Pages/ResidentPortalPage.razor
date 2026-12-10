@@ -1,0 +1,126 @@
+@page "/cu-dan"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using BlueMoonApartementManagementConsole.Models
+
+<PageTitle>Hộ của tôi - Bluemoon</PageTitle>
+
+<section class="page resident-portal">
+    <div class="page-head">
+        <h1>Hộ của tôi</h1>
+        <p class="muted">Xem thông tin hộ gia đình và gửi yêu cầu liên kết tài khoản với hồ sơ nhân khẩu.</p>
+    </div>
+
+    <div id="rpAlert" class="alert" role="alert" hidden></div>
+
+    <div class="tabs" role="tablist" aria-label="Cổng cư dân">
+        <button type="button" class="tab-button is-active" role="tab" id="rpTabHouseholdBtn"
+                aria-selected="true" aria-controls="rpTabHousehold" data-rp-tab="rpTabHousehold">
+            Hộ của tôi
+        </button>
+        <button type="button" class="tab-button" role="tab" id="rpTabClaimsBtn"
+                aria-selected="false" aria-controls="rpTabClaims" data-rp-tab="rpTabClaims">
+            Yêu cầu liên kết
+        </button>
+    </div>
+
+    <div id="rpTabHousehold" class="tab-panel is-active" role="tabpanel" aria-labelledby="rpTabHouseholdBtn">
+        <div id="rpHouseholdEmpty" class="empty-state" hidden>
+            <p>Tài khoản chưa được liên kết với hộ gia đình nào.</p>
+            <button type="button" class="btn-approve" data-rp-goto="rpTabClaims">Gửi yêu cầu liên kết</button>
+        </div>
+
+        <section id="rpHouseholdContent" class="card-box" aria-labelledby="rpHouseholdTitle" hidden>
+            <div class="ap-section-heading">
+                <div>
+                    <span class="ap-eyebrow">HỘ GIA ĐÌNH</span>
+                    <h2 id="rpHouseholdTitle" class="card-title">Đang tải...</h2>
+                </div>
+                <span id="rpApartmentBadge" class="badge badge-muted"></span>
+            </div>
+            <p id="rpApartmentInfo" class="muted small"></p>
+
+            <div class="fee-table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Họ tên</th>
+                            <th>Quan hệ</th>
+                            <th>Giới tính</th>
+                            <th>Ngày sinh</th>
+                            <th>CCCD</th>
+                            <th>Tình trạng</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rpMembers"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div id="rpTabClaims" class="tab-panel" role="tabpanel" aria-labelledby="rpTabClaimsBtn">
+        <section class="card-box" aria-labelledby="rpClaimFormTitle">
+            <h2 id="rpClaimFormTitle" class="card-title">Gửi yêu cầu liên kết</h2>
+            <p class="muted small">
+                Nhập đúng số hộ khẩu, họ tên và ngày sinh của bạn như trong hồ sơ đã có.
+                Ban quản trị sẽ kiểm tra và xác nhận trước khi tài khoản được liên kết.
+            </p>
+            <form id="rpClaimForm" class="filter-bar">
+                <label>Số hộ khẩu
+                    <input name="householdNumber" required maxlength="30" placeholder="Ví dụ: HK-0001" />
+                </label>
+                <label>Họ tên
+                    <input name="fullName" required maxlength="100" />
+                </label>
+                <label>Ngày sinh
+                    <input name="dateOfBirth" type="date" required />
+                </label>
+                <label>Ghi chú (không bắt buộc)
+                    <input name="note" maxlength="500" />
+                </label>
+                <div class="filter-actions">
+                    <button type="submit" class="btn-approve">Gửi yêu cầu</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpClaimListTitle">
+            <h2 id="rpClaimListTitle" class="card-title">Yêu cầu đã gửi</h2>
+            <div class="fee-table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Số hộ khẩu</th>
+                            <th>Họ tên khai</th>
+                            <th>Trạng thái</th>
+                            <th>Ngày gửi</th>
+                            <th>Ghi chú duyệt</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rpClaimList"></tbody>
+                </table>
+            </div>
+            <p id="rpClaimEmpty" class="muted" hidden>Bạn chưa gửi yêu cầu nào.</p>
+        </section>
+    </div>
+
+    <datalist id="rpRelationshipLabels">
+        @foreach (var (relationship, label) in ResidentRelationshipLabels.All)
+        {
+            <option value="@relationship">@label</option>
+        }
+    </datalist>
+    <datalist id="rpResidenceLabels">
+        @foreach (var (status, label) in ResidentChangeLabels.Statuses)
+        {
+            <option value="@status">@label</option>
+        }
+    </datalist>
+    <datalist id="rpClaimStatusLabels">
+        <option value="ChoDuyet">Chờ duyệt</option>
+        <option value="ChapNhan">Đã chấp nhận</option>
+        <option value="TuChoi">Bị từ chối</option>
+    </datalist>
+</section>
