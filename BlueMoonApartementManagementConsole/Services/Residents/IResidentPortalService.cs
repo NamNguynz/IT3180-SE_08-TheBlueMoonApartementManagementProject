@@ -11,6 +11,8 @@ public interface IResidentPortalService
     Task<ProfileOperationResult<ResidentClaimResponse>> SubmitNewResidentClaimAsync(
         int userId, string actorName, SubmitNewResidentClaimRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<ResidentClaimResponse>> GetMyClaimsAsync(int userId, CancellationToken ct = default);
+    Task<IReadOnlyList<ResidentDueResponse>> GetMyDuesAsync(int userId, CancellationToken ct = default);
+    Task<IReadOnlyList<ResidentPaymentResponse>> GetMyPaymentHistoryAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlyList<ResidentClaimResponse>> GetPendingClaimsAsync(CancellationToken ct = default);
     Task<ProfileOperationResult<ResidentClaimResponse>> ApproveAsync(
         int actorId, string actorName, int claimId, ReviewResidentClaimRequest request, CancellationToken ct = default);

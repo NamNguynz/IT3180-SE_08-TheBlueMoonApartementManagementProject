@@ -74,3 +74,38 @@ public sealed record ReviewResidentClaimRequest
     [StringLength(500)]
     public string? Note { get; init; }
 }
+
+/// <summary>Một khoản thu trong kỳ mà hộ phải nộp, kèm đơn giá và cơ sở tính đã áp dụng.</summary>
+public sealed record ResidentDueLineResponse(
+    int FeeItemId,
+    string Code,
+    string Name,
+    CalculationBasis? CalculationBasis,
+    decimal Quantity,
+    decimal Rate,
+    decimal Amount);
+
+/// <summary>Tổng hợp một kỳ thu của hộ: phải nộp, đã nộp, còn thiếu và trạng thái.</summary>
+public sealed record ResidentDueResponse(
+    int BillingPeriodId,
+    int Year,
+    int Month,
+    DateOnly DueDate,
+    DateTimeOffset CreatedAt,
+    decimal TotalDue,
+    decimal TotalPaid,
+    decimal Remaining,
+    PaymentStatus Status,
+    IReadOnlyList<ResidentDueLineResponse> Lines);
+
+/// <summary>Một lần nộp tiền đã được Kế toán xác nhận của hộ.</summary>
+public sealed record ResidentPaymentResponse(
+    int Id,
+    int Year,
+    int Month,
+    decimal Amount,
+    DateTimeOffset PaidAt,
+    DateTimeOffset RecordedAt,
+    PaymentMethod Method,
+    string? Reference,
+    string? Note);

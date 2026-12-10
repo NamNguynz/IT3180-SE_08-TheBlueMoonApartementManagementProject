@@ -163,6 +163,72 @@ public sealed class ResidentPortalService(
         int userId, CancellationToken ct = default) =>
         (await repo.GetClaimsByUserAsync(userId, ct)).Select(Map).ToList();
 
+    /// <summary>PBI-017: các kỳ thu của hộ mình, gồm từng khoản, đơn giá, cơ sở tính và số còn thiếu.</summary>
+    public async Task<IReadOnlyList<ResidentDueResponse>> GetMyDuesAsync(
+        int userId, CancellationToken ct = default)
+    {
+        var householdId = await repo.GetHouseholdIdByUserIdAsync(userId, ct);
+        if (householdId is null)
+            return [];
+
+        var receivables = await repo.GetReceivablesByHouseholdAsync(householdId.Value, ct);
+        var payments = await repo.GetPaymentsByHouseholdAsync(householdId.Value, ct);
+        var paidByPeriod = payments
+            .GroupBy(p => p.BillingPeriodId)
+            .ToDictionary(g => g.Key, g => g.Sum(p => p.Amount));
+
+        return receivables
+            .GroupBy(r => r.BillingPeriodItem.BillingPeriod)
+            .Select(group =>
+            {
+                var period = group.Key;
+                var lines = group
+                    .GroupBy(r => r.BillingPeriodItem)
+                    .Select(itemGroup =>
+                    {
+                        var item = itemGroup.Key;
+                        return new ResidentDueLineResponse(
+                            item.FeeItemId,
+                            item.FeeItem.Code,
+                            item.FeeItem.Name,
+                            item.FeeItem.CalculationBasis,
+                            itemGroup.Sum(r => r.Quantity),
+                            item.Rate ?? itemGroup.Max(r => r.Rate),
+                            itemGroup.Sum(r => r.Amount));
+                    })
+                    .OrderBy(line => line.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("vi-VN"), true))
+                    .ToList();
+
+                var totalDue = lines.Sum(l => l.Amount);
+                var totalPaid = paidByPeriod.GetValueOrDefault(period.Id);
+                var status = totalPaid <= 0
+                    ? PaymentStatus.ChuaNop
+                    : totalPaid >= totalDue ? PaymentStatus.DaNopDu : PaymentStatus.NopMotPhan;
+
+                return new ResidentDueResponse(
+                    period.Id, period.Year, period.Month, period.DueDate, period.CreatedAt,
+                    totalDue, totalPaid, Math.Max(totalDue - totalPaid, 0), status, lines);
+            })
+            .OrderByDescending(d => d.Year)
+            .ThenByDescending(d => d.Month)
+            .ThenByDescending(d => d.BillingPeriodId)
+            .ToList();
+    }
+
+    /// <summary>PBI-018: lịch sử các lần nộp đã được Kế toán xác nhận của hộ mình.</summary>
+    public async Task<IReadOnlyList<ResidentPaymentResponse>> GetMyPaymentHistoryAsync(
+        int userId, CancellationToken ct = default)
+    {
+        var householdId = await repo.GetHouseholdIdByUserIdAsync(userId, ct);
+        if (householdId is null)
+            return [];
+
+        var payments = await repo.GetPaymentsByHouseholdAsync(householdId.Value, ct);
+        return payments.Select(p => new ResidentPaymentResponse(
+            p.Id, p.BillingPeriod.Year, p.BillingPeriod.Month, p.Amount,
+            p.PaidAt, p.RecordedAt, p.Method, p.Reference, p.Note)).ToList();
+    }
+
     public async Task<IReadOnlyList<ResidentClaimResponse>> GetPendingClaimsAsync(
         CancellationToken ct = default) =>
         (await repo.GetPendingClaimsAsync(ct)).Select(Map).ToList();

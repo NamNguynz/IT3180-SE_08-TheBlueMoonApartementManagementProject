@@ -47,7 +47,7 @@
             button.classList.toggle('is-active', active);
             button.setAttribute('aria-selected', String(active));
         });
-        document.querySelectorAll('#rpTabHousehold, #rpTabClaims').forEach((panel) => {
+        document.querySelectorAll('.resident-portal .tab-panel').forEach((panel) => {
             panel.classList.toggle('is-active', panel.id === tabId);
         });
     };
@@ -156,6 +156,125 @@
         }));
     };
 
+    // ---- Khoản cần đóng & lịch sử thanh toán (PBI-017, PBI-018) ----
+
+    const formatMoney = (value) => Number(value).toLocaleString('vi-VN') + ' đ';
+    const formatNumber = (value) => Number(value).toLocaleString('vi-VN');
+    const basisLabels = { DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định' };
+    const statusBadgeClass = (status) =>
+        status === 'DaNopDu' ? 'badge badge-ok'
+            : status === 'NopMotPhan' ? 'badge badge-warn' : 'badge badge-muted';
+
+    const buildTable = (headers, rows) => {
+        const table = document.createElement('table');
+        table.className = 'data-table';
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        headers.forEach((text) => {
+            const th = document.createElement('th');
+            th.textContent = text;
+            headRow.append(th);
+        });
+        thead.append(headRow);
+
+        const tbody = document.createElement('tbody');
+        rows.forEach((values) => {
+            const tr = document.createElement('tr');
+            values.forEach((value) => {
+                const td = document.createElement('td');
+                td.textContent = value ?? '';
+                tr.append(td);
+            });
+            tbody.append(tr);
+        });
+
+        table.append(thead, tbody);
+        return table;
+    };
+
+    const loadDues = async () => {
+        const result = await api('/api/cu-dan/khoan-can-dong');
+        if (result.status === 401 || !result.ok) return;
+
+        const dues = result.data ?? [];
+        const empty = el('rpDuesEmpty');
+        if (empty) empty.hidden = dues.length > 0;
+
+        const statusLabels = labelsFrom('rpPaymentStatusLabels');
+        const container = el('rpDuesList');
+        if (!container) return;
+
+        container.replaceChildren(...dues.map((due) => {
+            const card = document.createElement('section');
+            card.className = 'card-box';
+
+            const heading = document.createElement('div');
+            heading.className = 'ap-section-heading';
+            const titleWrap = document.createElement('div');
+            const title = document.createElement('h2');
+            title.className = 'card-title';
+            title.textContent = `Tháng ${String(due.month).padStart(2, '0')}/${due.year}`;
+            const sub = document.createElement('p');
+            sub.className = 'muted small';
+            sub.textContent = `Hạn nộp ${formatDate(due.dueDate)} · Lập ngày ${formatDateTime(due.createdAt)}`;
+            titleWrap.append(title, sub);
+
+            const badge = document.createElement('span');
+            badge.className = statusBadgeClass(due.status);
+            badge.textContent = statusLabels[due.status] ?? due.status;
+            heading.append(titleWrap, badge);
+
+            const table = buildTable(
+                ['Mã khoản', 'Tên khoản thu', 'Cơ sở tính', 'Số lượng', 'Đơn giá', 'Số tiền'],
+                (due.lines ?? []).map((line) => [
+                    line.code,
+                    line.name,
+                    basisLabels[line.calculationBasis] ?? line.calculationBasis ?? '',
+                    formatNumber(line.quantity),
+                    formatMoney(line.rate),
+                    formatMoney(line.amount)
+                ]));
+
+            const footer = document.createElement('p');
+            footer.className = 'muted small';
+            footer.textContent =
+                `Phải nộp ${formatMoney(due.totalDue)} · Đã nộp ${formatMoney(due.totalPaid)} · Còn thiếu ${formatMoney(due.remaining)}`;
+
+            card.append(heading, table, footer);
+            return card;
+        }));
+    };
+
+    const loadPayments = async () => {
+        const result = await api('/api/cu-dan/lich-su-thanh-toan');
+        if (result.status === 401 || !result.ok) return;
+
+        const payments = result.data ?? [];
+        const empty = el('rpPaymentEmpty');
+        if (empty) empty.hidden = payments.length > 0;
+
+        const methodLabels = labelsFrom('rpPaymentMethodLabels');
+        const body = el('rpPaymentList');
+        if (!body) return;
+
+        body.replaceChildren(...payments.map((payment) => {
+            const tr = document.createElement('tr');
+            [
+                `${String(payment.month).padStart(2, '0')}/${payment.year}`,
+                formatMoney(payment.amount),
+                formatDate(payment.paidAt),
+                formatDateTime(payment.recordedAt),
+                methodLabels[payment.method] ?? payment.method,
+                payment.reference || payment.note || ''
+            ].forEach((value) => {
+                const td = document.createElement('td');
+                td.textContent = value;
+                tr.append(td);
+            });
+            return tr;
+        }));
+    };
+
     const onSubmit = async (event) => {
         if (event.target.id !== 'rpClaimForm') return;
         event.preventDefault();
@@ -215,6 +334,8 @@
         syncClaimMode();
         loadHousehold();
         loadClaims();
+        loadDues();
+        loadPayments();
     };
     load();
     if (window.Blazor?.addEventListener) window.Blazor.addEventListener('enhancedload', load);
