@@ -14,6 +14,7 @@ public interface IAccountManagementService
     Task<ManageResult> GrantRoleAsync(int actorId, int targetId, UserRole role, CancellationToken ct = default);
     Task<ManageResult> RevokeRoleAsync(int actorId, int targetId, UserRole role, CancellationToken ct = default);
     Task<ManageResult> AddResidentRoleAsync(int userId, CancellationToken ct = default);
+    Task<SwitchRoleResult> SwitchRoleAsync(int userId, UserRole role, CancellationToken ct = default);
     Task<ManageResult> SetActiveAsync(int actorId, int targetId, bool active, CancellationToken ct = default);
     Task<ManageResult> UnlockAsync(int actorId, int targetId, CancellationToken ct = default);
     Task<ManageResult> ResetPasswordAsync(int actorId, int targetId, CancellationToken ct = default);
@@ -257,7 +258,25 @@ public class AccountManagementService(
 
         await audit.LogAsync(AuditAction.ChangePassword, user.Username, user.Id, user.Id.ToString(), null, ct);
 
-        return new(ManageStatus.Success);
+        // Trả mã bảo mật mới để controller cấp lại cookie cho phiên đang đổi mật khẩu.
+        return new(ManageStatus.Success, SecurityStamp: user.SecurityStamp);
+    }
+
+    /// <summary>
+    /// Kiểm tra tài khoản có vai trò muốn chuyển sang không. Việc ký lại cookie là hạ tầng HTTP,
+    /// controller chỉ dựng claim từ kết quả này.
+    /// </summary>
+    public async Task<SwitchRoleResult> SwitchRoleAsync(int userId, UserRole role, CancellationToken ct = default)
+    {
+        var user = await users.GetByIdAsync(userId, ct);
+        if (user is null || !user.IsActive)
+            return new(ManageStatus.NotFound, Message: "Không tìm thấy tài khoản.");
+
+        var available = user.RoleList;
+        if (!available.Contains(role))
+            return new(ManageStatus.Invalid, Message: "Tài khoản không có vai trò này.");
+
+        return new(ManageStatus.Success, available);
     }
 
     // ===== Phạm vi thao tác =====
