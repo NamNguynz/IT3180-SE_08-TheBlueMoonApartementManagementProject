@@ -3,6 +3,7 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
+@using BlueMoonApartementManagementConsole.BackEnd.Models
 @using BlueMoonApartementManagementConsole.BackEnd.Models.Enities
 
 @inject NavigationManager Nav
@@ -258,11 +259,5 @@
         return PageTitles.TryGetValue(path, out var title) ? title : "Trang hiện tại";
     }
 
-    public static string RoleLabel(string role) => role switch
-    {
-        "BQT" => "Ban Quản Trị",
-        "KE_TOAN" => "Kế Toán",
-        "CU_DAN" => "Cư Dân",
-        _ => role
-    };
+    public static string RoleLabel(string role) => UserRoleLabels.Label(role);
 }

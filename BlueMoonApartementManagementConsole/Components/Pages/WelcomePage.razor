@@ -2,19 +2,9 @@
 @attribute [Authorize]
 @layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
 
-@using System.Globalization
 @using System.Security.Claims
-@using System.Text.Json
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
-@using Microsoft.EntityFrameworkCore
-@using Microsoft.Extensions.DependencyInjection
-@using BlueMoonApartementManagementConsole.BackEnd.Infrastructures.Persistences.DBContexts
-@using BlueMoonApartementManagementConsole.BackEnd.Models
-@using BlueMoonApartementManagementConsole.BackEnd.Models.Enities
-@using BlueMoonApartementManagementConsole.Components.Layout
-
-@inject IServiceScopeFactory ScopeFactory
 
 <PageTitle>Trang chủ - Bluemoon</PageTitle>
 
@@ -43,339 +33,131 @@
     }
     else
     {
-    <div class="stat-grid">
-        <article class="stat-card">
-            <div class="stat-top">
-                <span class="stat-label">Căn hộ đang sử dụng</span>
-                <span class="stat-icon" aria-hidden="true">
-                    <span class="icon icon-lg" style="--icon: url('/images/svg/home.svg')"></span>
-                </span>
-            </div>
-            <span class="stat-value">@_occupiedApartments / @_totalApartments</span>
-            <span class="stat-note is-success">@_occupancyRate% tỷ lệ lấp đầy</span>
-        </article>
-
-        <article class="stat-card">
-            <div class="stat-top">
-                <span class="stat-label">Cư dân đang sinh sống</span>
-                <span class="stat-icon" aria-hidden="true">
-                    <span class="icon icon-lg" style="--icon: url('/images/svg/people.svg')"></span>
-                </span>
-            </div>
-            <span class="stat-value">@_residentCount</span>
-            <span class="stat-note">@_householdCount hộ gia đình</span>
-        </article>
-
-        <article class="stat-card">
-            <div class="stat-top">
-                <span class="stat-label">Đã thu trong tháng</span>
-                <span class="stat-icon" aria-hidden="true">
-                    <span class="icon icon-lg" style="--icon: url('/images/svg/dollar.svg')"></span>
-                </span>
-            </div>
-            <span class="stat-value">@FormatMillion(_collectedAmount)</span>
-            <span class="stat-note @(_planRate >= 100 ? "is-success" : "is-warning")">@_planRate% kế hoạch thu</span>
-        </article>
-
-        <article class="stat-card">
-            <div class="stat-top">
-                <span class="stat-label">Yêu cầu đang mở</span>
-                <span class="stat-icon" aria-hidden="true">
-                    <span class="icon icon-lg" style="--icon: url('/images/svg/inbox.svg')"></span>
-                </span>
-            </div>
-            <span class="stat-value">0</span>
-            <span class="stat-note is-danger">0 yêu cầu khẩn cấp</span>
-        </article>
-    </div>
-
-    <section class="panel-card home-section" aria-labelledby="incomeTitle">
-        <div class="panel-head">
-            <div>
-                <h2 id="incomeTitle" class="panel-title">Tình hình thu phí</h2>
-                <p class="panel-sub">Theo dõi thu phí 6 tháng gần nhất</p>
-            </div>
-            @if (_canViewReports)
-            {
-                <a class="panel-link" href="/bao-cao/thu-cong-no">
-                    Xem chi tiết
-                    <span class="icon icon-sm" aria-hidden="true" style="--icon: url('/images/svg/external-link.svg')"></span>
-                </a>
-            }
-        </div>
-
-        <div class="income-split">
-            <div>
-                <div class="chart-legend">
-                    <span class="legend-item"><span class="legend-dot"></span>Đã thu</span>
-                    <span class="legend-item"><span class="legend-dot is-unpaid"></span>Còn phải thu</span>
-                    <span class="chart-unit">Đơn vị: triệu đ</span>
-                </div>
-                <div class="income-chart">
-                    <canvas id="welcomeIncomeChart" aria-label="Biểu đồ thu phí 6 tháng gần nhất" role="img"></canvas>
-                    <div id="welcomeChartEmpty" class="chart-empty" hidden>Chưa có dữ liệu thu phí 6 tháng gần nhất.</div>
-                </div>
-            </div>
-
-            <aside class="plan-block" aria-label="Kế hoạch thu tháng">
-                <span class="plan-label">Kế hoạch tháng@(string.IsNullOrEmpty(_activePeriodLabel) ? "" : $" {_activePeriodLabel}")</span>
-                <span class="plan-value">@FormatMillion(_planAmount)</span>
-                <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@_planRate">
-                    <div class="progress-bar" style="@($"width: {_planRate}%")"></div>
-                </div>
-                <div class="plan-meta">
-                    <span><strong>@_paidHouseholds / @_totalHouseholds</strong> hộ đã thanh toán</span>
-                    <span><strong>@_planRate%</strong> kế hoạch thu</span>
-                </div>
-                <div class="plan-remaining">
-                    Còn phải thu
-                    <strong>@FormatCurrency(_remainingAmount)</strong>
-                </div>
-            </aside>
-        </div>
-    </section>
-
-    <section class="home-section" aria-labelledby="activityTitle">
-        <div class="panel-head">
-            <div>
-                <h2 id="activityTitle" class="panel-title">Hoạt động gần đây</h2>
-                <p class="panel-sub">Các thao tác mới nhất trong hệ thống</p>
-            </div>
-            @if (_canViewReports)
-            {
-                <a class="panel-link" href="/quan-tri/nhat-ky">
-                    Nhật ký hoạt động
-                    <span class="icon icon-sm" aria-hidden="true" style="--icon: url('/images/svg/external-link.svg')"></span>
-                </a>
-            }
-        </div>
-
-        <div class="activity-card">
-            @if (_recentActivities.Count == 0)
-            {
-                <div class="activity-empty">Chưa có hoạt động nào được ghi nhận.</div>
-            }
-            else
-            {
-                @foreach (var activity in _recentActivities)
-                {
-                    <article class="activity-item">
-                        <span class="activity-icon" aria-hidden="true">
-                            <span class="icon" style="@($"--icon: url('{activity.Icon}')")"></span>
+        @* Số liệu do welcome.js tải từ GET /api/trang-chu; trang chỉ giữ khung hiển thị. *@
+        <div id="welcomeDashboard">
+            <div class="stat-grid">
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span class="stat-label">Căn hộ đang sử dụng</span>
+                        <span class="stat-icon" aria-hidden="true">
+                            <span class="icon icon-lg" style="--icon: url('/images/svg/home.svg')"></span>
                         </span>
-                        <div class="activity-body">
-                            <span class="activity-title">@activity.Title</span>
-                            <span class="activity-meta">@activity.Meta</span>
-                        </div>
-                    </article>
-                }
-            }
-        </div>
-    </section>
+                    </div>
+                    <span class="stat-value" id="welcomeOccupied">–</span>
+                    <span class="stat-note is-success" id="welcomeOccupancyRate">–</span>
+                </article>
 
-    <div id="welcomeChartData" data-chart="@_chartJson" hidden></div>
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span class="stat-label">Cư dân đang sinh sống</span>
+                        <span class="stat-icon" aria-hidden="true">
+                            <span class="icon icon-lg" style="--icon: url('/images/svg/people.svg')"></span>
+                        </span>
+                    </div>
+                    <span class="stat-value" id="welcomeResidentCount">–</span>
+                    <span class="stat-note" id="welcomeHouseholdCount">–</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span class="stat-label">Đã thu trong tháng</span>
+                        <span class="stat-icon" aria-hidden="true">
+                            <span class="icon icon-lg" style="--icon: url('/images/svg/dollar.svg')"></span>
+                        </span>
+                    </div>
+                    <span class="stat-value" id="welcomeCollected">–</span>
+                    <span class="stat-note" id="welcomePlanRateNote">–</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span class="stat-label">Yêu cầu đang mở</span>
+                        <span class="stat-icon" aria-hidden="true">
+                            <span class="icon icon-lg" style="--icon: url('/images/svg/inbox.svg')"></span>
+                        </span>
+                    </div>
+                    <span class="stat-value">0</span>
+                    <span class="stat-note is-danger">0 yêu cầu khẩn cấp</span>
+                </article>
+            </div>
+
+            <section class="panel-card home-section" aria-labelledby="incomeTitle">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="incomeTitle" class="panel-title">Tình hình thu phí</h2>
+                        <p class="panel-sub">Theo dõi thu phí 6 tháng gần nhất</p>
+                    </div>
+                    <a class="panel-link" href="/bao-cao/thu-cong-no">
+                        Xem chi tiết
+                        <span class="icon icon-sm" aria-hidden="true" style="--icon: url('/images/svg/external-link.svg')"></span>
+                    </a>
+                </div>
+
+                <div class="income-split">
+                    <div>
+                        <div class="chart-legend">
+                            <span class="legend-item"><span class="legend-dot"></span>Đã thu</span>
+                            <span class="legend-item"><span class="legend-dot is-unpaid"></span>Còn phải thu</span>
+                            <span class="chart-unit">Đơn vị: triệu đ</span>
+                        </div>
+                        <div class="income-chart">
+                            <canvas id="welcomeIncomeChart" aria-label="Biểu đồ thu phí 6 tháng gần nhất" role="img"></canvas>
+                            <div id="welcomeChartEmpty" class="chart-empty" hidden>Chưa có dữ liệu thu phí 6 tháng gần nhất.</div>
+                        </div>
+                    </div>
+
+                    <aside class="plan-block" aria-label="Kế hoạch thu tháng">
+                        <span class="plan-label" id="welcomePlanLabel">Kế hoạch tháng</span>
+                        <span class="plan-value" id="welcomePlanValue">–</span>
+                        <div class="progress" id="welcomePlanProgress" role="progressbar"
+                             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                            <div class="progress-bar" id="welcomePlanProgressBar" style="width: 0%"></div>
+                        </div>
+                        <div class="plan-meta">
+                            <span><strong id="welcomePaidHouseholds">–</strong> hộ đã thanh toán</span>
+                            <span><strong id="welcomePlanRate">–</strong> kế hoạch thu</span>
+                        </div>
+                        <div class="plan-remaining">
+                            Còn phải thu
+                            <strong id="welcomeRemaining">–</strong>
+                        </div>
+                    </aside>
+                </div>
+            </section>
+
+            <section class="home-section" aria-labelledby="activityTitle">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="activityTitle" class="panel-title">Hoạt động gần đây</h2>
+                        <p class="panel-sub">Các thao tác mới nhất trong hệ thống</p>
+                    </div>
+                    <a class="panel-link" href="/quan-tri/nhat-ky">
+                        Nhật ký hoạt động
+                        <span class="icon icon-sm" aria-hidden="true" style="--icon: url('/images/svg/external-link.svg')"></span>
+                    </a>
+                </div>
+
+                <div class="activity-card" id="welcomeActivities"></div>
+            </section>
+        </div>
     }
 </section>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
-    private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
-
     private string _fullName = string.Empty;
-    private string _role = string.Empty;
     private bool _isResident;
-    private bool _canViewReports;
-
-    private int _totalApartments;
-    private int _occupiedApartments;
-    private int _residentCount;
-    private int _householdCount;
-
-    private decimal _planAmount;
-    private decimal _collectedAmount;
-    private decimal _remainingAmount;
-    private int _planRate;
-    private int _paidHouseholds;
-    private int _totalHouseholds;
-    private string _activePeriodLabel = string.Empty;
-
-    private string _chartJson = "{}";
-    private readonly List<RecentActivity> _recentActivities = new();
 
     protected override async Task OnInitializedAsync()
     {
-        if (AuthState is not null)
-        {
-            var user = (await AuthState).User;
-            var fullName = user.FindFirst("full_name")?.Value;
-            _fullName = string.IsNullOrWhiteSpace(fullName)
-                ? user.Identity?.Name ?? string.Empty
-                : fullName;
-            _role = user.FindFirst(ClaimTypes.Role)?.Value ?? string.Empty;
-            _isResident = _role == "CU_DAN";
-            _canViewReports = _role is "BQT" or "KE_TOAN";
-        }
+        if (AuthState is null) return;
 
-        // Cư dân chưa có trang chủ riêng: không tải số liệu nội bộ của BQT/Kế toán.
-        if (_isResident)
-            return;
-
-        // Dùng scope riêng: layout và trang chạy OnInitializedAsync song song, không dùng chung DbContext scoped.
-        using var scope = ScopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        _totalApartments = await db.Apartments.CountAsync();
-        _occupiedApartments = await db.Households.Select(h => h.ApartmentId).Distinct().CountAsync();
-        _residentCount = await db.Residents.CountAsync(r => r.ResidenceStatus != ResidenceStatus.DaChuyenDi);
-        _householdCount = await db.Households.CountAsync();
-
-        await LoadFinanceAsync(db);
-        await LoadRecentActivitiesAsync(db);
+        var user = (await AuthState).User;
+        var fullName = user.FindFirst("full_name")?.Value;
+        _fullName = string.IsNullOrWhiteSpace(fullName)
+            ? user.Identity?.Name ?? string.Empty
+            : fullName;
+        _isResident = user.FindFirst(ClaimTypes.Role)?.Value == "CU_DAN";
     }
-
-    private async Task LoadFinanceAsync(AppDbContext db)
-    {
-        var now = DateTime.Now;
-        var periods = await db.BillingPeriods.AsNoTracking().ToListAsync();
-        var periodLookup = periods
-            .GroupBy(p => p.Year * 12 + p.Month)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.Id).First());
-
-        var dueByPeriod = await db.Receivables.AsNoTracking()
-            .GroupBy(r => r.BillingPeriodItem.BillingPeriodId)
-            .Select(g => new { Id = g.Key, Total = g.Sum(x => x.Amount) })
-            .ToDictionaryAsync(x => x.Id, x => x.Total);
-
-        var paidByPeriod = await db.Payments.AsNoTracking()
-            .GroupBy(p => p.BillingPeriodId)
-            .Select(g => new { Id = g.Key, Total = g.Sum(x => x.Amount) })
-            .ToDictionaryAsync(x => x.Id, x => x.Total);
-
-        var currentKey = now.Year * 12 + now.Month;
-        if (!periodLookup.TryGetValue(currentKey, out var activePeriod))
-        {
-            activePeriod = periods
-                .OrderByDescending(p => p.Year * 12 + p.Month)
-                .ThenByDescending(p => p.Id)
-                .FirstOrDefault();
-        }
-
-        if (activePeriod is not null)
-        {
-            var dueRows = await db.Receivables.AsNoTracking()
-                .Where(r => r.BillingPeriodItem.BillingPeriodId == activePeriod.Id)
-                .Select(r => new { r.HouseholdId, r.Amount })
-                .ToListAsync();
-
-            var paymentRows = await db.Payments.AsNoTracking()
-                .Where(p => p.BillingPeriodId == activePeriod.Id)
-                .Select(p => new { p.HouseholdId, p.Amount })
-                .ToListAsync();
-
-            _planAmount = dueRows.Sum(r => r.Amount);
-            _collectedAmount = paymentRows.Sum(p => p.Amount);
-            _remainingAmount = Math.Max(_planAmount - _collectedAmount, 0);
-            _planRate = _planAmount > 0
-                ? (int)Math.Clamp(Math.Round(_collectedAmount / _planAmount * 100m), 0m, 100m)
-                : 0;
-
-            var dueByHousehold = dueRows
-                .GroupBy(r => r.HouseholdId)
-                .ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
-            var paidByHousehold = paymentRows
-                .GroupBy(p => p.HouseholdId)
-                .ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
-
-            _totalHouseholds = dueByHousehold.Count;
-            _paidHouseholds = dueByHousehold.Count(kv =>
-                paidByHousehold.GetValueOrDefault(kv.Key) >= kv.Value);
-            _activePeriodLabel = $"{activePeriod.Month}/{activePeriod.Year}";
-        }
-
-        var labels = new List<string>();
-        var paid = new List<decimal>();
-        var unpaid = new List<decimal>();
-
-        for (var i = 5; i >= 0; i--)
-        {
-            var month = new DateTime(now.Year, now.Month, 1).AddMonths(-i);
-            labels.Add($"T{month.Month}");
-
-            var key = month.Year * 12 + month.Month;
-            var due = periodLookup.TryGetValue(key, out var period)
-                ? dueByPeriod.GetValueOrDefault(period.Id)
-                : 0m;
-            var collected = periodLookup.TryGetValue(key, out var paidPeriod)
-                ? paidByPeriod.GetValueOrDefault(paidPeriod.Id)
-                : 0m;
-
-            paid.Add(Math.Round(collected / 1_000_000m, 1));
-            unpaid.Add(Math.Round(Math.Max(due - collected, 0) / 1_000_000m, 1));
-        }
-
-        _chartJson = JsonSerializer.Serialize(new
-        {
-            labels,
-            paid,
-            unpaid
-        });
-    }
-
-    private async Task LoadRecentActivitiesAsync(AppDbContext db)
-    {
-        var logs = await db.AuditLogs.AsNoTracking()
-            .OrderByDescending(l => l.OccurredAt)
-            .Take(3)
-            .ToListAsync();
-
-        if (logs.Count == 0)
-            return;
-
-        var userIds = logs.Where(l => l.UserId.HasValue).Select(l => l.UserId!.Value).Distinct().ToList();
-        var roles = await db.Users.AsNoTracking()
-            .Where(u => userIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.Role);
-
-        var labels = AuditActionLabels.All.ToDictionary(x => x.Action, x => x.Label);
-
-        foreach (var log in logs)
-        {
-            var title = labels.TryGetValue(log.Action, out var label) ? label : log.Action.ToString();
-            var roleLabel = log.UserId.HasValue && roles.TryGetValue(log.UserId.Value, out var role)
-                ? DashboardLayout.RoleLabel(role.ToString())
-                : (string.IsNullOrWhiteSpace(log.Username) ? "Hệ thống" : log.Username);
-
-            _recentActivities.Add(new RecentActivity(
-                title,
-                $"{log.OccurredAt.ToLocalTime():HH:mm · dd/MM} · {roleLabel}",
-                IconFor(log.Action)));
-        }
-    }
-
-    private static string IconFor(AuditAction action) => action switch
-    {
-        AuditAction.RecordPayment => "/images/svg/dollar.svg",
-        AuditAction.CreateBillingPeriod => "/images/svg/calendar.svg",
-        AuditAction.RecordResidentChange => "/images/svg/people.svg",
-        AuditAction.ApproveAccount or AuditAction.CreateAccount
-            or AuditAction.GrantRole or AuditAction.RevokeRole => "/images/svg/person.svg",
-        AuditAction.CreateApartmentProfile or AuditAction.UpdateApartmentProfile
-            or AuditAction.UpdateApartmentStatus => "/images/svg/home.svg",
-        AuditAction.CreateFeeItem or AuditAction.ChangeRate => "/images/svg/tag.svg",
-        AuditAction.ExportReport => "/images/svg/bar-chart.svg",
-        _ => "/images/svg/pulse.svg"
-    };
-
-    private static string FormatMillion(decimal value) =>
-        $"{Math.Round(value / 1_000_000m, 1).ToString("N1", Vi)} triệu đ";
-
-    private static string FormatCurrency(decimal value) =>
-        $"{value.ToString("N0", Vi)} đ";
-
-    private int _occupancyRate => _totalApartments > 0
-        ? (int)Math.Round(_occupiedApartments * 100m / _totalApartments)
-        : 0;
-
-    private sealed record RecentActivity(string Title, string Meta, string Icon);
 }
