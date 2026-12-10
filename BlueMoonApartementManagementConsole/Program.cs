@@ -34,6 +34,7 @@ builder.Services.AddOptions<LoginLockoutOptions>()
     .ValidateOnStart();
 builder.Services.AddScoped<IAccountManagementService, AccountManagementService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IBuildingRepository, BuildingRepository>();
 builder.Services.AddScoped<IBuildingService, BuildingService>();
 builder.Services.AddScoped<IApartmentProfileService, ApartmentProfileService>();
 builder.Services.AddScoped<IResidentListRepository, ResidentListRepository>();
