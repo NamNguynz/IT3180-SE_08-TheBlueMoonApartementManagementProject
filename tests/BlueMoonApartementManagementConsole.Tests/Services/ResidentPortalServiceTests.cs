@@ -246,6 +246,90 @@ public class ResidentPortalServiceTests
         Assert.Contains(_audit.Entries, e => e.Action == AuditAction.RejectResidentClaim);
     }
 
+    // ===== Tự khai báo nhân khẩu mới =====
+
+    private static SubmitNewResidentClaimRequest NewResidentClaim(
+        string name = "Nguyễn Văn Mới", int day = 5, ResidentRelationship relationship = ResidentRelationship.Con) => new()
+    {
+        HouseholdNumber = "HK-0001",
+        FullName = name,
+        DateOfBirth = new DateTimeOffset(1995, 3, day, 0, 0, 0, TimeSpan.Zero),
+        Gender = "Nam",
+        Relationship = relationship
+    };
+
+    [Fact]
+    public async Task SubmitNewResidentClaim_CreatesPendingClaim()
+    {
+        var result = await _service.SubmitNewResidentClaimAsync(5, "cudan", NewResidentClaim());
+
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        var claim = Assert.Single(_repo.Claims);
+        Assert.Equal(ResidentClaimKind.TaoMoi, claim.Kind);
+        Assert.Equal(ResidentClaimStatus.ChoDuyet, claim.Status);
+        Assert.Equal(_household.Id, claim.HouseholdId);
+        Assert.Equal("Nam", claim.ProposedGender);
+        Assert.Equal(ResidentRelationship.Con, claim.ProposedRelationship);
+        Assert.Equal(TimeSpan.Zero, claim.ProposedDateOfBirth.Offset);
+        Assert.Contains(_audit.Entries, e => e.Action == AuditAction.SubmitResidentClaim);
+    }
+
+    [Fact]
+    public async Task SubmitNewResidentClaim_DuplicateNameAndBirthDate_IsRejected()
+    {
+        var result = await _service.SubmitNewResidentClaimAsync(5, "cudan",
+            NewResidentClaim(name: "Nguyễn Văn Chủ") with { DateOfBirth = _head.DateOfBirth });
+
+        Assert.Equal(ProfileStatus.Conflict, result.Status);
+        Assert.Empty(_repo.Claims);
+    }
+
+    [Fact]
+    public async Task SubmitNewResidentClaim_ChuHoWhenHouseholdAlreadyHasHead_IsRejected()
+    {
+        var result = await _service.SubmitNewResidentClaimAsync(5, "cudan",
+            NewResidentClaim(relationship: ResidentRelationship.ChuHo));
+
+        Assert.Equal(ProfileStatus.Conflict, result.Status);
+        Assert.Empty(_repo.Claims);
+    }
+
+    [Fact]
+    public async Task SubmitNewResidentClaim_UnknownHousehold_IsRejected()
+    {
+        var result = await _service.SubmitNewResidentClaimAsync(5, "cudan",
+            NewResidentClaim() with { HouseholdNumber = "KHÔNG-CÓ" });
+
+        Assert.Equal(ProfileStatus.Invalid, result.Status);
+        Assert.Empty(_repo.Claims);
+    }
+
+    [Fact]
+    public async Task ApproveNewResidentClaim_CreatesResidentLinkedToAccount()
+    {
+        var claim = new ResidentClaimEntity
+        {
+            Id = 20, UserId = 5, User = new AppUserEntity { Id = 5, Username = "cudan" },
+            HouseholdId = _household.Id, Household = _household,
+            Kind = ResidentClaimKind.TaoMoi, Status = ResidentClaimStatus.ChoDuyet,
+            ProposedFullName = "Nguyễn Văn Mới",
+            ProposedDateOfBirth = new DateTimeOffset(1995, 3, 5, 0, 0, 0, TimeSpan.Zero),
+            ProposedGender = "Nam", ProposedRelationship = ResidentRelationship.Con,
+            CreatedAt = _clock.GetUtcNow()
+        };
+        _repo.Claims.Add(claim);
+
+        var result = await _service.ApproveAsync(1, "admin", claim.Id, new ReviewResidentClaimRequest());
+
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        Assert.Equal(ResidentClaimStatus.ChapNhan, claim.Status);
+        var created = Assert.Single(_household.Residents, r => r.FullName == "Nguyễn Văn Mới");
+        Assert.Equal(5, created.UserId);
+        Assert.Equal(ResidentRelationship.Con, created.Relationship);
+        Assert.Equal(ResidenceStatus.ThuongTru, created.ResidenceStatus);
+        Assert.Contains(_audit.Entries, e => e.Action == AuditAction.ApproveResidentClaim);
+    }
+
     private sealed class FakeResidentPortalRepository : IResidentPortalRepository
     {
         private int _nextClaimId = 1;
@@ -272,7 +356,9 @@ public class ResidentPortalServiceTests
         public Task AddClaimAsync(ResidentClaimEntity claim, CancellationToken ct = default)
         {
             claim.Id = _nextClaimId++;
-            claim.Resident = Residents.First(r => r.Id == claim.ResidentId);
+            if (claim.ResidentId is int residentId)
+                claim.Resident = Residents.First(r => r.Id == residentId);
+            claim.Household ??= Households.FirstOrDefault(h => h.Id == claim.HouseholdId);
             claim.User = new AppUserEntity { Id = claim.UserId, Username = "cudan" };
             Claims.Add(claim);
             return Task.CompletedTask;

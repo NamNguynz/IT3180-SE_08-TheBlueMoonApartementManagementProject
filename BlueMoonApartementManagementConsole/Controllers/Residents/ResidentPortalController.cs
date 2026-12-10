@@ -29,6 +29,11 @@ public sealed class ResidentPortalController(IResidentPortalService portal) : Co
         [FromBody] SubmitResidentClaimRequest request, CancellationToken ct) =>
         ToResult(await portal.SubmitLinkClaimAsync(UserId, ActorName, request, ct));
 
+    [HttpPost("yeu-cau-ho-so-moi")]
+    public async Task<IActionResult> SubmitNewResidentClaim(
+        [FromBody] SubmitNewResidentClaimRequest request, CancellationToken ct) =>
+        ToResult(await portal.SubmitNewResidentClaimAsync(UserId, ActorName, request, ct));
+
     [HttpGet("yeu-cau")]
     public async Task<ActionResult<IReadOnlyList<ResidentClaimResponse>>> GetMyClaims(CancellationToken ct) =>
         Ok(await portal.GetMyClaimsAsync(UserId, ct));

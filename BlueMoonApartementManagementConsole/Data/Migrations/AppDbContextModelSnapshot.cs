@@ -779,6 +779,9 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("HouseholdId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -796,7 +799,13 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<int>("ResidentId")
+                    b.Property<string>("ProposedGender")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ProposedRelationship")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ResidentId")
                         .HasColumnType("integer");
 
                     b.Property<string>("ReviewNote")
@@ -818,6 +827,8 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId");
 
                     b.HasIndex("ResidentId");
 
@@ -1196,11 +1207,15 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ResidentClaimEntity", b =>
                 {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.HouseholdEntity", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ResidentEntity", "Resident")
                         .WithMany()
                         .HasForeignKey("ResidentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "ReviewedBy")
                         .WithMany()
@@ -1212,6 +1227,8 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Household");
 
                     b.Navigation("Resident");
 

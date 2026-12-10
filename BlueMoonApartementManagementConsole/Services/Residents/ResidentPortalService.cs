@@ -98,6 +98,67 @@ public sealed class ResidentPortalService(
         return new(ProfileStatus.Success, Map(saved ?? claim));
     }
 
+    public async Task<ProfileOperationResult<ResidentClaimResponse>> SubmitNewResidentClaimAsync(
+        int userId, string actorName, SubmitNewResidentClaimRequest request, CancellationToken ct = default)
+    {
+        var householdNumber = request.HouseholdNumber?.Trim() ?? string.Empty;
+        var fullName = request.FullName?.Trim() ?? string.Empty;
+        var gender = request.Gender?.Trim() ?? string.Empty;
+
+        if (householdNumber.Length == 0)
+            return Invalid("Số hộ khẩu là bắt buộc.");
+        if (fullName.Length == 0)
+            return Invalid("Họ tên là bắt buộc.");
+        if (request.DateOfBirth == default)
+            return Invalid("Ngày sinh là bắt buộc.");
+        if (gender.Length == 0)
+            return Invalid("Giới tính là bắt buộc.");
+
+        if (await repo.UserHasResidentAsync(userId, ct))
+            return Conflict("Tài khoản đã được liên kết với một nhân khẩu.");
+        if (await repo.HasPendingClaimAsync(userId, ct))
+            return Conflict("Bạn đã có yêu cầu đang chờ duyệt.");
+
+        var household = await repo.GetHouseholdByNumberAsync(householdNumber, ct);
+        if (household is null)
+            return Invalid("Số hộ khẩu không tồn tại.");
+
+        var dateOfBirth = VietnamDate(request.DateOfBirth);
+        if (household.Residents.Any(r =>
+                r.ResidenceStatus != ResidenceStatus.DaChuyenDi
+                && string.Equals(r.FullName.Trim(), fullName, StringComparison.OrdinalIgnoreCase)
+                && VietnamDate(r.DateOfBirth) == dateOfBirth))
+            return Conflict("Hộ đã có nhân khẩu trùng họ tên và ngày sinh.");
+
+        var relationship = request.Relationship ?? ResidentRelationship.Khac;
+        if (relationship == ResidentRelationship.ChuHo
+            && household.Residents.Any(r => r.Relationship == ResidentRelationship.ChuHo
+                                            && r.ResidenceStatus != ResidenceStatus.DaChuyenDi))
+            return Conflict("Hộ đã có chủ hộ; hãy chọn quan hệ khác.");
+
+        var claim = new ResidentClaimEntity
+        {
+            UserId = userId,
+            HouseholdId = household.Id,
+            Kind = ResidentClaimKind.TaoMoi,
+            Status = ResidentClaimStatus.ChoDuyet,
+            ProposedFullName = fullName,
+            ProposedDateOfBirth = new DateTimeOffset(dateOfBirth.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+            ProposedGender = gender,
+            ProposedRelationship = relationship,
+            Note = Normalize(request.Note),
+            CreatedAt = clock.GetUtcNow()
+        };
+        await repo.AddClaimAsync(claim, ct);
+        await repo.SaveChangesAsync(ct);
+
+        await audit.LogAsync(AuditAction.SubmitResidentClaim, actorName, userId, claim.Id.ToString(),
+            $"Gửi yêu cầu khai báo nhân khẩu mới tại hộ {householdNumber}", ct);
+
+        var saved = await repo.GetClaimByIdAsync(claim.Id, ct);
+        return new(ProfileStatus.Success, Map(saved ?? claim));
+    }
+
     public async Task<IReadOnlyList<ResidentClaimResponse>> GetMyClaimsAsync(
         int userId, CancellationToken ct = default) =>
         (await repo.GetClaimsByUserAsync(userId, ct)).Select(Map).ToList();
@@ -113,18 +174,50 @@ public sealed class ResidentPortalService(
         var invalid = ValidatePending(claim);
         if (invalid is not null)
             return invalid;
+
         if (await repo.UserHasResidentAsync(claim!.UserId, ct))
             return Conflict("Tài khoản đã được liên kết với nhân khẩu khác.");
 
-        claim.Resident.UserId = claim.UserId;
+        if (claim.Kind == ResidentClaimKind.TaoMoi)
+        {
+            var household = claim.Household;
+            if (household is null)
+                return Invalid("Hộ gia đình của yêu cầu không còn tồn tại.");
+
+            var relationship = claim.ProposedRelationship ?? ResidentRelationship.Khac;
+            if (relationship == ResidentRelationship.ChuHo
+                && household.Residents.Any(r => r.Relationship == ResidentRelationship.ChuHo
+                                                && r.ResidenceStatus != ResidenceStatus.DaChuyenDi))
+                return Conflict("Hộ đã có chủ hộ; không thể thêm chủ hộ thứ hai.");
+
+            var resident = new ResidentEntity
+            {
+                HouseholdId = household.Id,
+                FullName = claim.ProposedFullName,
+                DateOfBirth = claim.ProposedDateOfBirth,
+                Gender = claim.ProposedGender ?? "Khác",
+                Relationship = relationship,
+                ResidenceStatus = ResidenceStatus.ThuongTru,
+                UserId = claim.UserId
+            };
+            household.Residents.Add(resident);
+            claim.Resident = resident;
+        }
+        else
+        {
+            claim.Resident!.UserId = claim.UserId;
+        }
+
         claim.Status = ResidentClaimStatus.ChapNhan;
         claim.ReviewedById = actorId;
         claim.ReviewedAt = clock.GetUtcNow();
         claim.ReviewNote = Normalize(request.Note);
         await repo.SaveChangesAsync(ct);
 
-        await audit.LogAsync(AuditAction.ApproveResidentClaim, actorName, actorId, claim.Id.ToString(),
-            $"Duyệt liên kết tài khoản {claim.User.Username} với nhân khẩu #{claim.ResidentId}", ct);
+        var detail = claim.Kind == ResidentClaimKind.TaoMoi
+            ? $"Duyệt tạo hồ sơ nhân khẩu cho tài khoản {claim.User.Username} tại hộ {claim.Household?.HouseholdNumber}"
+            : $"Duyệt liên kết tài khoản {claim.User.Username} với nhân khẩu #{claim.ResidentId}";
+        await audit.LogAsync(AuditAction.ApproveResidentClaim, actorName, actorId, claim.Id.ToString(), detail, ct);
 
         return new(ProfileStatus.Success, Map(claim));
     }
@@ -144,7 +237,9 @@ public sealed class ResidentPortalService(
         await repo.SaveChangesAsync(ct);
 
         await audit.LogAsync(AuditAction.RejectResidentClaim, actorName, actorId, claim.Id.ToString(),
-            $"Từ chối liên kết tài khoản {claim.User.Username} với nhân khẩu #{claim.ResidentId}", ct);
+            claim.Kind == ResidentClaimKind.TaoMoi
+                ? $"Từ chối khai báo nhân khẩu mới của tài khoản {claim.User.Username} tại hộ {claim.Household?.HouseholdNumber}"
+                : $"Từ chối liên kết tài khoản {claim.User.Username} với nhân khẩu #{claim.ResidentId}", ct);
 
         return new(ProfileStatus.Success, Map(claim));
     }
@@ -155,7 +250,7 @@ public sealed class ResidentPortalService(
             return new(ProfileStatus.NotFound, Message: "Không tìm thấy yêu cầu.");
         if (claim.Status != ResidentClaimStatus.ChoDuyet)
             return new(ProfileStatus.Conflict, Message: "Yêu cầu đã được xử lý.");
-        if (claim.Resident.UserId is not null)
+        if (claim.Kind == ResidentClaimKind.LienKet && claim.Resident?.UserId is not null)
             return new(ProfileStatus.Conflict, Message: "Nhân khẩu đã được liên kết với tài khoản khác.");
         return null;
     }
@@ -165,7 +260,7 @@ public sealed class ResidentPortalService(
             claim.User?.Username ?? string.Empty,
             claim.Kind,
             claim.Status,
-            claim.Resident?.Household?.HouseholdNumber ?? string.Empty,
+            claim.Resident?.Household?.HouseholdNumber ?? claim.Household?.HouseholdNumber ?? string.Empty,
             claim.ProposedFullName,
             claim.ProposedDateOfBirth,
             claim.CreatedAt,
