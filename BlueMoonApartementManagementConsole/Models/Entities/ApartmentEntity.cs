@@ -1,52 +1,8 @@
 namespace BlueMoonApartementManagementConsole.Models.Entities;
 
-/// <summary>
-/// Loại hình căn hộ (PBI-002, LOG-008: căn hộ cơ bản / penthouse / kiot, dùng cho tra cứu và đơn giá riêng).
-/// Lưu trong DB dạng chuỗi; thêm giá trị mới thì sửa cả check constraint ck_apartments_type và ApartmentTypeLabels.
-/// </summary>
-public enum ApartmentType
-{
-    CanHo,
-    Kiot,
-    Penthouse
-}
 
-public enum ApartmentStatus
-{
-    DangChoThue,
-    DaChoThue,
-    DangSuaChua
-}
 
-/// <summary>
-/// Tình trạng cư trú hiện tại của nhân khẩu (PBI-007, LAW-004). Chỉ đổi qua ghi nhận biến động
-/// (ResidentChangeService), để mỗi lần đổi đều có một dòng lịch sử trong resident_changes.
-/// Lưu trong DB dạng chuỗi; thêm giá trị mới thì sửa cả check constraint ck_residents_residence_status
-/// và ResidentChangeLabels.
-/// </summary>
-public enum ResidenceStatus
-{
-    ThuongTru,
-    TamTru,
-    TamVang,
-    DaChuyenDi
-}
 
-/// <summary>
-/// Quan hệ của nhân khẩu với chủ hộ. Mỗi hộ có đúng một nhân khẩu là chủ hộ (ChuHo);
-/// lưu trong DB dạng chuỗi, thêm giá trị mới thì sửa cả check constraint và ResidentRelationshipLabels.
-/// </summary>
-public enum ResidentRelationship
-{
-    Khac,
-    ChuHo,
-    VoChong,
-    Con,
-    ChaMe,
-    AnhChiEm,
-    OngBa,
-    Chau
-}
 
 public class ApartmentEntity
 {

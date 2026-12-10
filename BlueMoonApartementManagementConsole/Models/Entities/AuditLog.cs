@@ -1,35 +1,5 @@
 namespace BlueMoonApartementManagementConsole.Models.Entities
 {
-    public enum AuditAction
-    {
-        LoginSuccess,
-        LoginFailed,
-        LoginLocked,
-        Logout,
-        Register,
-        ApproveAccount,
-        CreateAccount,
-        DisableAccount,
-        EnableAccount,
-        UnlockAccount,
-        ResetPassword,
-        ChangePassword,
-        GrantRole,
-        RevokeRole,
-        CreateApartmentProfile,
-        UpdateApartmentProfile,
-        UpdateApartmentStatus,
-        CreateHouseholdProfile,
-        UpdateHouseholdProfile,
-        RecordResidentChange,
-        CreateFeeItem,
-        ChangeRate,
-        CreateBillingPeriod,
-        RecordPayment,
-        RecordDebtReminder,
-        CreateBuilding,
-        ExportReport
-    }
 
     public class AuditLog
     {

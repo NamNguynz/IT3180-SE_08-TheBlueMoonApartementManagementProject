@@ -1,25 +1,6 @@
 namespace BlueMoonApartementManagementConsole.Models.Entities;
 
-/// <summary>
-/// Phương thức thanh toán (OBS-002): tiền mặt tại văn phòng BQT/Kế toán, hoặc chuyển khoản.
-/// Lưu trong DB dạng chuỗi; thêm giá trị mới thì sửa cả check constraint ck_payments_method và PaymentLabels.
-/// </summary>
-public enum PaymentMethod
-{
-    TienMat,
-    ChuyenKhoan
-}
 
-/// <summary>
-/// Trạng thái thanh toán của một hộ trong một kỳ thu. Không lưu trong DB mà tính lại mỗi lần đọc
-/// từ số phải thu và tổng các lần nộp, nên không thể lệch với các lần nộp thực tế (AC-018, AC-020).
-/// </summary>
-public enum PaymentStatus
-{
-    ChuaNop,
-    NopMotPhan,
-    DaNopDu
-}
 
 /// <summary>
 /// Một lần nộp tiền đã được Kế toán xác nhận (PBI-016, US-016). Các khoản bắt buộc của hộ trong kỳ đã gom

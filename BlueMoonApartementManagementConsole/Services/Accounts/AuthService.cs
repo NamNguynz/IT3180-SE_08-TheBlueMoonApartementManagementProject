@@ -7,30 +7,9 @@ using Microsoft.Extensions.Options;
 
 namespace BlueMoonApartementManagementConsole.Services
 {
-    public enum LoginStatus { Success, InvalidCredentials, Locked, PendingApproval }
-    public enum RegisterStatus 
-    {
-        Success,
-        UsernameTaken,
-        InvalidUsername,
-        InvalidFullName,
-        InvalidPassword,
-        InvalidRole
-    }
-    public enum ApproveStatus { Success, NotAuthorized, NotFound, NotPending }
 
     public record LoginResult(LoginStatus Status, AppUserEntity? User = null);
     public record RegisterResult(RegisterStatus Status, AppUserEntity? User = null);
-
-    public interface IAuthService
-    {
-        Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken ct = default);
-        Task<RegisterResult> RegisterAsync(RegisterRequest request, CancellationToken ct = default);
-        Task<IReadOnlyList<AppUserEntity>> GetPendingAsync(CancellationToken ct = default);
-        Task<ApproveStatus> ApproveAsync(int approverId, int userId, CancellationToken ct = default);
-
-        string HashPassword(AppUserEntity user, string password);
-    }
 
     public class AuthService(
         IAppUserRepo users,

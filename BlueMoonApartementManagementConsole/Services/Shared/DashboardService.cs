@@ -7,11 +7,6 @@ namespace BlueMoonApartementManagementConsole.Services;
 
 public sealed record OverviewStatsResponse(int BuildingCount, int ApartmentCount);
 
-public interface IDashboardService
-{
-    Task<OverviewStatsResponse> GetOverviewAsync(CancellationToken ct = default);
-    Task<DashboardResponse> GetHomeAsync(CancellationToken ct = default);
-}
 
 public sealed class DashboardService(IDashboardRepository dashboard, TimeProvider clock) : IDashboardService
 {

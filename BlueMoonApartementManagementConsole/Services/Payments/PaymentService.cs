@@ -7,16 +7,6 @@ using BlueMoonApartementManagementConsole.Repositories;
 
 namespace BlueMoonApartementManagementConsole.Services;
 
-public interface IPaymentService
-{
-    Task<PeriodCollectionResponse?> GetPeriodAsync(int periodId, CancellationToken ct = default);
-    Task<HouseholdPaymentDetailResponse?> GetHouseholdAsync(int periodId, int householdId, CancellationToken ct = default);
-    Task<FeeItemOperationResult<RecordPaymentResponse>> RecordAsync(
-        int actorId, string actorName, RecordPaymentRequest request, PaymentProofUpload? proof, CancellationToken ct = default);
-
-    /// <summary>Mở ảnh minh chứng của một lần nộp để controller trả về cho người dùng có quyền tài chính.</summary>
-    Task<(Stream Stream, string ContentType)?> GetProofAsync(int paymentId, CancellationToken ct = default);
-}
 
 /// <summary>
 /// Ghi nhận thu tiền thực tế, hỗ trợ nộp một phần (PBI-016, US-016, AC-018 – AC-020, OBS-002, OBS-003).

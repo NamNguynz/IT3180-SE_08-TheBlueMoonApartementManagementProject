@@ -205,13 +205,6 @@ public sealed record ResidentProfileResponse(
     ResidenceStatus ResidenceStatus,
     ResidentRelationship Relationship = ResidentRelationship.Khac);
 
-public enum ProfileStatus
-{
-    Success,
-    NotFound,
-    Conflict,
-    Invalid
-}
 
 public sealed record ProfileOperationResult<T>(
     ProfileStatus Status,

@@ -2,14 +2,6 @@ using BlueMoonApartementManagementConsole.Models.Entities;
 
 namespace BlueMoonApartementManagementConsole.Models.DTOs;
 
-/// <summary>Kỳ con dùng để tổng hợp tiền thực thu theo ngày xác nhận thu.</summary>
-public enum ReportPeriodKind
-{
-    Tuan,
-    Thang,
-    Quy,
-    Nam
-}
 
 /// <summary>
 /// Bộ lọc báo cáo thu và công nợ. Bắt buộc chọn một kỳ thu vì phải thu được gắn với kỳ.

@@ -1,15 +1,6 @@
 namespace BlueMoonApartementManagementConsole.Models.Entities;
 
-public enum FeeType { BatBuoc, TuNguyen, BaoTriRieng }
-public enum FeeScope { Chung, ChiDinh }
-public enum FeeCycle { MotLan, Thang, Nam }
-public enum CalculationBasis { DienTich, NhanKhau, Ho, CoDinh }
 
-/// <summary>
-/// Cách đặt đơn giá cho một khoản thu: Chung là một giá cho mọi loại căn hộ,
-/// TheoLoai là ba giá riêng theo ApartmentType (chỉ dùng với cơ sở tính DienTich).
-/// </summary>
-public enum RateMode { Chung, TheoLoai }
 
 public class FeeItemEntity
 {
