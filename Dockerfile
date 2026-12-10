@@ -26,6 +26,11 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 
 WORKDIR /app
 
+# Npgsql cần thư viện GSSAPI/Kerberos của hệ điều hành; image aspnet mặc định không có.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /app/publish .
 
 # Render uses PORT (normally 10000)
