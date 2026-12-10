@@ -18,6 +18,9 @@ public interface IResidentPortalRepository
     Task<ResidentClaimEntity?> GetClaimByIdAsync(int id, CancellationToken ct = default);
     Task<List<ResidentClaimEntity>> GetClaimsByUserAsync(int userId, CancellationToken ct = default);
     Task<List<ResidentClaimEntity>> GetPendingClaimsAsync(CancellationToken ct = default);
+    Task<int?> GetHouseholdIdByUserIdAsync(int userId, CancellationToken ct = default);
+    Task<List<ReceivableEntity>> GetReceivablesByHouseholdAsync(int householdId, CancellationToken ct = default);
+    Task<List<PaymentEntity>> GetPaymentsByHouseholdAsync(int householdId, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);
 }
 
@@ -76,4 +79,24 @@ public sealed class ResidentPortalRepository(AppDbContext db) : IResidentPortalR
             .ToListAsync(ct);
 
     public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
+
+    public Task<int?> GetHouseholdIdByUserIdAsync(int userId, CancellationToken ct = default) =>
+        db.Residents.Where(r => r.UserId == userId).Select(r => (int?)r.HouseholdId).FirstOrDefaultAsync(ct);
+
+    public Task<List<ReceivableEntity>> GetReceivablesByHouseholdAsync(
+        int householdId, CancellationToken ct = default) =>
+        db.Receivables.AsNoTracking()
+            .Include(r => r.BillingPeriodItem).ThenInclude(i => i.FeeItem)
+            .Include(r => r.BillingPeriodItem).ThenInclude(i => i.BillingPeriod)
+            .Where(r => r.HouseholdId == householdId)
+            .ToListAsync(ct);
+
+    public Task<List<PaymentEntity>> GetPaymentsByHouseholdAsync(
+        int householdId, CancellationToken ct = default) =>
+        db.Payments.AsNoTracking()
+            .Include(p => p.BillingPeriod)
+            .Where(p => p.HouseholdId == householdId)
+            .OrderByDescending(p => p.RecordedAt)
+            .ThenByDescending(p => p.Id)
+            .ToListAsync(ct);
 }

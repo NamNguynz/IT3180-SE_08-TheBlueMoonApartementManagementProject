@@ -24,6 +24,14 @@
                 aria-selected="false" aria-controls="rpTabClaims" data-rp-tab="rpTabClaims">
             Yêu cầu liên kết
         </button>
+        <button type="button" class="tab-button" role="tab" id="rpTabDuesBtn"
+                aria-selected="false" aria-controls="rpTabDues" data-rp-tab="rpTabDues">
+            Khoản cần đóng
+        </button>
+        <button type="button" class="tab-button" role="tab" id="rpTabPaymentsBtn"
+                aria-selected="false" aria-controls="rpTabPayments" data-rp-tab="rpTabPayments">
+            Lịch sử thanh toán
+        </button>
     </div>
 
     <div id="rpTabHousehold" class="tab-panel is-active" role="tabpanel" aria-labelledby="rpTabHouseholdBtn">
@@ -130,6 +138,32 @@
         </section>
     </div>
 
+    <div id="rpTabDues" class="tab-panel" role="tabpanel" aria-labelledby="rpTabDuesBtn">
+        <div id="rpDuesList"></div>
+        <p id="rpDuesEmpty" class="muted" hidden>Chưa có khoản nào cần đóng.</p>
+    </div>
+
+    <div id="rpTabPayments" class="tab-panel" role="tabpanel" aria-labelledby="rpTabPaymentsBtn">
+        <div class="card-box">
+            <div class="fee-table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Kỳ</th>
+                            <th>Số tiền</th>
+                            <th>Ngày nộp</th>
+                            <th>Xác nhận lúc</th>
+                            <th>Phương thức</th>
+                            <th>Nội dung</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rpPaymentList"></tbody>
+                </table>
+            </div>
+            <p id="rpPaymentEmpty" class="muted" hidden>Chưa có lần nộp nào được ghi nhận.</p>
+        </div>
+    </div>
+
     <datalist id="rpRelationshipLabels">
         @foreach (var (relationship, label) in ResidentRelationshipLabels.All)
         {
@@ -146,5 +180,17 @@
         <option value="ChoDuyet">Chờ duyệt</option>
         <option value="ChapNhan">Đã chấp nhận</option>
         <option value="TuChoi">Bị từ chối</option>
+    </datalist>
+    <datalist id="rpPaymentMethodLabels">
+        @foreach (var (method, label) in PaymentLabels.Methods)
+        {
+            <option value="@method">@label</option>
+        }
+    </datalist>
+    <datalist id="rpPaymentStatusLabels">
+        @foreach (var (status, label) in PaymentLabels.Statuses)
+        {
+            <option value="@status">@label</option>
+        }
     </datalist>
 </section>

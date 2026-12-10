@@ -38,6 +38,14 @@ public sealed class ResidentPortalController(IResidentPortalService portal) : Co
     public async Task<ActionResult<IReadOnlyList<ResidentClaimResponse>>> GetMyClaims(CancellationToken ct) =>
         Ok(await portal.GetMyClaimsAsync(UserId, ct));
 
+    [HttpGet("khoan-can-dong")]
+    public async Task<ActionResult<IReadOnlyList<ResidentDueResponse>>> GetMyDues(CancellationToken ct) =>
+        Ok(await portal.GetMyDuesAsync(UserId, ct));
+
+    [HttpGet("lich-su-thanh-toan")]
+    public async Task<ActionResult<IReadOnlyList<ResidentPaymentResponse>>> GetMyPaymentHistory(CancellationToken ct) =>
+        Ok(await portal.GetMyPaymentHistoryAsync(UserId, ct));
+
     private IActionResult ToResult(ProfileOperationResult<ResidentClaimResponse> result) =>
         result.Status switch
         {

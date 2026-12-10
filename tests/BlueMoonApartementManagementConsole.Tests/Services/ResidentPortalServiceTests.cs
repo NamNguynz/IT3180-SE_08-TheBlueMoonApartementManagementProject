@@ -38,13 +38,15 @@ public class ResidentPortalServiceTests
         {
             Id = 1, FullName = "Nguyễn Văn Chủ", Gender = "Nam", Relationship = ResidentRelationship.ChuHo,
             DateOfBirth = new DateTimeOffset(1980, 4, 20, 0, 0, 0, TimeSpan.Zero),
-            IdentityNumber = "001234567890", ResidenceStatus = ResidenceStatus.ThuongTru, Household = _household
+            IdentityNumber = "001234567890", ResidenceStatus = ResidenceStatus.ThuongTru,
+            Household = _household, HouseholdId = _household.Id
         };
         _child = new ResidentEntity
         {
             Id = 2, FullName = "Nguyễn Thị Con", Gender = "Nữ", Relationship = ResidentRelationship.Con,
             DateOfBirth = new DateTimeOffset(2010, 6, 15, 0, 0, 0, TimeSpan.Zero),
-            IdentityNumber = "001234567777", ResidenceStatus = ResidenceStatus.ThuongTru, Household = _household
+            IdentityNumber = "001234567777", ResidenceStatus = ResidenceStatus.ThuongTru,
+            Household = _household, HouseholdId = _household.Id
         };
         _household.Residents.Add(_head);
         _household.Residents.Add(_child);
@@ -63,7 +65,8 @@ public class ResidentPortalServiceTests
         {
             Id = 3, FullName = "Trần Văn Khác", Gender = "Nam", Relationship = ResidentRelationship.ChuHo,
             DateOfBirth = new DateTimeOffset(1975, 1, 1, 0, 0, 0, TimeSpan.Zero),
-            ResidenceStatus = ResidenceStatus.ThuongTru, Household = otherHousehold
+            ResidenceStatus = ResidenceStatus.ThuongTru, Household = otherHousehold,
+            HouseholdId = otherHousehold.Id
         };
         otherHousehold.Residents.Add(otherHead);
         _repo.Households.Add(otherHousehold);
@@ -330,12 +333,86 @@ public class ResidentPortalServiceTests
         Assert.Contains(_audit.Entries, e => e.Action == AuditAction.ApproveResidentClaim);
     }
 
+    // ===== Khoản cần đóng & lịch sử thanh toán (PBI-017/018) =====
+
+    private void SeedBilling()
+    {
+        var period = new BillingPeriodEntity
+        {
+            Id = 1, Year = 2026, Month = 12,
+            ChargeDate = new DateOnly(2026, 12, 1), DueDate = new DateOnly(2026, 12, 15),
+            CreatedAt = _clock.GetUtcNow()
+        };
+        var fee = new FeeItemEntity
+        {
+            Id = 1, Code = "PHI_DV", Name = "Phí dịch vụ", CalculationBasis = CalculationBasis.DienTich
+        };
+        var item = new BillingPeriodItemEntity
+        {
+            Id = 1, BillingPeriodId = period.Id, BillingPeriod = period,
+            FeeItemId = fee.Id, FeeItem = fee, RateMode = RateMode.Chung, Rate = 7_000m
+        };
+        _repo.Receivables.Add(new ReceivableEntity
+        {
+            Id = 1, BillingPeriodItemId = item.Id, BillingPeriodItem = item,
+            HouseholdId = _household.Id, Quantity = 70m, Rate = 7_000m, Amount = 490_000m
+        });
+        _repo.Payments.Add(new PaymentEntity
+        {
+            Id = 1, BillingPeriodId = period.Id, BillingPeriod = period,
+            HouseholdId = _household.Id, Amount = 200_000m, Method = PaymentMethod.TienMat,
+            PaidAt = _clock.GetUtcNow(), RecordedAt = _clock.GetUtcNow()
+        });
+    }
+
+    [Fact]
+    public async Task GetMyDues_GroupsByPeriod_ComputesPaidAndRemaining()
+    {
+        _head.UserId = 5;
+        SeedBilling();
+
+        var due = Assert.Single(await _service.GetMyDuesAsync(5));
+
+        Assert.Equal(2026, due.Year);
+        Assert.Equal(12, due.Month);
+        Assert.Equal(490_000m, due.TotalDue);
+        Assert.Equal(200_000m, due.TotalPaid);
+        Assert.Equal(290_000m, due.Remaining);
+        Assert.Equal(PaymentStatus.NopMotPhan, due.Status);
+        var line = Assert.Single(due.Lines);
+        Assert.Equal("PHI_DV", line.Code);
+        Assert.Equal(70m, line.Quantity);
+    }
+
+    [Fact]
+    public async Task GetMyPaymentHistory_ReturnsPeriodAndMethod()
+    {
+        _head.UserId = 5;
+        SeedBilling();
+
+        var payment = Assert.Single(await _service.GetMyPaymentHistoryAsync(5));
+
+        Assert.Equal(2026, payment.Year);
+        Assert.Equal(12, payment.Month);
+        Assert.Equal(200_000m, payment.Amount);
+        Assert.Equal(PaymentMethod.TienMat, payment.Method);
+    }
+
+    [Fact]
+    public async Task DuesAndPayments_UnlinkedAccount_AreEmpty()
+    {
+        Assert.Empty(await _service.GetMyDuesAsync(99));
+        Assert.Empty(await _service.GetMyPaymentHistoryAsync(99));
+    }
+
     private sealed class FakeResidentPortalRepository : IResidentPortalRepository
     {
         private int _nextClaimId = 1;
         public List<ResidentEntity> Residents { get; } = [];
         public List<HouseholdEntity> Households { get; } = [];
         public List<ResidentClaimEntity> Claims { get; } = [];
+        public List<ReceivableEntity> Receivables { get; } = [];
+        public List<PaymentEntity> Payments { get; } = [];
         public int SaveCount { get; private set; }
 
         public Task<ResidentEntity?> GetResidentByUserIdAsync(int userId, CancellationToken ct = default) =>
@@ -372,6 +449,19 @@ public class ResidentPortalServiceTests
 
         public Task<List<ResidentClaimEntity>> GetPendingClaimsAsync(CancellationToken ct = default) =>
             Task.FromResult(Claims.Where(c => c.Status == ResidentClaimStatus.ChoDuyet).ToList());
+
+        public Task<int?> GetHouseholdIdByUserIdAsync(int userId, CancellationToken ct = default) =>
+            Task.FromResult(Residents.Where(r => r.UserId == userId)
+                .Select(r => (int?)r.HouseholdId).FirstOrDefault());
+
+        public Task<List<ReceivableEntity>> GetReceivablesByHouseholdAsync(
+            int householdId, CancellationToken ct = default) =>
+            Task.FromResult(Receivables.Where(r => r.HouseholdId == householdId).ToList());
+
+        public Task<List<PaymentEntity>> GetPaymentsByHouseholdAsync(
+            int householdId, CancellationToken ct = default) =>
+            Task.FromResult(Payments.Where(p => p.HouseholdId == householdId)
+                .OrderByDescending(p => p.RecordedAt).ThenByDescending(p => p.Id).ToList());
 
         public Task SaveChangesAsync(CancellationToken ct = default)
         {
