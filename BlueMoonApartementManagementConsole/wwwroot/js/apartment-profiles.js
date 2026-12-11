@@ -75,7 +75,16 @@
         return `${fallback} (HTTP ${response.status}).`;
     };
 
-    const dateInputValue = (value) => value ? value.slice(0, 10) : '';
+    // Ngày thuần (ngày sinh, ngày cấp...) lưu dạng timestamp: đổi sang ngày Việt Nam trước khi hiển thị/nhập,
+    // không cắt chuỗi UTC vì dữ liệu có offset +07 sẽ lệch 1 ngày.
+    const dateInputValue = (value) => {
+        if (!value) return '';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).format(date);
+    };
     const dateTimeValue = (value) => value ? `${value}T00:00:00+07:00` : null;
 
     // Nhãn loại hình lấy từ các option của ô lọc (trang sinh ra từ ApartmentTypeLabels.cs)
