@@ -206,14 +206,13 @@ test('D9: thời gian hiện theo giờ Việt Nam, đủ ngày tháng năm gi�
     assert.match(times[1], /\.007$/);
 });
 
-test('J7 (ghi nhận, không đánh Fail): kiểu vi-VN đặt giờ trước ngày nên mili giây dính sau năm', async () => {
+test('J7: mili giây nằm sau giây, không dính sau năm', async () => {
     const page = await openAuditPage({
         total: 1,
         items: [{ id: 1, occurredAt: '2026-11-25T07:05:09.123Z', username: 'a', action: 'LoginFailed' }]
     });
 
-    // Ghi nhận hành vi hiện tại. Nếu sửa J7 (vd "25/11/2026 14:05:09.123") thì cập nhật test này.
-    assert.equal(page.byId('auditBody').children[0].children[0].textContent, '14:05:09 25/11/2026.123');
+    assert.equal(page.byId('auditBody').children[0].children[0].textContent, '25/11/2026 14:05:09.123');
 });
 
 test('D11 bước 3: cột Hành động hiện nhãn tiếng Việt lấy từ ô lọc; loại chưa có nhãn thì hiện tên gốc', async () => {

@@ -62,13 +62,16 @@
 
     const formatTime = (iso) => {
         const d = new Date(iso);
-        const text = d.toLocaleString('vi-VN', {
-            timeZone: 'Asia/Ho_Chi_Minh',
-            day: '2-digit', month: '2-digit', year: 'numeric',
-            hour: '2-digit', minute: '2-digit', second: '2-digit',
-            hour12: false
+        if (Number.isNaN(d.getTime())) return iso ?? '—';
+        const timeZone = 'Asia/Ho_Chi_Minh';
+        const date = d.toLocaleDateString('vi-VN', {
+            timeZone, day: '2-digit', month: '2-digit', year: 'numeric'
         });
-        return `${text}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+        const time = d.toLocaleTimeString('vi-VN', {
+            timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        // Kiểu vi-VN đặt giờ trước ngày, nên ghép riêng ngày và giờ để mili giây nằm sau giây (J7).
+        return `${date} ${time}.${String(d.getMilliseconds()).padStart(3, '0')}`;
     };
 
     const renderRow = (labels) => (log) => {
