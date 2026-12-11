@@ -2,6 +2,7 @@ using BlueMoonApartementManagementConsole.Data;
 using BlueMoonApartementManagementConsole.Data.Seed;
 using BlueMoonApartementManagementConsole.Infrastructure.FileStorage;
 using BlueMoonApartementManagementConsole.Infrastructure.Security;
+using BlueMoonApartementManagementConsole.Infrastructure.Validation;
 using BlueMoonApartementManagementConsole.Models;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
@@ -75,6 +76,23 @@ builder.Services.AddControllers(o =>
         o.Filters.Add<AntiforgeryValidationFilter>();
     })
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Lỗi kiểm tra dữ liệu trả {code, message} tiếng Việt, không lộ thông điệp mặc định tiếng Anh (issue #54).
+builder.Services.Configure<ApiBehaviorOptions>(o =>
+{
+    o.InvalidModelStateResponseFactory = context =>
+    {
+        var messages = context.ModelState
+            .Where(entry => entry.Value?.Errors.Count > 0)
+            .SelectMany(entry => entry.Value!.Errors.Select(error =>
+                ValidationMessages.Translate(entry.Key, error.ErrorMessage)))
+            .Distinct()
+            .ToList();
+
+        return new BadRequestObjectResult(
+            new ApiError("INVALID", messages.Count > 0 ? string.Join(" ", messages) : "Dữ liệu không hợp lệ."));
+    };
+});
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
