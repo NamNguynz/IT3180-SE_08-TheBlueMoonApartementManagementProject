@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
     const ROLE_LABEL = { BQT: 'Ban Quản Trị', KE_TOAN: 'Kế Toán', CU_DAN: 'Cư Dân' };
     const ENDPOINT = { disable: 'vo-hieu-hoa', enable: 'kich-hoat', unlock: 'mo-khoa', reset: 'cap-lai-mat-khau' };
 
@@ -48,7 +48,7 @@
         });
 
         if (res.status === 401) {
-            location.assign('/login');
+            window.redirectToLogin();
             return { ok: false, status: 401, data: null };
         }
 

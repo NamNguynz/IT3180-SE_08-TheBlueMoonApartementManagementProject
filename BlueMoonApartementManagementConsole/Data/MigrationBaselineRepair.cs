@@ -16,6 +16,10 @@ public static class MigrationBaselineRepair
 
     public static async Task ApplyAsync(AppDbContext db, ILogger logger, CancellationToken ct = default)
     {
+        // Database chưa tồn tại thì MigrateAsync (sau bước này) tự tạo; không được mở kết nối trước đó.
+        if (!await db.Database.CanConnectAsync(ct))
+            return;
+
         var historyExists = await db.Database
             .SqlQueryRaw<bool>("SELECT to_regclass('public.\"__EFMigrationsHistory\"') IS NOT NULL AS \"Value\"")
             .SingleAsync(ct);

@@ -36,7 +36,7 @@
             headers: { Accept: 'application/json' }
         });
         if (response.status === 401) {
-            location.assign('/login');
+            window.redirectToLogin();
             return { ok: false, status: 401, data: null };
         }
         let data = null;
@@ -294,7 +294,7 @@
                 headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
             });
             if (response.status === 401) {
-                location.assign('/login');
+                window.redirectToLogin();
                 return;
             }
             if (!response.ok) {

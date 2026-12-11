@@ -120,7 +120,7 @@
                 headers: { 'Accept': 'application/json' }
             });
             if (res.status === 401) {
-                location.assign('/login');
+                window.redirectToLogin();
                 return;
             }
             if (!res.ok) return;

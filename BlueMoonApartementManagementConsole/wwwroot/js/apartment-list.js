@@ -24,7 +24,7 @@
             headers: { Accept: 'application/json' }
         });
         if (res.status === 401) {
-            location.assign('/login');
+            window.redirectToLogin();
             return { ok: false, status: 401, data: null };
         }
         let data = null;
@@ -177,7 +177,9 @@
 
     const init = () => {
         const root = el(rootId);
-        if (!root) return;
+        // ApartmentProfilePage cũng có #apartmentList (danh sách bên trái), nhưng không có form lọc/alert
+        // của trang danh sách. Thiếu #apListFilter nghĩa là không phải trang này.
+        if (!root || !el('apListFilter')) return;
         if (root !== mountedRoot) {
             mountedRoot = root;
             buildingsLoadedFor = null;

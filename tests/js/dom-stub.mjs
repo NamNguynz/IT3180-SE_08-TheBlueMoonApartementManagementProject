@@ -156,7 +156,7 @@ export const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
  * rootId (tùy chọn): id của phần tử bao cả trang. Khi có rootId, phần tử chưa có cha được gắn vào root,
  * và id nào trang hỏi mà test không khai báo thì tạo tự động (test không kiểm các phần tử này).
  */
-export async function loadPage(scriptName, { elements, respond, rootId }) {
+export async function loadPage(scriptName, { elements, respond, rootId, pathname = '/' }) {
     const byId = new Map(elements.map((e) => [e.id, e]));
     const listeners = {};
     const requests = [];
@@ -205,6 +205,8 @@ export async function loadPage(scriptName, { elements, respond, rootId }) {
         disconnect() { }
     }
     const location = {
+        pathname,
+        search: '',
         assigned: [],
         assign(url) { this.assigned.push(url); }
     };
@@ -213,8 +215,13 @@ export async function loadPage(scriptName, { elements, respond, rootId }) {
         return respond(String(url), init);
     };
 
+    // Giống wwwroot/js/session.js: về /login nhưng giữ trang đang dở.
+    const redirectToLogin = () => {
+        location.assign('/login?ReturnUrl=' + encodeURIComponent(location.pathname + location.search));
+    };
+
     const context = vm.createContext({
-        document, window: {}, location, fetch, URLSearchParams, setTimeout, console, Option, MutationObserver
+        document, window: { redirectToLogin }, location, fetch, URLSearchParams, setTimeout, console, Option, MutationObserver
     });
     const source = readFileSync(path.join(JS_DIR, scriptName), 'utf8');
     vm.runInContext(source, context, { filename: scriptName });

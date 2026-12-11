@@ -18,11 +18,24 @@ public class AuditRepository(AppDbContext db) : IAuditRepository
     {
         var query = db.AuditLogs.AsNoTracking().AsQueryable();
 
-        if (q.From is { } from) query = query.Where(a => a.OccurredAt >= from);
-        if (q.To is { } to) query = query.Where(a => a.OccurredAt < to);
+        // Npgsql chỉ nhận DateTimeOffset offset 0 cho cột timestamp with time zone.
+        if (q.From is { } from)
+        {
+            var utcFrom = from.ToUniversalTime();
+            query = query.Where(a => a.OccurredAt >= utcFrom);
+        }
+        if (q.To is { } to)
+        {
+            var utcTo = to.ToUniversalTime();
+            query = query.Where(a => a.OccurredAt < utcTo);
+        }
         if (q.Action is { } action) query = query.Where(a => a.Action == action);
         if (!string.IsNullOrWhiteSpace(q.Username))
-            query = query.Where(a => a.Username.Contains(q.Username));
+        {
+            // Không phân biệt hoa thường, cắt khoảng trắng; Contains là so khớp nguyên văn (không coi % _ là ký tự đại diện).
+            var term = q.Username.Trim().ToLowerInvariant();
+            query = query.Where(a => a.Username.ToLower().Contains(term));
+        }
 
         var total = await query.CountAsync(ct);
 

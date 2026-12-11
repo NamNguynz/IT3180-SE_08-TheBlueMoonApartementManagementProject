@@ -11,6 +11,15 @@ namespace BlueMoonApartementManagementConsole.Controllers;
 public class AuditLogController(IAuditService audit) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> Get([FromQuery] AuditQuery query, CancellationToken ct) =>
-        Ok(await audit.QueryAsync(query, ct));
+    public async Task<IActionResult> Get([FromQuery] AuditQuery query, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await audit.QueryAsync(query, ct));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ApiError("INVALID_DATE_RANGE", ex.Message));
+        }
+    }
 }

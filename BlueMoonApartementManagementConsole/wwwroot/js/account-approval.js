@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
     const ROLE_LABEL = { BQT: 'Ban Quản Trị', KE_TOAN: 'Kế Toán', CU_DAN: 'Cư Dân' };
 
     const el = (id) => document.getElementById(id);
@@ -24,7 +24,7 @@
         });
 
         if (res.status === 401) {
-            location.assign('/login');
+            window.redirectToLogin();
             return { ok: false, status: 401, data: null };
         }
 

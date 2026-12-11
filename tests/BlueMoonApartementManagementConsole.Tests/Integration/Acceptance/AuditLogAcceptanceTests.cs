@@ -143,7 +143,7 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
 
     [SkippableFact]
     [Trait("Acceptance", "D3")]
-    public async Task D3_FilterByUsername_ActorOnly_PartialMatch_CaseSensitive()
+    public async Task D3_FilterByUsername_ActorOnly_PartialMatch_CaseInsensitive()
     {
         // Bước 5 (giao diện tự cắt khoảng trắng) là JavaScript: vẫn chạy tay
         SkipIfNoDatabase();
@@ -158,8 +158,11 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
         Assert.Contains(partial.Items, i => i.Username == f.Cudan);
         Assert.Contains(partial.Items, i => i.Username == f.Ketoan);
 
-        // Ghi nhận J2: phân biệt chữ hoa, chữ thường
-        Assert.Equal(0, (await QueryAsync(f.Admin, $"username={f.Cudan.ToUpperInvariant()}")).Total);
+        // Đã sửa J2: không phân biệt chữ hoa, chữ thường
+        var exact = await QueryAsync(f.Admin, $"username={f.Cudan}");
+        var upper = await QueryAsync(f.Admin, $"username={f.Cudan.ToUpperInvariant()}");
+        Assert.True(exact.Total > 0);
+        Assert.Equal(exact.Total, upper.Total);
     }
 
     [SkippableFact]
@@ -180,10 +183,12 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
         Assert.Equal(0, (await QueryAsync(f.Admin, $"{mine}&from={Iso(tomorrow)}")).Total);                           // từ ngày mai
         Assert.Equal(todayRows.Total, (await QueryAsync(f.Admin, $"{mine}&to={Iso(tomorrow)}")).Total);               // chỉ "đến hôm nay"
 
-        // Ghi nhận J4: "Từ ngày" sau "Đến ngày" chỉ ra danh sách rỗng, không báo lỗi
-        var reversed = await f.Admin.GetAsync($"/api/nhat-ky?{mine}&from={Iso(tomorrow)}&to={Iso(tomorrow)}");
-        Assert.Equal(HttpStatusCode.OK, reversed.StatusCode);
-        Assert.Equal(0, (await UiFlow.ReadOkJsonAsync<PagedResult<AuditLogDto>>(reversed)).Total);
+        // Đã sửa J4: "Từ ngày" sau "Đến ngày" báo lỗi có mã
+        var reversed = await f.Admin.GetAsync($"/api/nhat-ky?{mine}&from={Iso(tomorrow)}&to={Iso(today)}");
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
+        var reversedError = await UiFlow.ReadErrorAsync(reversed);
+        Assert.Equal("INVALID_DATE_RANGE", reversedError.Code);
+        Assert.Contains("Từ ngày", reversedError.Message);
     }
 
     [SkippableFact]
