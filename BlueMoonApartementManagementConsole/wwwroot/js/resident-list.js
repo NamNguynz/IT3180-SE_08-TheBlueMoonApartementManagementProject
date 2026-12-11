@@ -160,7 +160,9 @@
 
     const init = () => {
         const root = el(rootId);
-        if (!root) return;
+        // ApartmentProfilePage cũng có #residentList (danh sách nhân khẩu của hộ), nhưng không có bộ lọc
+        // của trang Hộ & nhân khẩu. Thiếu #resListFilter nghĩa là không phải trang này.
+        if (!root || !el('resListFilter')) return;
         if (root !== mountedRoot) mountedRoot = root;
         if (!bound) {
             document.addEventListener('click', onClick);
