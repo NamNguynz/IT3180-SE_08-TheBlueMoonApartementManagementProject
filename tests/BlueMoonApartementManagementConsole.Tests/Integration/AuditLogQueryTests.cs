@@ -281,10 +281,8 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     // ===== Q7: Kiểm chứng J1: thời gian không theo UTC =====
 
-    // Đã xác nhận J1 (2026-11-08): API trả 500, log của app ghi
-    // "Cannot write DateTimeOffset with Offset=07:00:00 to PostgreSQL type 'timestamp with time zone', only offset 0 (UTC) is supported".
-    // Giao diện không bị ảnh hưởng vì audit-log.js luôn gửi UTC. Bỏ Skip sau khi sửa (vd: đổi From/To sang UTC trong AuditService).
-    [SkippableFact(Skip = "Chờ fix J1: API trả 500 khi from/to không theo UTC (vd +07:00)")]
+    // Đã sửa J1: AuditRepository đổi From/To sang UTC trước khi so sánh.
+    [SkippableFact]
     [Trait("TestId", "Q7")]
     public async Task FilterWithNonUtcOffset_GivesSameResultAsUtc()
     {
