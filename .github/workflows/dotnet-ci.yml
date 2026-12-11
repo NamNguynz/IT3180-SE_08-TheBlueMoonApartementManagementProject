@@ -18,6 +18,8 @@ jobs:
         env:
           POSTGRES_USER: bluemoon
           POSTGRES_PASSWORD: bluemoon
+          # Tên DB phải khớp BLUEMOON_TEST_CONNECTION bên dưới (mặc định chỉ tạo DB trùng tên user).
+          POSTGRES_DB: BlueMoon_IntegrationTest
         ports:
           - 5432:5432
         options: >-
