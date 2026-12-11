@@ -148,14 +148,13 @@ public class SessionTimeoutTests(BlueMoonAppFactory factory) : IClassFixture<Blu
         AssertRedirectedToLogin(response, ProtectedPage);
     }
 
-    // ===== S5: Kiểm chứng H1: thao tác trước nửa thời gian KHÔNG gia hạn =====
+    // ===== S5: thao tác trước nửa thời gian VẪN gia hạn (NFR-008, PO chốt 11/12/2026) =====
 
     [SkippableFact]
     [Trait("TestId", "S5")]
-    public async Task ActivityBeforeHalfway_DoesNotRenew_SessionEndsOnly6mAfterThatActivity()
+    public async Task ActivityBeforeHalfway_RenewsCookie_SessionEnds10mAfterThatActivity()
     {
-        // Ghi nhận hành vi hiện tại (H1): SlidingExpiration chỉ cấp lại cookie khi đã quá nửa thời gian.
-        // Nếu PO chốt NFR-008 là "đúng 10 phút kể từ thao tác cuối" và code được sửa, test này phải đổi theo.
+        // NFR-008: hết hạn tối đa 10 phút kể từ thao tác cuối, nên mọi request hợp lệ đều gia hạn cookie.
         SkipIfNoDatabase();
         var client = factory.CreateHttpsClient();
         await SignInAsync(client);
@@ -163,9 +162,12 @@ public class SessionTimeoutTests(BlueMoonAppFactory factory) : IClassFixture<Blu
         Advance(Min(4));
         var activity = await client.GetAsync(ProtectedPage);
         Assert.Equal(HttpStatusCode.OK, activity.StatusCode);
-        Assert.Null(AuthSetCookie(activity)); // không được gia hạn
+        Assert.NotNull(AuthSetCookie(activity)); // có gia hạn dù mới 4 phút
 
-        Advance(Min(6, 1)); // phút 10:01 kể từ đăng nhập, mới 6:01 kể từ thao tác cuối
+        Advance(Min(9, 59)); // 9:59 kể từ thao tác cuối: vẫn dùng được
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(ProtectedPage)).StatusCode);
+
+        Advance(Min(10, 1)); // 10:01 kể từ thao tác cuối gần nhất: hết phiên
         var response = await client.GetAsync(ProtectedPage);
 
         AssertRedirectedToLogin(response, ProtectedPage);

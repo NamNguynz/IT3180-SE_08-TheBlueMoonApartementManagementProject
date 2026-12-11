@@ -323,10 +323,10 @@ public class ApartmentProfileAcceptanceTests(BlueMoonAppFactory factory, ITestOu
 
     [SkippableTheory]
     [Trait("Acceptance", "Y7")]
-    [InlineData("ma-can-ho", "Code")]
-    [InlineData("so-ho-khau", "HouseholdNumber")]
+    [InlineData("ma-can-ho", "Mã")]
+    [InlineData("so-ho-khau", "Số hộ khẩu")]
     [InlineData("chu-ho", "chủ hộ")]
-    [InlineData("ho-ten-nhan-khau", "FullName")]
+    [InlineData("ho-ten-nhan-khau", "Họ tên")]
     [InlineData("ngay-lap-ho-khau", "Ngày lập hộ khẩu")]
     [InlineData("ngay-sinh", "Ngày sinh")]
     public async Task Y7_MissingRequiredField_IsRejected_NamesTheField_AndNothingIsSaved(string kind, string field)
@@ -374,10 +374,10 @@ public class ApartmentProfileAcceptanceTests(BlueMoonAppFactory factory, ITestOu
 
     [SkippableTheory]
     [Trait("Acceptance", "Y8")]
-    [InlineData("dien-tich-bang-0", "Area")]
-    [InlineData("dien-tich-am", "Area")]
-    [InlineData("tang-qua-lon", "Floor")]
-    [InlineData("phong-ngu-qua-nhieu", "BedroomCount")]
+    [InlineData("dien-tich-bang-0", "Diện tích")]
+    [InlineData("dien-tich-am", "Diện tích")]
+    [InlineData("tang-qua-lon", "Tầng")]
+    [InlineData("phong-ngu-qua-nhieu", "Số phòng ngủ")]
     [InlineData("toa-nha-khong-ton-tai", "Tòa nhà")]
     [InlineData("ngay-cap-giay-to", "Ngày cấp")]
     public async Task Y8_InvalidValue_IsRejected_NamesTheField_AndNothingIsSaved(string kind, string field)
