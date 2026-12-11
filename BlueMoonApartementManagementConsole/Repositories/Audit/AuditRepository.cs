@@ -31,7 +31,11 @@ public class AuditRepository(AppDbContext db) : IAuditRepository
         }
         if (q.Action is { } action) query = query.Where(a => a.Action == action);
         if (!string.IsNullOrWhiteSpace(q.Username))
-            query = query.Where(a => a.Username.Contains(q.Username));
+        {
+            // Không phân biệt hoa thường, cắt khoảng trắng; Contains là so khớp nguyên văn (không coi % _ là ký tự đại diện).
+            var term = q.Username.Trim().ToLowerInvariant();
+            query = query.Where(a => a.Username.ToLower().Contains(term));
+        }
 
         var total = await query.CountAsync(ct);
 

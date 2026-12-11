@@ -144,9 +144,9 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     [SkippableFact]
     [Trait("TestId", "Q2")]
-    public async Task FilterByUsername_CurrentLimitations_J2()
+    public async Task FilterByUsername_IsCaseInsensitive_Trimmed_AndActorOnly()
     {
-        // Ghi nhận hành vi hiện tại (J2). Nếu nhóm quyết định sửa, test này phải đổi theo.
+        // Đã sửa J2: không phân biệt hoa thường, cắt khoảng trắng; vẫn chỉ lọc theo người thực hiện.
         SkipIfNoDatabase();
         await SeedAsync(
             Log("alice", AuditAction.LoginSuccess, T0),
@@ -157,8 +157,8 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         var spaced = await GetPageAsync(client, Url(username: " " + _prefix + "alice"));
         var victim = await GetPageAsync(client, Url(username: _prefix + "victim"));
 
-        Assert.Equal(0, upper.Total);   // phân biệt chữ hoa, chữ thường
-        Assert.Equal(0, spaced.Total);  // API không cắt khoảng trắng (chỉ audit-log.js cắt)
+        Assert.Equal(1, upper.Total);   // không phân biệt chữ hoa, chữ thường
+        Assert.Equal(1, spaced.Total);  // cắt khoảng trắng hai đầu
         Assert.Equal(0, victim.Total);  // chỉ lọc theo người thực hiện, không theo tài khoản bị tác động
     }
 

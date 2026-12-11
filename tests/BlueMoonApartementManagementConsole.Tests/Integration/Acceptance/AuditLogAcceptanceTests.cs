@@ -143,7 +143,7 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
 
     [SkippableFact]
     [Trait("Acceptance", "D3")]
-    public async Task D3_FilterByUsername_ActorOnly_PartialMatch_CaseSensitive()
+    public async Task D3_FilterByUsername_ActorOnly_PartialMatch_CaseInsensitive()
     {
         // Bước 5 (giao diện tự cắt khoảng trắng) là JavaScript: vẫn chạy tay
         SkipIfNoDatabase();
@@ -158,8 +158,11 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
         Assert.Contains(partial.Items, i => i.Username == f.Cudan);
         Assert.Contains(partial.Items, i => i.Username == f.Ketoan);
 
-        // Ghi nhận J2: phân biệt chữ hoa, chữ thường
-        Assert.Equal(0, (await QueryAsync(f.Admin, $"username={f.Cudan.ToUpperInvariant()}")).Total);
+        // Đã sửa J2: không phân biệt chữ hoa, chữ thường
+        var exact = await QueryAsync(f.Admin, $"username={f.Cudan}");
+        var upper = await QueryAsync(f.Admin, $"username={f.Cudan.ToUpperInvariant()}");
+        Assert.True(exact.Total > 0);
+        Assert.Equal(exact.Total, upper.Total);
     }
 
     [SkippableFact]
