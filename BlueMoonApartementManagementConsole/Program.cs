@@ -141,6 +141,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 claims.Add(new Claim("must_change_password", user.MustChangePassword ? "1" : "0"));
 
                 ctx.ReplacePrincipal(new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
+
+                // NFR-008 (PO chốt 11/12/2026): phiên hết hạn tối đa 10 phút kể từ thao tác cuối.
+                // SlidingExpiration mặc định chỉ gia hạn sau nửa thời hạn, nên phải yêu cầu gia hạn mỗi request hợp lệ.
+                ctx.ShouldRenew = true;
             };
         });
 
