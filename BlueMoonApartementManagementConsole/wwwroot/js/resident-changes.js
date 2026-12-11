@@ -96,11 +96,14 @@
     };
 
     const dateTimeValue = (value) => value ? `${value}T00:00:00+07:00` : null;
-    // Ngày thuần: yyyy-MM-dd (DateOnly) hoặc ISO lúc 00:00 (ngày sinh); hiển thị dd/MM/yyyy, không đổi múi giờ
+    // Ngày thuần: yyyy-MM-dd (DateOnly) hoặc ISO (ngày sinh); hiển thị dd/MM/yyyy theo ngày Việt Nam
     const formatDate = (value) => {
         if (!value) return '';
-        const [year, month, day] = value.slice(0, 10).split('-');
-        return `${day}/${month}/${year}`;
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return value.slice(0, 10).split('-').reverse().join('/');
+        return new Intl.DateTimeFormat('vi-VN', {
+            timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'
+        }).format(date);
     };
     // Thời điểm (recordedAt, lưu UTC): phải đổi sang giờ máy người dùng, cắt chuỗi như trên sẽ lệch ngày từ 0h đến 7h
     const formatTime = (value) => value

@@ -8,8 +8,14 @@
 
     const formatDate = (iso) => {
         if (!iso) return '—';
-        const [y, m, d] = String(iso).slice(0, 10).split('-');
-        return `${d}/${m}/${y}`;
+        const date = new Date(iso);
+        if (Number.isNaN(date.getTime())) {
+            const [y, m, d] = String(iso).slice(0, 10).split('-');
+            return `${d}/${m}/${y}`;
+        }
+        return new Intl.DateTimeFormat('vi-VN', {
+            timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'
+        }).format(date);
     };
     const formatDateTime = (value) => value
         ? new Date(value).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
