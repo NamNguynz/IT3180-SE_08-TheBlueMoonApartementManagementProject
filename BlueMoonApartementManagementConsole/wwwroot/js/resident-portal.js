@@ -2,7 +2,6 @@
 (() => {
     const el = (id) => document.getElementById(id);
     const root = () => el('rpTabHousehold');
-    if (!root()) return;
 
     const labelsFrom = (id) => Object.fromEntries(
         [...(el(id)?.options ?? [])].map((o) => [o.value, o.textContent.trim()]));

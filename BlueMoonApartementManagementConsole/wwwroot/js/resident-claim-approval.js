@@ -1,7 +1,6 @@
 // BQT duyệt yêu cầu liên kết tài khoản cư dân với nhân khẩu.
 (() => {
     const el = (id) => document.getElementById(id);
-    if (!el('rcpBody')) return;
 
     let items = [];
     let pending = null;
@@ -76,6 +75,7 @@
     };
 
     const load = async () => {
+        if (!el('rcpBody')) return;
         const result = await api('/api/yeu-cau-cu-dan');
         if (result.status === 401) return;
         if (!result.ok) {
