@@ -189,6 +189,23 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Equal(NewestFirst(logs[..4]), Ids(toOnly));
     }
 
+    // ===== J4: "Từ ngày" sau "Đến ngày" =====
+
+    [SkippableFact]
+    [Trait("TestId", "J4")]
+    public async Task FromAfterTo_Returns400WithCode()
+    {
+        SkipIfNoDatabase();
+        var client = await AdminClientAsync();
+
+        var response = await client.GetAsync(Url(from: T0.AddDays(1), to: T0));
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("\"code\":\"INVALID_DATE_RANGE\"", body);
+        Assert.Contains("Từ ngày", body);
+    }
+
     // ===== Q4: Thứ tự =====
 
     [SkippableFact]

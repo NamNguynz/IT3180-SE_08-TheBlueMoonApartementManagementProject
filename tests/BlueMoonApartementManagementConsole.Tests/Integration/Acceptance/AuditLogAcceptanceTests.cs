@@ -183,10 +183,12 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
         Assert.Equal(0, (await QueryAsync(f.Admin, $"{mine}&from={Iso(tomorrow)}")).Total);                           // từ ngày mai
         Assert.Equal(todayRows.Total, (await QueryAsync(f.Admin, $"{mine}&to={Iso(tomorrow)}")).Total);               // chỉ "đến hôm nay"
 
-        // Ghi nhận J4: "Từ ngày" sau "Đến ngày" chỉ ra danh sách rỗng, không báo lỗi
-        var reversed = await f.Admin.GetAsync($"/api/nhat-ky?{mine}&from={Iso(tomorrow)}&to={Iso(tomorrow)}");
-        Assert.Equal(HttpStatusCode.OK, reversed.StatusCode);
-        Assert.Equal(0, (await UiFlow.ReadOkJsonAsync<PagedResult<AuditLogDto>>(reversed)).Total);
+        // Đã sửa J4: "Từ ngày" sau "Đến ngày" báo lỗi có mã
+        var reversed = await f.Admin.GetAsync($"/api/nhat-ky?{mine}&from={Iso(tomorrow)}&to={Iso(today)}");
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
+        var reversedError = await UiFlow.ReadErrorAsync(reversed);
+        Assert.Equal("INVALID_DATE_RANGE", reversedError.Code);
+        Assert.Contains("Từ ngày", reversedError.Message);
     }
 
     [SkippableFact]

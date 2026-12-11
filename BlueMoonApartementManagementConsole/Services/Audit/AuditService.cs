@@ -27,6 +27,9 @@ public class AuditService(IAuditRepository repo) : IAuditService
 
     public async Task<PagedResult<AuditLogDto>> QueryAsync(AuditQuery query, CancellationToken ct = default)
     {
+        if (query.From is { } from && query.To is { } to && from > to)
+            throw new ArgumentException("\"Từ ngày\" phải trước hoặc bằng \"Đến ngày\".");
+
         var page = Math.Max(1, query.Page);
         var size = ListPageSize.Normalize(query.PageSize);
 
