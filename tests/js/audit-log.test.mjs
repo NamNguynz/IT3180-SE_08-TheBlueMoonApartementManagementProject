@@ -241,8 +241,10 @@ test('Hết phiên khi đang xem Nhật ký (API trả 401) thì chuyển về t
         'auditPrev', 'auditPageInfo', 'auditNext', 'auditPageSize'];
     const elements = [fakeForm('auditFilter', fields), ...ids.map((id) => new FakeElement('div', { id }))];
 
-    const page = await loadPage('audit-log.js', { elements, respond: () => jsonResponse(401, null) });
+    const page = await loadPage('audit-log.js', {
+        elements, respond: () => jsonResponse(401, null), pathname: '/quan-tri/nhat-ky'
+    });
 
-    assert.deepEqual(page.location.assigned, ['/login']);
+    assert.deepEqual(page.location.assigned, ['/login?ReturnUrl=%2Fquan-tri%2Fnhat-ky']);
     assert.equal(elements.find((e) => e.id === 'auditAlert').textContent, '');
 });

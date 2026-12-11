@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
     if (window.__profileBound) return;
     window.__profileBound = true;
 
@@ -36,7 +36,7 @@
             });
 
             if (res.status === 401) {
-                location.assign('/login');
+                window.redirectToLogin();
                 return;
             }
 
@@ -73,7 +73,7 @@
                 headers: { 'Accept': 'application/json' }
             });
             if (res.status === 401) {
-                location.assign('/login');
+                window.redirectToLogin();
                 return;
             }
             if (!res.ok) return;
@@ -109,7 +109,7 @@
             });
 
             if (res.status === 401) {
-                location.assign('/login');
+                window.redirectToLogin();
                 return;
             }
 

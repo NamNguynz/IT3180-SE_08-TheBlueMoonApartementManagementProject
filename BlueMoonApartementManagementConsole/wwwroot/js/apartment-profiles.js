@@ -44,7 +44,7 @@
         });
 
         if (response.status === 401) {
-            location.assign('/login');
+            window.redirectToLogin();
             return { ok: false, status: 401, data: null };
         }
 

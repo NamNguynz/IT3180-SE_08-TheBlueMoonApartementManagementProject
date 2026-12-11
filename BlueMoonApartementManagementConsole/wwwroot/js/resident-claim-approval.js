@@ -22,7 +22,7 @@
             body: options.body ? JSON.stringify(options.body) : undefined
         });
         if (res.status === 401) {
-            location.assign('/login');
+            window.redirectToLogin();
             return { ok: false, status: 401, data: null };
         }
         let data = null;

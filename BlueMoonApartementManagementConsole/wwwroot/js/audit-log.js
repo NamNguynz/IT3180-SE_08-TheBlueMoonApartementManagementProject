@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
     const VN_OFFSET = '+07:00';
 
     const el = (id) => document.getElementById(id);
@@ -24,7 +24,7 @@
         });
 
         if (res.status === 401) {
-            location.assign('/login');
+            window.redirectToLogin();
             return { ok: false, status: 401, data: null };
         }
 

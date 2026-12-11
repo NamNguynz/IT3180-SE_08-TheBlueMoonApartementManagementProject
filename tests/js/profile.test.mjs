@@ -20,8 +20,9 @@ async function openProfilePage(respond) {
     return { ...page, form, button, alert, submit: () => page.dispatch('submit', form) };
 }
 
-test('T4 bước 5 (H3, ghi nhận, không đánh Fail): hết phiên khi bấm Đổi mật khẩu thì về /login, không nhớ trang Hồ sơ', async () => {
+test('T4 bước 5 (H3): hết phiên khi bấm Đổi mật khẩu thì về /login kèm ReturnUrl trang Hồ sơ', async () => {
     const page = await openProfilePage(() => jsonResponse(401, null));
+    page.location.pathname = '/ho-so';
 
     await page.submit();
 
@@ -30,9 +31,8 @@ test('T4 bước 5 (H3, ghi nhận, không đánh Fail): hết phiên khi bấm 
     assert.equal(page.requests[0].url, '/api/ho-so/doi-mat-khau');
     assert.deepEqual(JSON.parse(page.requests[0].init.body), { currentPassword: 'TestPass@01', newPassword: 'NewPass@02' });
 
-    // H3: chuyển thẳng về /login, không kèm returnUrl, nên đăng nhập lại sẽ về trang chủ chứ không về /ho-so.
-    // Nếu sửa H3 (vd '/login?returnUrl=%2Fho-so') thì cập nhật test này.
-    assert.deepEqual(page.location.assigned, ['/login']);
+    // H3 đã sửa: giữ trang đang dở để đăng nhập lại quay về đúng trang.
+    assert.deepEqual(page.location.assigned, ['/login?ReturnUrl=%2Fho-so']);
     assert.equal(page.alert.hidden, true, 'Không hiện thông báo lỗi trước khi chuyển trang');
     assert.equal(page.button.disabled, false, 'Nút Đổi mật khẩu được bật lại');
 });
