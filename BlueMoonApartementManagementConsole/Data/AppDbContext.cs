@@ -220,6 +220,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
             e.Property(c => c.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
             e.Property(c => c.ProposedFullName).HasMaxLength(100).IsRequired();
+            e.Property(c => c.ProposedHouseholdNumber).HasMaxLength(30).IsRequired();
             e.Property(c => c.ProposedDateOfBirth).HasColumnType("timestamp with time zone");
             e.Property(c => c.Note).HasMaxLength(500);
             e.Property(c => c.ReviewNote).HasMaxLength(500);

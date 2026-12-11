@@ -802,6 +802,11 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Property<string>("ProposedGender")
                         .HasColumnType("text");
 
+                    b.Property<string>("ProposedHouseholdNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<int?>("ProposedRelationship")
                         .HasColumnType("integer");
 
