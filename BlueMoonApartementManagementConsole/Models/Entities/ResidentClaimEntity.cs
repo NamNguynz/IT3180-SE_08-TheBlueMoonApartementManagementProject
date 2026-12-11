@@ -26,6 +26,10 @@ public class ResidentClaimEntity
 
     /// <summary>Thông tin người gửi khai, giữ lại để đối chiếu khi duyệt.</summary>
     public string ProposedFullName { get; set; } = string.Empty;
+
+    /// <summary>Số hộ khẩu người gửi khai (kể cả khi không tìm thấy hộ để BQT điều chỉnh).</summary>
+    public string ProposedHouseholdNumber { get; set; } = string.Empty;
+
     public DateTimeOffset ProposedDateOfBirth { get; set; }
 
     /// <summary>Chỉ dùng cho yêu cầu TaoMoi: giới tính và quan hệ với chủ hộ.</summary>

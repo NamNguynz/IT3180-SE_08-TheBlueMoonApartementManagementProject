@@ -126,21 +126,28 @@ public class ResidentPortalServiceTests
     [Theory]
     [InlineData("Nguyễn Văn Khác", 20)]
     [InlineData("Nguyễn Văn Chủ", 21)]
-    public async Task SubmitLinkClaim_WrongNameOrBirthDate_IsRejected(string name, int day)
+    public async Task SubmitLinkClaim_WrongNameOrBirthDate_StillCreatesPendingClaimForAdmin(string name, int day)
     {
         var result = await _service.SubmitLinkClaimAsync(5, "cudan", Claim(day, name));
 
-        Assert.Equal(ProfileStatus.Invalid, result.Status);
-        Assert.Empty(_repo.Claims);
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        var claim = Assert.Single(_repo.Claims);
+        Assert.Equal(ResidentClaimStatus.ChoDuyet, claim.Status);
+        Assert.Null(claim.ResidentId);
+        Assert.Equal(_household.Id, claim.HouseholdId);
+        Assert.Equal("HK-0001", claim.ProposedHouseholdNumber);
     }
 
     [Fact]
-    public async Task SubmitLinkClaim_UnknownHousehold_IsRejected()
+    public async Task SubmitLinkClaim_UnknownHousehold_StillCreatesPendingClaimForAdmin()
     {
         var result = await _service.SubmitLinkClaimAsync(5, "cudan", Claim() with { HouseholdNumber = "KHÔNG-CÓ" });
 
-        Assert.Equal(ProfileStatus.Invalid, result.Status);
-        Assert.Empty(_repo.Claims);
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        var claim = Assert.Single(_repo.Claims);
+        Assert.Null(claim.ResidentId);
+        Assert.Null(claim.HouseholdId);
+        Assert.Equal("KHÔNG-CÓ", claim.ProposedHouseholdNumber);
     }
 
     [Fact]
@@ -233,6 +240,26 @@ public class ResidentPortalServiceTests
 
         Assert.Equal(ProfileStatus.Conflict, result.Status);
         Assert.Null(_head.UserId);
+    }
+
+    [Fact]
+    public async Task Approve_ClaimWithoutMatchedResident_IsRejected()
+    {
+        var claim = new ResidentClaimEntity
+        {
+            Id = 30, UserId = 5, User = new AppUserEntity { Id = 5, Username = "cudan" },
+            HouseholdId = _household.Id, Household = _household,
+            Kind = ResidentClaimKind.LienKet, Status = ResidentClaimStatus.ChoDuyet,
+            ProposedFullName = "Nguyễn Văn Chủ", ProposedHouseholdNumber = "HK-0001",
+            CreatedAt = _clock.GetUtcNow()
+        };
+        _repo.Claims.Add(claim);
+
+        var result = await _service.ApproveAsync(1, "admin", claim.Id, new ReviewResidentClaimRequest());
+
+        Assert.Equal(ProfileStatus.Invalid, result.Status);
+        Assert.Contains("chưa khớp", result.Message);
+        Assert.Equal(ResidentClaimStatus.ChoDuyet, claim.Status);
     }
 
     [Fact]

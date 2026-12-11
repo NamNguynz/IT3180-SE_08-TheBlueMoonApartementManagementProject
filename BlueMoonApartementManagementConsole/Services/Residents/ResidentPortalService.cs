@@ -58,31 +58,28 @@ public sealed class ResidentPortalService(
             return Conflict("Bạn đã có yêu cầu đang chờ duyệt.");
 
         var household = await repo.GetHouseholdByNumberAsync(householdNumber, ct);
-        if (household is null)
-            return Invalid("Số hộ khẩu không tồn tại.");
 
         var dateOfBirth = VietnamDate(request.DateOfBirth);
-        var matches = household.Residents
+        var matches = household?.Residents
             .Where(r => r.ResidenceStatus != ResidenceStatus.DaChuyenDi)
             .Where(r => string.Equals(r.FullName.Trim(), fullName, StringComparison.OrdinalIgnoreCase))
             .Where(r => VietnamDate(r.DateOfBirth) == dateOfBirth)
-            .ToList();
+            .ToList() ?? [];
 
-        if (matches.Count == 0)
-            return Invalid("Không tìm thấy nhân khẩu khớp số hộ khẩu, họ tên và ngày sinh.");
-        if (matches.Count > 1)
-            return Invalid("Có nhiều nhân khẩu khớp; vui lòng liên hệ Ban quản trị.");
-        var resident = matches[0];
-        if (resident.UserId is not null)
+        if (matches.Count == 1 && matches[0].UserId is not null)
             return Conflict("Nhân khẩu này đã được liên kết với tài khoản khác.");
+        var resident = matches.Count == 1 ? matches[0] : null;
 
         var claim = new ResidentClaimEntity
         {
             UserId = userId,
-            ResidentId = resident.Id,
+            // Không khớp duy nhất thì vẫn gửi để BQT kiểm tra và ghi chú điều chỉnh.
+            ResidentId = resident?.Id,
+            HouseholdId = household?.Id,
             Kind = ResidentClaimKind.LienKet,
             Status = ResidentClaimStatus.ChoDuyet,
             ProposedFullName = fullName,
+            ProposedHouseholdNumber = householdNumber,
             // Ngày lịch lưu nửa đêm UTC (như ApartmentProfileService.NormalizeDate): Npgsql chỉ nhận offset 0.
             ProposedDateOfBirth = new DateTimeOffset(dateOfBirth.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
             Note = Normalize(request.Note),
@@ -271,7 +268,9 @@ public sealed class ResidentPortalService(
         }
         else
         {
-            claim.Resident!.UserId = claim.UserId;
+            if (claim.Resident is null)
+                return Invalid("Yêu cầu chưa khớp với nhân khẩu nào; hãy từ chối kèm ghi chú để cư dân gửi lại.");
+            claim.Resident.UserId = claim.UserId;
         }
 
         claim.Status = ResidentClaimStatus.ChapNhan;
@@ -326,7 +325,7 @@ public sealed class ResidentPortalService(
             claim.User?.Username ?? string.Empty,
             claim.Kind,
             claim.Status,
-            claim.Resident?.Household?.HouseholdNumber ?? claim.Household?.HouseholdNumber ?? string.Empty,
+            claim.Resident?.Household?.HouseholdNumber ?? claim.Household?.HouseholdNumber ?? claim.ProposedHouseholdNumber,
             claim.ProposedFullName,
             claim.ProposedDateOfBirth,
             claim.CreatedAt,
