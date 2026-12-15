@@ -2,6 +2,7 @@ using System.Reflection;
 using BlueMoonApartementManagementConsole.Controllers;
 using BlueMoonApartementManagementConsole.Components.Pages;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Routing;
 using ComponentRoute = Microsoft.AspNetCore.Components.RouteAttribute;
 
 namespace BlueMoonApartementManagementConsole.Tests.Security;
@@ -45,12 +46,44 @@ public class AuthorizationMetadataTests
     [InlineData(typeof(PaymentController))]
     [InlineData(typeof(DebtController))]
     [InlineData(typeof(ReportController))]
+    [InlineData(typeof(ParkingController))]
+    [InlineData(typeof(UtilityController))]
     public void FinanceControllers_RequireFinancePolicy(Type controller)
     {
         var attrs = AuthorizeOf(controller);
 
         Assert.Contains(attrs, a => a.Policy == FinancePolicy);
     }
+
+    /// <summary>
+    /// G6-4: BQT sửa cấu hình dịch vụ, Kế toán chỉ xem và ghi nhận phí. Controller dịch vụ gắn TaiChinh ở cấp lớp
+    /// (BQT và Kế toán), nên mọi API ghi (không phải GET) phải gắn thêm QuanTriHeThong; hai policy cùng thỏa thì chỉ BQT gọi được.
+    /// Ngoại lệ là API "ghi nhận phí" Kế toán được làm, liệt kê ở đây (hiện chưa có; thêm khi làm nhập chỉ số).
+    /// </summary>
+    private static readonly string[] AccountantWriteActions = [];
+
+    [Theory]
+    [Trait("TestId", "R16")]
+    [InlineData(typeof(ParkingController))]
+    [InlineData(typeof(UtilityController))]
+    public void ServiceControllers_WriteActions_RequireAdminPolicy_ExceptAccountantFeeRecording(Type controller)
+    {
+        var writeActions = controller
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => m.GetCustomAttributes<HttpMethodAttribute>().Any(a => !a.HttpMethods.All(IsReadMethod)))
+            .Where(m => !AccountantWriteActions.Contains($"{controller.Name}.{m.Name}"))
+            .ToList();
+
+        var missing = writeActions
+            .Where(m => !m.GetCustomAttributes<AuthorizeAttribute>().Any(a => a.Policy == AdminPolicy))
+            .Select(m => $"{controller.Name}.{m.Name}")
+            .ToList();
+
+        Assert.True(missing.Count == 0, "API ghi thiếu policy QuanTriHeThong: " + string.Join(", ", missing));
+    }
+
+    private static bool IsReadMethod(string method) =>
+        method is "GET" or "HEAD" or "OPTIONS";
 
     [Fact]
     [Trait("TestId", "R16")]
@@ -72,6 +105,8 @@ public class AuthorizationMetadataTests
     [InlineData(typeof(PaymentController))]
     [InlineData(typeof(DebtController))]
     [InlineData(typeof(ReportController))]
+    [InlineData(typeof(ParkingController))]
+    [InlineData(typeof(UtilityController))]
     [InlineData(typeof(ProfileController))]
     public void ControllerActions_DoNotBypassAuthorization(Type controller)
     {
