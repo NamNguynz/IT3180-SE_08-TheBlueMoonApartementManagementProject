@@ -3,11 +3,14 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
 @using BlueMoonApartementManagementConsole.Models
 @using BlueMoonApartementManagementConsole.Models.Entities
 
 @inject NavigationManager Nav
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject IOptions<FeatureOptions> Features
 
 <AuthorizeView Context="auth">
     <Authorized>
@@ -93,6 +96,22 @@
                                 <NavLink class="nav-link" href="/cong-no">Công nợ</NavLink>
                             </div>
                         </details>
+
+                        @if (Features.Value.ServicesV2)
+                        {
+                            <details class="nav-group" open>
+                                <summary class="nav-title">
+                                    <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/layers.svg')"></span>
+                                    <span>Dịch vụ khác</span>
+                                    <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                                </summary>
+                                <div class="nav-items">
+                                    <NavLink class="nav-link" href="/dich-vu/gui-xe">Gửi xe</NavLink>
+                                    <NavLink class="nav-link" href="/dich-vu/dien-nuoc">Điện nước</NavLink>
+                                    <NavLink class="nav-link" href="/dich-vu/bao-tri">Bảo trì riêng</NavLink>
+                                </div>
+                            </details>
+                        }
 
                         <details class="nav-group" open>
                             <summary class="nav-title">
@@ -263,6 +282,9 @@
         ["ky-thu"] = "Kỳ thu",
         ["thu-tien"] = "Ghi nhận thanh toán",
         ["cong-no"] = "Công nợ",
+        ["dich-vu/gui-xe"] = "Gửi xe",
+        ["dich-vu/dien-nuoc"] = "Điện nước",
+        ["dich-vu/bao-tri"] = "Bảo trì riêng",
         ["bao-cao/thu-cong-no"] = "Thu và công nợ",
         ["bao-cao/thu-chi"] = "Thu chi",
         ["quan-tri/tai-khoan"] = "Tài khoản và phân quyền",

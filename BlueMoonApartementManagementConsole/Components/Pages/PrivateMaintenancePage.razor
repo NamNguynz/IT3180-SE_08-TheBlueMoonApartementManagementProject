@@ -1,0 +1,15 @@
+@page "/dich-vu/bao-tri"
+@attribute [Authorize(Policy = "TaiChinh")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Bảo trì riêng - Bluemoon</PageTitle>
+
+@* Khoản bảo trì riêng chờ nghiệp vụ xác nhận (FeeItemService.MaintenanceFeeEnabled = false), nên trang luôn báo chưa khả dụng. *@
+<section class="page">
+    <div class="page-head">
+        <h1>Bảo trì riêng</h1>
+    </div>
+    <div class="alert" role="alert">Tính năng không khả dụng.</div>
+</section>
