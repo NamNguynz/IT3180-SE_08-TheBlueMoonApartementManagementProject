@@ -70,12 +70,21 @@ export class FakeElement {
         return name === 'id' ? this.id : (this.attributes[name] ?? null);
     }
 
-    /** Bộ chọn đơn giản: '#id', '.class' hoặc tên thẻ; nhiều bộ chọn cách nhau bằng dấu phẩy. */
+    /**
+     * Bộ chọn đơn giản: '#id', '.class', '[data-ten-thuoc-tinh]' (có thuộc tính data-*) hoặc tên thẻ;
+     * nhiều bộ chọn cách nhau bằng dấu phẩy. Thuộc tính data-* đọc từ dataset kiểu camelCase như trình duyệt (data-pk-tab ↔ pkTab).
+     */
     matches(selector) {
-        return selector.split(',').map((s) => s.trim()).some((s) =>
-            s.startsWith('#') ? this.id === s.slice(1)
-                : s.startsWith('.') ? this.classList.contains(s.slice(1))
-                    : this.tagName === s.toUpperCase());
+        return selector.split(',').map((s) => s.trim()).some((s) => {
+            if (s.startsWith('#')) return this.id === s.slice(1);
+            if (s.startsWith('.')) return this.classList.contains(s.slice(1));
+            const data = /^\[data-([a-z0-9-]+)\]$/.exec(s);
+            if (data) {
+                const key = data[1].replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
+                return this.dataset[key] !== undefined;
+            }
+            return this.tagName === s.toUpperCase();
+        });
     }
 
     closest(selector) {
@@ -157,19 +166,27 @@ export const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
  * và id nào trang hỏi mà test không khai báo thì tạo tự động (test không kiểm các phần tử này).
  */
 export async function loadPage(scriptName, { elements, respond, rootId, pathname = '/' }) {
-    const byId = new Map(elements.map((e) => [e.id, e]));
+    let byId = new Map();
+    let root = null;
     const listeners = {};
+    const blazorListeners = {};
     const requests = [];
     const created = [];
 
-    let root = null;
-    if (rootId) {
-        root = byId.get(rootId) ?? new FakeElement('section', { id: rootId });
-        byId.set(rootId, root);
-        for (const e of elements) {
-            if (e !== root && !e.parentElement) root.appendChild(e);
+    /** Đặt các phần tử của một trang vào DOM giả (lúc nạp trang, và mỗi lần Blazor thay DOM khi chuyển trang). */
+    const installPage = (pageElements, pageRootId) => {
+        byId = new Map(pageElements.map((e) => [e.id, e]));
+        root = null;
+        if (pageRootId) {
+            root = byId.get(pageRootId) ?? new FakeElement('section', { id: pageRootId });
+            byId.set(pageRootId, root);
+            for (const e of pageElements) {
+                if (e !== root && !e.parentElement) root.appendChild(e);
+            }
         }
-    }
+    };
+    installPage(elements, rootId);
+
     const findById = (id) => {
         if (byId.has(id)) return byId.get(id);
         const found = root?.querySelector(`#${id}`);
@@ -220,8 +237,13 @@ export async function loadPage(scriptName, { elements, respond, rootId, pathname
         location.assign('/login?ReturnUrl=' + encodeURIComponent(location.pathname + location.search));
     };
 
+    // Giống blazor.web.js: window.Blazor.addEventListener('enhancedload', fn); chỉ nhận enhancedload.
+    const Blazor = {
+        addEventListener: (type, fn) => { (blazorListeners[type] ??= []).push(fn); }
+    };
+
     const context = vm.createContext({
-        document, window: { redirectToLogin }, location, fetch, URLSearchParams, setTimeout, console, Option, MutationObserver
+        document, window: { redirectToLogin, Blazor }, location, fetch, URLSearchParams, setTimeout, console, Option, MutationObserver
     });
     const source = readFileSync(path.join(JS_DIR, scriptName), 'utf8');
     vm.runInContext(source, context, { filename: scriptName });
@@ -235,5 +257,23 @@ export async function loadPage(scriptName, { elements, respond, rootId, pathname
         return event;
     };
 
-    return { requests, created, location, dispatch, lastUrl: () => requests.at(-1)?.url };
+    /**
+     * Giả lập chuyển trang bằng enhanced navigation của Blazor: DOM cũ bị thay bằng DOM của trang mới
+     * (phần tử mới hoàn toàn), script KHÔNG được nạp lại, rồi Blazor phát sự kiện enhancedload.
+     * Trang đích không có phần tử của trang mình thì truyền elements khác (hoặc rỗng).
+     */
+    const emitEnhancedLoad = async ({ elements: nextElements, rootId: nextRootId } = { elements: [] }) => {
+        installPage(nextElements, nextRootId);
+        for (const fn of blazorListeners.enhancedload ?? []) await fn();
+        await flush();
+    };
+
+    return {
+        requests, created, location, dispatch, emitEnhancedLoad,
+        lastUrl: () => requests.at(-1)?.url,
+        /** Số hàm đã gắn vào document cho một loại sự kiện (kiểm không gắn trùng sau mỗi lần chuyển trang). */
+        listenerCount: (type) => (listeners[type] ?? []).length,
+        /** Số hàm đã đăng ký với window.Blazor cho một loại sự kiện (enhancedload). */
+        blazorListenerCount: (type) => (blazorListeners[type] ?? []).length
+    };
 }
