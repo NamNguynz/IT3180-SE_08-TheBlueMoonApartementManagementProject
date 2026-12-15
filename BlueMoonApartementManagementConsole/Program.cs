@@ -80,6 +80,9 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 // Migration chạy DDL và khóa bảng nên cần kết nối session/direct; phần chạy app có thể dùng transaction pooler.
 // Không đặt biến này thì dùng chung DefaultConnection như trước.
 var migrationConnection = builder.Configuration.GetConnectionString("MigrationConnection");
+// Trên serverless nhiều instance cùng khởi động, mỗi instance chạy migration sẽ làm cạn connection của Supabase.
+// Đặt Database__MigrateOnStartup=false khi migration đã chạy riêng; mặc định true để Render giữ hành vi cũ.
+var migrateOnStartup = builder.Configuration.GetValue("Database:MigrateOnStartup", true);
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 
@@ -271,16 +274,19 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUserEntity>>();
 
-    if (!string.IsNullOrWhiteSpace(migrationConnection))
-        db.Database.GetDbConnection().ConnectionString = migrationConnection;
+    if (migrateOnStartup)
+    {
+        if (!string.IsNullOrWhiteSpace(migrationConnection))
+            db.Database.GetDbConnection().ConnectionString = migrationConnection;
 
-    await MigrationBaselineRepair.ApplyAsync(db, app.Logger);
-    await db.Database.MigrateAsync();
+        await MigrationBaselineRepair.ApplyAsync(db, app.Logger);
+        await db.Database.MigrateAsync();
 
-    // PBI-030: mã hóa dữ liệu nhân khẩu còn lưu bản rõ từ trước, để máy dev không phải xóa database
-    var encryptedRows = await PersonalDataBackfill.EncryptLegacyRowsAsync(db);
-    if (encryptedRows > 0)
-        app.Logger.LogInformation("Đã mã hóa dữ liệu cá nhân của {Count} nhân khẩu còn lưu bản rõ.", encryptedRows);
+        // PBI-030: mã hóa dữ liệu nhân khẩu còn lưu bản rõ từ trước, để máy dev không phải xóa database
+        var encryptedRows = await PersonalDataBackfill.EncryptLegacyRowsAsync(db);
+        if (encryptedRows > 0)
+            app.Logger.LogInformation("Đã mã hóa dữ liệu cá nhân của {Count} nhân khẩu còn lưu bản rõ.", encryptedRows);
+    }
 
     if (!await db.Users.AnyAsync(u => u.Role == UserRole.BQT))
     {
