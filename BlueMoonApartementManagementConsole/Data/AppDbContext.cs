@@ -1,11 +1,13 @@
 namespace BlueMoonApartementManagementConsole.Data;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using System.Reflection.Emit;
 using BlueMoonApartementManagementConsole.Infrastructure.Security;
 using BlueMoonApartementManagementConsole.Models.Entities;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataEncryptor personalData) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataEncryptor personalData)
+    : DbContext(options), IDataProtectionKeyContext
 {
     public DbSet<AppUserEntity> Users => Set<AppUserEntity>();
     public DbSet<UserRoleEntity> UserRoles => Set<UserRoleEntity>();
@@ -14,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<HouseholdEntity> Households => Set<HouseholdEntity>();
     public DbSet<ResidentEntity> Residents => Set<ResidentEntity>();
     public DbSet<ResidentClaimEntity> ResidentClaims => Set<ResidentClaimEntity>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<ResidentChangeEntity> ResidentChanges => Set<ResidentChangeEntity>();
     public DbSet<FeeItemEntity> FeeItems => Set<FeeItemEntity>();
     public DbSet<FeeRateEntity> FeeRates => Set<FeeRateEntity>();
@@ -28,6 +31,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Key ring của DataProtection lưu trong DB để dùng chung giữa các instance (Vercel/Render nhiều container).
+        modelBuilder.Entity<DataProtectionKey>(e =>
+        {
+            e.ToTable("data_protection_keys");
+            e.HasKey(k => k.Id);
+        });
+
         modelBuilder.Entity<AppUserEntity>(e =>
         {
             e.ToTable("users");

@@ -11,6 +11,7 @@ using BlueMoonApartementManagementConsole.Services;
 using BlueMoonApartementManagementConsole.Components;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,11 @@ builder.Services.AddScoped<IReportExcelService, ReportExcelService>();
 
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// Key ring của cookie/antiforgery lưu trong DB Supabase: nhiều instance Vercel dùng chung,
+// không mất khi container bị tạo lại (trước đây gây "Unprotect ticket failed").
+builder.Services.AddDataProtection()
+    .PersistKeysToDbContext<AppDbContext>();
 
 builder.Services.AddControllers(o =>
     {
