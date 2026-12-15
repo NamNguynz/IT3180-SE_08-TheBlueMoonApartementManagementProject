@@ -57,7 +57,16 @@ builder.Services.AddScoped<IFeeItemService, FeeItemService>();
 builder.Services.AddScoped<IBillingPeriodRepository, BillingPeriodRepository>();
 builder.Services.AddScoped<IBillingPeriodService, BillingPeriodService>();
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
-builder.Services.AddSingleton<IPaymentProofStore, PaymentProofStore>();
+if (string.Equals(builder.Configuration["PaymentProof:Provider"], "Supabase", StringComparison.OrdinalIgnoreCase))
+{
+    // Môi trường không có đĩa bền (Vercel): lưu ảnh chứng từ trong Supabase Storage bucket private.
+    builder.Services.AddSingleton<HttpClient>();
+    builder.Services.AddSingleton<IPaymentProofStore, SupabasePaymentProofStore>();
+}
+else
+{
+    builder.Services.AddSingleton<IPaymentProofStore, PaymentProofStore>();
+}
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IDebtRepository, DebtRepository>();
 builder.Services.AddScoped<IDebtService, DebtService>();
@@ -67,8 +76,12 @@ builder.Services.AddScoped<IDebtReportService, DebtReportService>();
 builder.Services.AddScoped<IIncomeReportService, IncomeReportService>();
 builder.Services.AddScoped<IReportExcelService, ReportExcelService>();
 
-builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+// Migration chạy DDL và khóa bảng nên cần kết nối session/direct; phần chạy app có thể dùng transaction pooler.
+// Không đặt biến này thì dùng chung DefaultConnection như trước.
+var migrationConnection = builder.Configuration.GetConnectionString("MigrationConnection");
+
+builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 
 // Key ring của cookie/antiforgery lưu trong DB Supabase: nhiều instance Vercel dùng chung,
 // không mất khi container bị tạo lại (trước đây gây "Unprotect ticket failed").
@@ -257,6 +270,9 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUserEntity>>();
+
+    if (!string.IsNullOrWhiteSpace(migrationConnection))
+        db.Database.GetDbConnection().ConnectionString = migrationConnection;
 
     await MigrationBaselineRepair.ApplyAsync(db, app.Logger);
     await db.Database.MigrateAsync();
