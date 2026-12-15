@@ -286,15 +286,17 @@ using (var scope = app.Services.CreateScope())
         var encryptedRows = await PersonalDataBackfill.EncryptLegacyRowsAsync(db);
         if (encryptedRows > 0)
             app.Logger.LogInformation("Đã mã hóa dữ liệu cá nhân của {Count} nhân khẩu còn lưu bản rõ.", encryptedRows);
-    }
 
-    if (!await db.Users.AnyAsync(u => u.Role == UserRole.BQT))
-    {
-        // Thiếu ADMIN_INIT_PWD, hoặc không dài 8 – 100 ký tự (issue #67), thì app dừng và báo lỗi cấu hình
-        var admin = AdminSeeder.CreateInitialAdmin(app.Configuration["ADMIN_INIT_PWD"], hasher);
-        admin.AddRole(UserRole.BQT);
-        db.Users.Add(admin);
-        await db.SaveChangesAsync();
+        // Seed admin chỉ khi vừa migrate: tắt migrate (serverless) thì không mở kết nối lúc khởi động,
+        // tránh container không kịp lắng nghe cổng. DB đã migrate/seed thì bỏ qua.
+        if (!await db.Users.AnyAsync(u => u.Role == UserRole.BQT))
+        {
+            // Thiếu ADMIN_INIT_PWD, hoặc không dài 8 – 100 ký tự (issue #67), thì app dừng và báo lỗi cấu hình
+            var admin = AdminSeeder.CreateInitialAdmin(app.Configuration["ADMIN_INIT_PWD"], hasher);
+            admin.AddRole(UserRole.BQT);
+            db.Users.Add(admin);
+            await db.SaveChangesAsync();
+        }
     }
 }
 
