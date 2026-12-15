@@ -6,14 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <ResourcePreloader />
-    <script src="js/theme.js?v=3"></script>
+    <script src="@Assets["js/theme.js"]"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="@Assets["BlueMoonApartementManagementConsole.styles.css"]" />
     @* Nạp toàn cục để mọi trang đều có khung/card/bảng, kể cả trang có <HeadContent> riêng.
        Blazor chỉ render một <HeadContent> cho mỗi section "head", nên không đặt ở layout. *@
-    <link rel="stylesheet" href="css/dashboard.css?v=5" />
+    <link rel="stylesheet" href="@Assets["css/dashboard.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="images/favicon.png" />
     <HeadOutlet />
@@ -23,29 +23,29 @@
     <Routes />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <script src="js/csrf.js?v=1"></script>
-    <script src="js/session.js?v=1"></script>
-    <script src="lib/chart.js/chart.umd.min.js"></script>
-    <script src="js/charts.js?v=2"></script>
-    <script src="js/welcome.js?v=3"></script>
-    <script src="js/account-menu.js?v=3"></script>
-    <script src="js/sidebar-stats.js?v=1"></script>
-    <script src="js/resident-portal.js?v=5"></script>
-    <script src="js/resident-claim-approval.js?v=3"></script>
-    <script src="js/account-approval.js?v=4"></script>
-    <script src="js/audit-log.js?v=6"></script>
-    <script src="js/accounts.js?v=6"></script>
-    <script src="js/profile.js?v=6"></script>
-    <script src="js/apartment-profiles.js?v=17"></script>
-    <script src="js/apartment-list.js?v=3"></script>
-    <script src="js/resident-list.js?v=4"></script>
-    <script src="js/resident-changes.js?v=7"></script>
-    <script src="js/fee-items.js?v=2"></script>
-    <script src="js/billing-periods.js?v=4"></script>
-    <script src="js/payments.js?v=5"></script>
-    <script src="js/debts.js?v=5"></script>
-    <script src="js/debt-report.js?v=5"></script>
-    <script src="js/income-report.js?v=3"></script>
+    <script src="@Assets["js/csrf.js"]"></script>
+    <script src="@Assets["js/session.js"]"></script>
+    <script src="@Assets["lib/chart.js/chart.umd.min.js"]"></script>
+    <script src="@Assets["js/charts.js"]"></script>
+    <script src="@Assets["js/welcome.js"]"></script>
+    <script src="@Assets["js/account-menu.js"]"></script>
+    <script src="@Assets["js/sidebar-stats.js"]"></script>
+    <script src="@Assets["js/resident-portal.js"]"></script>
+    <script src="@Assets["js/resident-claim-approval.js"]"></script>
+    <script src="@Assets["js/account-approval.js"]"></script>
+    <script src="@Assets["js/audit-log.js"]"></script>
+    <script src="@Assets["js/accounts.js"]"></script>
+    <script src="@Assets["js/profile.js"]"></script>
+    <script src="@Assets["js/apartment-profiles.js"]"></script>
+    <script src="@Assets["js/apartment-list.js"]"></script>
+    <script src="@Assets["js/resident-list.js"]"></script>
+    <script src="@Assets["js/resident-changes.js"]"></script>
+    <script src="@Assets["js/fee-items.js"]"></script>
+    <script src="@Assets["js/billing-periods.js"]"></script>
+    <script src="@Assets["js/payments.js"]"></script>
+    <script src="@Assets["js/debts.js"]"></script>
+    <script src="@Assets["js/debt-report.js"]"></script>
+    <script src="@Assets["js/income-report.js"]"></script>
 </body>
 
 </html>

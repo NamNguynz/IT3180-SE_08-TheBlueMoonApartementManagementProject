@@ -1,4 +1,4 @@
-﻿@page "/ho-so"
+@page "/ho-so"
 @attribute [Authorize]
 @layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
 
@@ -130,7 +130,7 @@
     }
 </section>
 
-<script src="js/profile.js?v=4"></script>
+<script src="@Assets["js/profile.js"]"></script>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
