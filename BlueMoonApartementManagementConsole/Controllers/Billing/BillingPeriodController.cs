@@ -83,6 +83,7 @@ public sealed class BillingPeriodController(IBillingPeriodService billingPeriods
     {
         FeeItemStatus.NotFound => NotFound(new ApiError("NOT_FOUND", message ?? "Không tìm thấy kỳ thu.")),
         FeeItemStatus.Conflict => Conflict(new ApiError("CONFLICT", message ?? "Dữ liệu đã tồn tại.")),
+        FeeItemStatus.FeatureUnavailable => BadRequest(new ApiError("FEATURE_UNAVAILABLE", message ?? "Tính năng không khả dụng.")),
         _ => BadRequest(new ApiError("INVALID", message ?? "Dữ liệu không hợp lệ."))
     };
 }
