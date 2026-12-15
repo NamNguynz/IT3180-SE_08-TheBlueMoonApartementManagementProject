@@ -1,5 +1,6 @@
 using BlueMoonApartementManagementConsole.Data;
 using BlueMoonApartementManagementConsole.Data.Seed;
+using BlueMoonApartementManagementConsole.Infrastructure.Features;
 using BlueMoonApartementManagementConsole.Infrastructure.FileStorage;
 using BlueMoonApartementManagementConsole.Infrastructure.Security;
 using BlueMoonApartementManagementConsole.Infrastructure.Validation;
@@ -35,6 +36,10 @@ builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddOptions<LoginLockoutOptions>()
     .Bind(builder.Configuration.GetSection(LoginLockoutOptions.Section))
     .Validate(o => o.MaxFailedAttempts >= 1 && o.Minutes >= 1, "Lockout: MaxFailedAttempts và Minutes phải từ 1 trở lên.")
+    .ValidateOnStart();
+// Cờ phát hành (AC-013). Không cấu hình thì bật; tắt bằng Features__ServicesV2=false. Giá trị sai (vd "abc") làm app dừng lúc khởi động.
+builder.Services.AddOptions<FeatureOptions>()
+    .Bind(builder.Configuration.GetSection(FeatureOptions.Section))
     .ValidateOnStart();
 builder.Services.AddScoped<IAccountManagementService, AccountManagementService>();
 builder.Services.AddScoped<IAuthService, AuthService>();

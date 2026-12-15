@@ -1,5 +1,6 @@
 using System.Reflection;
 using BlueMoonApartementManagementConsole.Components;
+using BlueMoonApartementManagementConsole.Infrastructure.Features;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NetArchTest.Rules;
@@ -138,5 +139,30 @@ public class ArchitectureTests
         }
 
         Assert.True(missing.Count == 0, "Thiếu [Authorize]: " + string.Join(", ", missing));
+    }
+
+    // ===== AC-013: API dịch vụ v2.0 phải qua cổng phát hành =====
+
+    /// <summary>Namespace phẳng nên không lọc được controller theo module; lọc theo tiền tố route.</summary>
+    private static readonly string[] ServiceRoutePrefixes = ["api/gui-xe", "api/dien-nuoc"];
+
+    [Fact]
+    public void EveryServiceController_HasServicesV2Gate()
+    {
+        var serviceControllers = AppAssembly.GetTypes()
+            .Where(t => !t.IsAbstract && typeof(ControllerBase).IsAssignableFrom(t))
+            .Where(t => t.GetCustomAttributes<Microsoft.AspNetCore.Mvc.RouteAttribute>(inherit: true)
+                .Any(r => ServiceRoutePrefixes.Any(p => r.Template.StartsWith(p, StringComparison.Ordinal))))
+            .ToList();
+        // Không để test đạt khi lọc ra rỗng (đổi tên route mà quên sửa tiền tố)
+        Assert.True(serviceControllers.Count >= ServiceRoutePrefixes.Length,
+            "Không tìm thấy đủ controller dịch vụ theo route: " + string.Join(", ", serviceControllers.Select(t => t.Name)));
+
+        var missing = serviceControllers
+            .Where(t => !t.GetCustomAttributes<ServicesV2GateAttribute>(inherit: true).Any())
+            .Select(t => t.Name)
+            .ToList();
+
+        Assert.True(missing.Count == 0, "Thiếu [ServicesV2Gate]: " + string.Join(", ", missing));
     }
 }
