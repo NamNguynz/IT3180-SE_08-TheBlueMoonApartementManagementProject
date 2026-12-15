@@ -151,6 +151,12 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             };
             o.Events.OnValidatePrincipal = async ctx =>
             {
+                // File tĩnh (JS/CSS/ảnh/font/_framework) không cần kiểm phiên: tránh một truy vấn DB
+                // cho mỗi file, vốn làm nghẽn pooler khi chạy serverless. API và chứng từ không có phần mở rộng file.
+                var path = ctx.HttpContext.Request.Path.Value ?? string.Empty;
+                if (Path.HasExtension(path))
+                    return;
+
                 var users = ctx.HttpContext.RequestServices.GetRequiredService<IAppUserRepo>();
 
                 var userId = ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
