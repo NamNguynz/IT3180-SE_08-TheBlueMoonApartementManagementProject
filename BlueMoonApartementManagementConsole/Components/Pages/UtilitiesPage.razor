@@ -1,0 +1,65 @@
+@page "/dich-vu/dien-nuoc"
+@attribute [Authorize(Policy = "TaiChinh")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
+
+@inject IOptions<FeatureOptions> Features
+
+<PageTitle>Điện nước - Bluemoon</PageTitle>
+
+@if (!Features.Value.ServicesV2)
+{
+    <section class="page">
+        <div class="page-head">
+            <h1>Điện nước</h1>
+        </div>
+        <div class="alert" role="alert">Tính năng không khả dụng.</div>
+    </section>
+}
+else
+{
+    <section id="utilityPage" class="page utility-page">
+        <div class="page-head">
+            <h1>Điện nước</h1>
+            <p class="muted">Quản lý nhà cung cấp, đơn giá và chỉ số điện, nước, internet thu hộ theo từng hộ.</p>
+        </div>
+
+        <div id="utAlert" class="alert" role="alert" hidden></div>
+
+        <div class="tabs" role="tablist" aria-label="Điện nước">
+            <button type="button" class="tab-button is-active" role="tab" id="utTabProvidersBtn"
+                    aria-selected="true" aria-controls="utTabProviders" data-ut-tab="utTabProviders">
+                Nhà cung cấp
+            </button>
+            <button type="button" class="tab-button" role="tab" id="utTabRatesBtn"
+                    aria-selected="false" aria-controls="utTabRates" data-ut-tab="utTabRates">
+                Đơn giá
+            </button>
+            <button type="button" class="tab-button" role="tab" id="utTabReadingsBtn"
+                    aria-selected="false" aria-controls="utTabReadings" data-ut-tab="utTabReadings">
+                Chỉ số
+            </button>
+        </div>
+
+        <div id="utTabProviders" class="tab-panel is-active" role="tabpanel" aria-labelledby="utTabProvidersBtn">
+            <div id="utProvidersEmpty" class="empty-state" hidden>
+                <p>Chưa có nhà cung cấp nào.</p>
+            </div>
+        </div>
+
+        <div id="utTabRates" class="tab-panel" role="tabpanel" aria-labelledby="utTabRatesBtn">
+            <div id="utRatesEmpty" class="empty-state" hidden>
+                <p>Chưa có đơn giá nào.</p>
+            </div>
+        </div>
+
+        <div id="utTabReadings" class="tab-panel" role="tabpanel" aria-labelledby="utTabReadingsBtn">
+            <div id="utReadingsEmpty" class="empty-state" hidden>
+                <p>Chưa có chỉ số nào.</p>
+            </div>
+        </div>
+    </section>
+}

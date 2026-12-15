@@ -1,0 +1,55 @@
+@page "/dich-vu/gui-xe"
+@attribute [Authorize(Policy = "TaiChinh")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
+
+@inject IOptions<FeatureOptions> Features
+
+<PageTitle>Gửi xe - Bluemoon</PageTitle>
+
+@if (!Features.Value.ServicesV2)
+{
+    <section class="page">
+        <div class="page-head">
+            <h1>Gửi xe</h1>
+        </div>
+        <div class="alert" role="alert">Tính năng không khả dụng.</div>
+    </section>
+}
+else
+{
+    <section id="parkingPage" class="page parking-page">
+        <div class="page-head">
+            <h1>Gửi xe</h1>
+            <p class="muted">Quản lý bãi gửi xe, chỗ đỗ và phương tiện của từng hộ.</p>
+        </div>
+
+        <div id="pkAlert" class="alert" role="alert" hidden></div>
+
+        <div class="tabs" role="tablist" aria-label="Gửi xe">
+            <button type="button" class="tab-button is-active" role="tab" id="pkTabZonesBtn"
+                    aria-selected="true" aria-controls="pkTabZones" data-pk-tab="pkTabZones">
+                Bãi và chỗ đỗ
+            </button>
+            <button type="button" class="tab-button" role="tab" id="pkTabVehiclesBtn"
+                    aria-selected="false" aria-controls="pkTabVehicles" data-pk-tab="pkTabVehicles">
+                Phương tiện
+            </button>
+        </div>
+
+        <div id="pkTabZones" class="tab-panel is-active" role="tabpanel" aria-labelledby="pkTabZonesBtn">
+            <div id="pkZonesEmpty" class="empty-state" hidden>
+                <p>Chưa có bãi gửi xe nào.</p>
+            </div>
+        </div>
+
+        <div id="pkTabVehicles" class="tab-panel" role="tabpanel" aria-labelledby="pkTabVehiclesBtn">
+            <div id="pkVehiclesEmpty" class="empty-state" hidden>
+                <p>Chưa có phương tiện nào.</p>
+            </div>
+        </div>
+    </section>
+}

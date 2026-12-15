@@ -129,8 +129,8 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
 
         var expected = new[]
         {
-            (bqtA.Username, UserRole.BQT, new[] { "Căn hộ và cư dân", "Tài chính", "Báo cáo", "Quản trị" }),
-            (ketoan.Username, UserRole.KE_TOAN, new[] { "Tài chính", "Báo cáo" }),
+            (bqtA.Username, UserRole.BQT, new[] { "Căn hộ và cư dân", "Tài chính", "Dịch vụ khác", "Báo cáo", "Quản trị" }),
+            (ketoan.Username, UserRole.KE_TOAN, new[] { "Tài chính", "Dịch vụ khác", "Báo cáo" }),
             (cudan.Username, UserRole.CU_DAN, Array.Empty<string>())
         };
         foreach (var (username, role, groups) in expected)
