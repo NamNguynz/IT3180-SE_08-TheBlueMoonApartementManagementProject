@@ -84,7 +84,9 @@ var migrationConnection = builder.Configuration.GetConnectionString("MigrationCo
 // Đặt Database__MigrateOnStartup=false khi migration đã chạy riêng; mặc định true để Render giữ hành vi cũ.
 var migrateOnStartup = builder.Configuration.GetValue("Database:MigrateOnStartup", true);
 
-builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
+builder.Services.AddDbContext<AppDbContext>(o =>
+    // 60 giây: đủ cho lần đọc key ring/lệnh đầu tiên khi Supabase chậm; mặc định 30 giây từng gây timeout đăng nhập.
+    o.UseNpgsql(connectionString, npgsql => npgsql.CommandTimeout(60)));
 
 // Key ring của cookie/antiforgery lưu trong DB Supabase: nhiều instance Vercel dùng chung,
 // không mất khi container bị tạo lại (trước đây gây "Unprotect ticket failed").
