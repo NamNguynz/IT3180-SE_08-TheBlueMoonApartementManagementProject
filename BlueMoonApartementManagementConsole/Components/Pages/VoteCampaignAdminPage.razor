@@ -1,0 +1,49 @@
+@page "/quan-tri/bieu-quyet"
+@attribute [Authorize(Policy = "QuanTriHeThong")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+@using Microsoft.AspNetCore.Authorization
+
+<HeadContent>
+    <link rel="stylesheet" href="css/community.css?v=1" />
+</HeadContent>
+
+<section id="vote-admin-page" class="page community-page">
+    <header class="page-head">
+        <h1>Lấy ý kiến, biểu quyết</h1>
+        <p class="muted">Mỗi hộ bỏ một phiếu qua tài khoản chủ hộ đã liên kết. Kết quả được công bố khi chiến dịch đóng hoặc hết hạn.</p>
+    </header>
+    <div id="community-message" class="alert" role="alert" hidden></div>
+
+    <section class="card-box">
+        <h2 class="card-title">Tạo và phát hành chiến dịch</h2>
+        <form id="admin-vote-form" class="filter-bar">
+            <label>Tiêu đề
+                <input name="title" maxlength="150" required />
+            </label>
+            <label class="community-wide-field">Mô tả
+                <textarea name="description" maxlength="3000" rows="3"></textarea>
+            </label>
+            <label>Bắt đầu
+                <input name="startsAt" type="datetime-local" required />
+            </label>
+            <label>Kết thúc
+                <input name="endsAt" type="datetime-local" required />
+            </label>
+            <label class="community-wide-field">Các phương án (mỗi dòng một phương án; từ 2 đến 10)
+                <textarea name="options" rows="4" required placeholder="Phương án A&#10;Phương án B"></textarea>
+            </label>
+            <div class="filter-actions"><button type="submit" class="btn-approve">Phát hành chiến dịch</button></div>
+        </form>
+    </section>
+
+    <section class="card-box">
+        <h2 class="card-title">Chiến dịch và kết quả</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Chiến dịch</th><th>Thời gian</th><th>Trạng thái</th><th>Số phiếu</th><th></th></tr></thead>
+                <tbody id="admin-vote-rows"></tbody>
+            </table>
+        </div>
+        <div id="admin-vote-charts" class="community-chart-list"></div>
+    </section>
+</section>

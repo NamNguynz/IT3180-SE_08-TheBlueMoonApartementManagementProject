@@ -1,0 +1,57 @@
+@page "/quan-tri/tuong-tac"
+@attribute [Authorize(Policy = "QuanTriHeThong")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+@using Microsoft.AspNetCore.Authorization
+
+<HeadContent>
+    <link rel="stylesheet" href="css/community.css?v=1" />
+</HeadContent>
+
+<section id="community-admin-page" class="page community-page">
+    <header class="page-head">
+        <h1>Thông báo và phản ánh</h1>
+        <p class="muted">Đăng thông báo in-app và xử lý phản ánh, khiếu nại của cư dân.</p>
+    </header>
+    <div id="community-message" class="alert" role="alert" hidden></div>
+
+    <section class="card-box" id="admin-notifications">
+        <h2 class="card-title">Phát hành thông báo</h2>
+        <form id="admin-notification-form" class="filter-bar">
+            <label>Tiêu đề
+                <input name="title" maxlength="150" required />
+            </label>
+            <label>Đối tượng nhận
+                <select name="audience" id="admin-notification-audience">
+                    <option value="AllResidents">Toàn thể cư dân</option>
+                    <option value="Household">Một hộ gia đình</option>
+                </select>
+            </label>
+            <label id="admin-notification-household-label" hidden>Hộ nhận thông báo
+                <select name="householdId" id="admin-notification-household"></select>
+            </label>
+            <label class="community-wide-field">Nội dung
+                <textarea name="content" maxlength="5000" rows="4" required></textarea>
+            </label>
+            <div class="filter-actions"><button type="submit" class="btn-approve">Phát hành</button></div>
+        </form>
+
+        <h3>Thông báo đã phát hành</h3>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Ngày đăng</th><th>Tiêu đề</th><th>Nội dung</th><th>Đối tượng</th><th>Hộ nhận</th></tr></thead>
+                <tbody id="admin-notification-rows"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card-box" id="admin-complaints">
+        <h2 class="card-title">Hàng đợi phản ánh, khiếu nại</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Mã</th><th>Hộ</th><th>Người gửi</th><th>Loại</th><th>Nội dung</th><th>Tệp</th><th>Ngày gửi</th><th>Trạng thái</th><th>Phản hồi</th><th></th></tr></thead>
+                <tbody id="admin-complaint-rows"></tbody>
+            </table>
+        </div>
+        <p id="admin-complaints-empty" class="muted" hidden>Không có phản ánh nào cần xử lý.</p>
+    </section>
+</section>
