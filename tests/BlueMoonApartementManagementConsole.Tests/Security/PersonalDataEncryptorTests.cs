@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using BlueMoonApartementManagementConsole.Infrastructure.Security;
+using BlueMoonApartementManagementConsole.Infrastructure.Validation;
 
 namespace BlueMoonApartementManagementConsole.Tests.Security;
 
@@ -120,5 +121,34 @@ public class PersonalDataEncryptorTests
     public void Unprotect_LegacyPlaintext_ReturnsAsIs(string legacy)
     {
         Assert.Equal(legacy, Encryptor.Unprotect(legacy));
+    }
+
+    [Fact]
+    [Trait("TestId", "P1")]
+    public void HashPlate_SameForEverySpellingOfOnePlate_AndStableWhenCalledAgain()
+    {
+        var hash = Encryptor.HashPlate("29A12345");
+
+        Assert.Equal(64, hash.Length);
+        Assert.Matches("^[0-9a-f]{64}$", hash);
+        Assert.Equal(hash, Encryptor.HashPlate("29A-123.45"));
+        Assert.Equal(hash, Encryptor.HashPlate(" 29a 123.45 "));
+        Assert.Equal(hash, Encryptor.HashPlate("29a12345"));
+        // Băm lại trên bản đã chuẩn hóa vẫn ra cùng kết quả
+        Assert.Equal(hash, Encryptor.HashPlate(PlateRules.Normalize("29A-123.45")));
+        Assert.DoesNotContain("29A12345", hash);
+    }
+
+    [Fact]
+    [Trait("TestId", "P2")]
+    public void HashPlate_DiffersForOtherPlates_OtherKeys_AndFromHashIdentity()
+    {
+        var hash = Encryptor.HashPlate("29A12345");
+
+        Assert.NotEqual(hash, Encryptor.HashPlate("29A12346"));
+        Assert.NotEqual(hash, Encryptor.HashPlate("30A12345"));
+        Assert.NotEqual(hash, new PersonalDataEncryptor(Key(100)).HashPlate("29A12345"));
+        // Cùng một chuỗi ở cột CCCD và cột biển số không cho cùng hash
+        Assert.NotEqual(Encryptor.HashIdentity("29A12345"), hash);
     }
 }

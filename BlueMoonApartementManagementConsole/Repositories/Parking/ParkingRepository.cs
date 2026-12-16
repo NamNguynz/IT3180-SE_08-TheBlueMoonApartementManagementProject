@@ -1,0 +1,118 @@
+using BlueMoonApartementManagementConsole.Data;
+using BlueMoonApartementManagementConsole.Infrastructure.Security;
+using BlueMoonApartementManagementConsole.Models.DTOs;
+using BlueMoonApartementManagementConsole.Models.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace BlueMoonApartementManagementConsole.Repositories;
+
+public sealed class ParkingRepository(AppDbContext db, IPersonalDataEncryptor personalData) : IParkingRepository
+{
+    // ===== Loại xe =====
+
+    public async Task<IReadOnlyList<VehicleTypeEntity>> GetVehicleTypesAsync(CancellationToken ct = default) =>
+        await db.VehicleTypes.AsNoTracking().OrderBy(t => t.Id).ToListAsync(ct);
+
+    public Task<VehicleTypeEntity?> GetVehicleTypeAsync(int id, CancellationToken ct = default) =>
+        db.VehicleTypes.FirstOrDefaultAsync(t => t.Id == id, ct);
+
+    // So khớp không phân biệt hoa thường; unique index của DB thì phân biệt hoa thường.
+    public Task<bool> VehicleTypeNameExistsAsync(string name, int? exceptId, CancellationToken ct = default)
+    {
+        var key = name.ToLower();
+        return db.VehicleTypes.AnyAsync(t => t.Name.ToLower() == key && (exceptId == null || t.Id != exceptId), ct);
+    }
+
+    public async Task AddVehicleTypeAsync(VehicleTypeEntity entity, CancellationToken ct = default) =>
+        await db.VehicleTypes.AddAsync(entity, ct);
+
+    // ===== Bãi và chỗ đỗ =====
+
+    public async Task<IReadOnlyList<ParkingZoneSummary>> GetZoneSummariesAsync(CancellationToken ct = default) =>
+        await db.ParkingZones.AsNoTracking()
+            .OrderBy(z => z.Code)
+            .Select(z => new ParkingZoneSummary(
+                z.Id, z.Code, z.Name, z.Rows, z.Cols, z.Note,
+                z.Slots.Count(s => s.Status != ParkingSlotStatus.Trong),
+                z.Slots.Count(s => s.Status == ParkingSlotStatus.DaGanHo)))
+            .ToListAsync(ct);
+
+    public Task<ParkingZoneEntity?> GetZoneWithSlotsAsync(int id, CancellationToken ct = default) =>
+        db.ParkingZones.AsNoTracking()
+            .Include(z => z.Slots.OrderBy(s => s.Row).ThenBy(s => s.Col))
+                .ThenInclude(s => s.Household)
+            .FirstOrDefaultAsync(z => z.Id == id, ct);
+
+    public Task<ParkingZoneEntity?> GetZoneAsync(int id, CancellationToken ct = default) =>
+        db.ParkingZones.FirstOrDefaultAsync(z => z.Id == id, ct);
+
+    public Task<bool> ZoneCodeExistsAsync(string code, CancellationToken ct = default) =>
+        db.ParkingZones.AnyAsync(z => z.Code == code, ct);
+
+    public async Task AddZoneAsync(ParkingZoneEntity zone, CancellationToken ct = default) =>
+        await db.ParkingZones.AddAsync(zone, ct);
+
+    public async Task<IReadOnlyList<ParkingSlotEntity>> GetSlotsAsync(
+        int zoneId, IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
+        await db.ParkingSlots
+            .Where(s => s.ZoneId == zoneId && ids.Contains(s.Id))
+            .OrderBy(s => s.Row).ThenBy(s => s.Col)
+            .ToListAsync(ct);
+
+    public Task<ParkingSlotEntity?> GetSlotAsync(int id, CancellationToken ct = default) =>
+        db.ParkingSlots.Include(s => s.Household).FirstOrDefaultAsync(s => s.Id == id, ct);
+
+    public Task<bool> SlotInUseAsync(int slotId, int? exceptVehicleId, CancellationToken ct = default) =>
+        db.Vehicles.AnyAsync(v => v.SlotId == slotId && (exceptVehicleId == null || v.Id != exceptVehicleId), ct);
+
+    // ===== Hộ (chỉ đọc) =====
+
+    public Task<string?> GetHouseholdNumberAsync(int householdId, CancellationToken ct = default) =>
+        db.Households.AsNoTracking()
+            .Where(h => h.Id == householdId)
+            .Select(h => (string?)h.HouseholdNumber)
+            .FirstOrDefaultAsync(ct);
+
+    // ===== Phương tiện =====
+
+    public async Task<IReadOnlyList<VehicleEntity>> GetVehiclesAsync(
+        int? householdId, string? plate, CancellationToken ct = default)
+    {
+        var query = db.Vehicles.AsNoTracking()
+            .Include(v => v.VehicleType)
+            .Include(v => v.Household)
+            .Include(v => v.Slot)
+            .AsQueryable();
+
+        if (householdId is int hid)
+            query = query.Where(v => v.HouseholdId == hid);
+
+        // Biển số mã hóa không tìm một phần được: chuẩn hóa rồi so hash, chỉ khớp đủ cả biển
+        if (!string.IsNullOrWhiteSpace(plate))
+        {
+            var hash = personalData.HashPlate(plate);
+            query = query.Where(v => v.PlateHash == hash);
+        }
+
+        return await query.OrderBy(v => v.Id).ToListAsync(ct);
+    }
+
+    public Task<VehicleEntity?> GetVehicleAsync(int id, CancellationToken ct = default) =>
+        db.Vehicles
+            .Include(v => v.VehicleType)
+            .Include(v => v.Household)
+            .Include(v => v.Slot)
+            .FirstOrDefaultAsync(v => v.Id == id, ct);
+
+    public Task<bool> PlateInUseAsync(string plate, int? exceptVehicleId, CancellationToken ct = default)
+    {
+        var hash = personalData.HashPlate(plate);
+        return db.Vehicles.AnyAsync(
+            v => v.IsActive && v.PlateHash == hash && (exceptVehicleId == null || v.Id != exceptVehicleId), ct);
+    }
+
+    public async Task AddVehicleAsync(VehicleEntity vehicle, CancellationToken ct = default) =>
+        await db.Vehicles.AddAsync(vehicle, ct);
+
+    public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
+}

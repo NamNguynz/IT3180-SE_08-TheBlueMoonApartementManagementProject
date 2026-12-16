@@ -32,5 +32,13 @@ namespace BlueMoonApartementManagementConsole.Models.Enums;
         RecordPayment,
         RecordDebtReminder,
         CreateBuilding,
+        CreateVehicleType,
+        UpdateVehicleType,
+        CreateParkingZone,
+        UpdateParkingSlots,
+        AssignParkingSlot,
+        CreateVehicle,
+        UpdateVehicle,
+        StopVehicle,
         ExportReport
     }

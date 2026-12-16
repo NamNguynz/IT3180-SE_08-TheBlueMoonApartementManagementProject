@@ -73,6 +73,8 @@ builder.Services.AddScoped<IIncomeReportRepository, IncomeReportRepository>();
 builder.Services.AddScoped<IDebtReportService, DebtReportService>();
 builder.Services.AddScoped<IIncomeReportService, IncomeReportService>();
 builder.Services.AddScoped<IReportExcelService, ReportExcelService>();
+builder.Services.AddScoped<IParkingRepository, ParkingRepository>();
+builder.Services.AddScoped<IParkingService, ParkingService>();
 
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -267,6 +269,9 @@ using (var scope = app.Services.CreateScope())
     var encryptedRows = await PersonalDataBackfill.EncryptLegacyRowsAsync(db);
     if (encryptedRows > 0)
         app.Logger.LogInformation("Đã mã hóa dữ liệu cá nhân của {Count} nhân khẩu còn lưu bản rõ.", encryptedRows);
+
+    // PBI-039: bảng loại xe còn trống thì thêm 4 loại ban đầu (BQT thêm, sửa, ngừng dùng sau đó)
+    await VehicleTypeSeeder.SeedAsync(db);
 
     if (!await db.Users.AnyAsync(u => u.Role == UserRole.BQT))
     {
