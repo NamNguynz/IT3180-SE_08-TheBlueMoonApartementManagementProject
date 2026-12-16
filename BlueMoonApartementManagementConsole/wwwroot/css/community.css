@@ -1,0 +1,96 @@
+.community-page {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.community-page .card-box {
+    min-width: 0;
+}
+
+.community-page textarea {
+    width: 100%;
+    min-height: 5.5rem;
+    resize: vertical;
+    font: inherit;
+}
+
+.community-wide-field {
+    flex: 1 1 100%;
+}
+
+.community-page .data-table td {
+    vertical-align: top;
+}
+
+.community-content-cell {
+    min-width: 14rem;
+    max-width: 30rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.community-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.community-actions select,
+.community-actions input,
+.community-actions textarea {
+    min-width: 8rem;
+}
+
+.community-task-form {
+    display: grid;
+    min-width: 16rem;
+    gap: .45rem;
+}
+
+.community-task-form textarea {
+    min-height: 3.5rem;
+}
+
+.community-chart-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.community-chart-card {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: .75rem;
+}
+
+.community-chart {
+    position: relative;
+    height: 15rem;
+}
+
+.community-file-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+.community-file-list a {
+    white-space: nowrap;
+}
+
+.community-inline-form {
+    min-width: 15rem;
+}
+
+@media (max-width: 720px) {
+    .community-content-cell {
+        min-width: 10rem;
+    }
+
+    .community-page .filter-bar label {
+        min-width: 100%;
+    }
+}

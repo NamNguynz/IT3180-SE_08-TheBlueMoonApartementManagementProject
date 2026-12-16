@@ -29,6 +29,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<ParkingZoneEntity> ParkingZones => Set<ParkingZoneEntity>();
     public DbSet<ParkingSlotEntity> ParkingSlots => Set<ParkingSlotEntity>();
     public DbSet<VehicleEntity> Vehicles => Set<VehicleEntity>();
+    public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
+    public DbSet<NotificationReadEntity> NotificationReads => Set<NotificationReadEntity>();
+    public DbSet<ComplaintEntity> Complaints => Set<ComplaintEntity>();
+    public DbSet<VoteCampaignEntity> VoteCampaigns => Set<VoteCampaignEntity>();
+    public DbSet<VoteOptionEntity> VoteOptions => Set<VoteOptionEntity>();
+    public DbSet<BallotEntity> Ballots => Set<BallotEntity>();
+    public DbSet<FacilityItemEntity> FacilityItems => Set<FacilityItemEntity>();
+    public DbSet<MaintenanceTaskEntity> MaintenanceTasks => Set<MaintenanceTaskEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -471,6 +479,116 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
                 t.HasCheckConstraint("ck_debt_reminders_remaining", "\"Remaining\" > 0");
                 t.HasCheckConstraint("ck_debt_reminders_channel",
                     "\"Channel\" IN ('GiayBao','DienThoai','TrucTiep','TinNhan')");
+            });
+
+            modelBuilder.Entity<NotificationEntity>(e =>
+            {
+                e.ToTable("notifications");
+                e.HasKey(n => n.Id);
+                e.Property(n => n.Title).HasMaxLength(150).IsRequired();
+                e.Property(n => n.Content).HasMaxLength(5000).IsRequired();
+                e.Property(n => n.Audience).HasConversion<string>().HasMaxLength(20).IsRequired();
+                e.Property(n => n.PublishedAt).IsRequired();
+                e.HasIndex(n => n.PublishedAt);
+                e.HasOne(n => n.Household).WithMany().HasForeignKey(n => n.HouseholdId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(n => n.CreatedBy).WithMany().HasForeignKey(n => n.CreatedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<NotificationReadEntity>(e =>
+            {
+                e.ToTable("notification_reads");
+                e.HasKey(r => r.Id);
+                e.Property(r => r.ReadAt).IsRequired();
+                e.HasIndex(r => new { r.NotificationId, r.UserId }).IsUnique();
+                e.HasOne(r => r.Notification).WithMany(n => n.Reads).HasForeignKey(r => r.NotificationId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ComplaintEntity>(e =>
+            {
+                e.ToTable("complaints");
+                e.HasKey(c => c.Id);
+                e.Property(c => c.Code).HasMaxLength(40).IsRequired();
+                e.Property(c => c.Type).HasMaxLength(50).IsRequired();
+                e.Property(c => c.Content).HasMaxLength(4000).IsRequired();
+                e.Property(c => c.AttachmentsJson).HasColumnType("text").IsRequired();
+                e.Property(c => c.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+                e.Property(c => c.Reply).HasMaxLength(2000);
+                e.Property(c => c.CreatedAt).IsRequired();
+                e.Property(c => c.UpdatedAt).IsRequired();
+                e.HasIndex(c => c.Code).IsUnique();
+                e.HasIndex(c => new { c.HouseholdId, c.CreatedAt });
+                e.HasOne(c => c.Household).WithMany().HasForeignKey(c => c.HouseholdId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(c => c.CreatedBy).WithMany().HasForeignKey(c => c.CreatedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<VoteCampaignEntity>(e =>
+            {
+                e.ToTable("vote_campaigns");
+                e.HasKey(c => c.Id);
+                e.Property(c => c.Title).HasMaxLength(150).IsRequired();
+                e.Property(c => c.Description).HasMaxLength(3000).IsRequired();
+                e.Property(c => c.StartsAt).IsRequired();
+                e.Property(c => c.EndsAt).IsRequired();
+                e.HasIndex(c => new { c.PublishedAt, c.StartsAt, c.EndsAt });
+                e.HasOne(c => c.CreatedBy).WithMany().HasForeignKey(c => c.CreatedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<VoteOptionEntity>(e =>
+            {
+                e.ToTable("vote_options");
+                e.HasKey(o => o.Id);
+                e.Property(o => o.Label).HasMaxLength(200).IsRequired();
+                e.HasIndex(o => new { o.CampaignId, o.Label }).IsUnique();
+                e.HasOne(o => o.Campaign).WithMany(c => c.Options).HasForeignKey(o => o.CampaignId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<BallotEntity>(e =>
+            {
+                e.ToTable("ballots");
+                e.HasKey(b => b.Id);
+                e.Property(b => b.SubmittedAt).IsRequired();
+                e.HasIndex(b => new { b.CampaignId, b.HouseholdId }).IsUnique();
+                e.HasOne(b => b.Campaign).WithMany(c => c.Ballots).HasForeignKey(b => b.CampaignId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(b => b.Option).WithMany(o => o.Ballots).HasForeignKey(b => b.OptionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(b => b.Household).WithMany().HasForeignKey(b => b.HouseholdId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(b => b.Resident).WithMany().HasForeignKey(b => b.ResidentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<FacilityItemEntity>(e =>
+            {
+                e.ToTable("facility_items");
+                e.HasKey(i => i.Id);
+                e.Property(i => i.Code).HasMaxLength(30).IsRequired();
+                e.Property(i => i.Name).HasMaxLength(150).IsRequired();
+                e.Property(i => i.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+                e.Property(i => i.Note).HasMaxLength(1000);
+                e.HasIndex(i => i.Code).IsUnique();
+            });
+
+            modelBuilder.Entity<MaintenanceTaskEntity>(e =>
+            {
+                e.ToTable("maintenance_tasks");
+                e.HasKey(t => t.Id);
+                e.Property(t => t.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+                e.Property(t => t.Assignee).HasMaxLength(100);
+                e.Property(t => t.Note).HasMaxLength(2000);
+                e.Property(t => t.UpdatedAt).IsRequired();
+                e.HasIndex(t => new { t.ItemId, t.UpdatedAt });
+                e.HasOne(t => t.Item).WithMany(i => i.MaintenanceTasks).HasForeignKey(t => t.ItemId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
             e.HasKey(r => r.Id);
             e.Property(r => r.Remaining).HasPrecision(18, 2);
