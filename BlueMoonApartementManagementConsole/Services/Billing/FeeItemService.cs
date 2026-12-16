@@ -189,6 +189,8 @@ public sealed class FeeItemService(
             var currentTypes = entity.TypeRates.OrderByDescending(r => r.EffectiveFrom).FirstOrDefault();
             if (currentTypes is not null && request.EffectiveFrom <= currentTypes.EffectiveFrom)
                 return Conflict<FeeItemResponse>("Thời điểm hiệu lực phải sau thời điểm bắt đầu của đơn giá hiện tại.");
+            if (IsUnavailable(entity))
+                return new(FeeItemStatus.FeatureUnavailable, Message: "Tính năng không khả dụng.");
 
             var changes = new List<string>();
             foreach (var input in request.TypeRates)
@@ -228,6 +230,8 @@ public sealed class FeeItemService(
         var currentCommon = entity.Rates.OrderByDescending(r => r.EffectiveFrom).FirstOrDefault();
         if (currentCommon is not null && request.EffectiveFrom <= currentCommon.EffectiveFrom)
             return Conflict<FeeItemResponse>("Thời điểm hiệu lực phải sau thời điểm bắt đầu của đơn giá hiện tại.");
+        if (IsUnavailable(entity))
+            return new(FeeItemStatus.FeatureUnavailable, Message: "Tính năng không khả dụng.");
 
         var oldText = currentCommon?.Rate.ToString("N0") ?? "chưa có";
         if (currentCommon is not null && (currentCommon.EffectiveTo is null || currentCommon.EffectiveTo > request.EffectiveFrom))
@@ -290,6 +294,9 @@ public sealed class FeeItemService(
             entity.CalculationBasis ?? CalculationBasis.CoDinh,
             entity.Unit ?? string.Empty, entity.RateMode, day, rates);
     }
+
+    /// <summary>Khoản dịch vụ v2.0 khi cờ đang tắt (AC-013).</summary>
+    private bool IsUnavailable(FeeItemEntity feeItem) => !_servicesV2 && ServicesV2Fees.Requires(feeItem);
 
     // ---- Validation rules (AC-006, AC-009) ----
 
@@ -423,7 +430,7 @@ public sealed class FeeItemService(
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static FeeItemResponse Map(FeeItemEntity f) =>
+    private FeeItemResponse Map(FeeItemEntity f) =>
         new(f.Id, f.Code, f.Name, f.FeeType, f.FeeScope, f.FeeCycle, f.CalculationBasis,
             f.RateMode, f.Unit, f.Note,
             f.Rates
@@ -438,5 +445,6 @@ public sealed class FeeItemService(
             f.EffectiveFrom,
             f.EffectiveTo,
             f.VehicleTypeId,
-            f.VehicleType?.Name);
+            f.VehicleType?.Name,
+            Available: !IsUnavailable(f));
 }

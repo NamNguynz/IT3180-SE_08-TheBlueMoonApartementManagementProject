@@ -1,7 +1,9 @@
+using BlueMoonApartementManagementConsole.Infrastructure.Features;
 using BlueMoonApartementManagementConsole.Models;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
 using BlueMoonApartementManagementConsole.Repositories;
+using Microsoft.Extensions.Options;
 
 namespace BlueMoonApartementManagementConsole.Services;
 
@@ -28,6 +30,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 ///      Hộ không phải nộp đồng nào (cơ sở tính bằng 0, hoặc số tiền làm tròn về 0) thì không có dòng, nên không hiện
 ///      ở trang thu tiền. Bảng kê không có dòng nào thì không lập/bổ sung kỳ.
 ///      Loại xe đang có xe gửi mà chưa có khoản thu thì kỳ vẫn lập, kết quả kèm cảnh báo (Warnings).
+///      Tắt cờ Features:ServicesV2 thì kỳ có khoản dịch vụ (ServicesV2Fees) bị từ chối, và không có cảnh báo gửi xe.
 ///   6. Lưu kỳ thu (hoặc các khoản bổ sung) cùng đơn giá đã áp dụng và các dòng phải thu trong một lần lưu, rồi ghi nhật ký.
 ///      Đổi đơn giá về sau không làm thay đổi số đã chụp của kỳ này.
 /// Các khoản bắt buộc của một hộ cộng lại thành một số phải nộp cho cả kỳ (gom thành một lần thu).
@@ -35,8 +38,13 @@ namespace BlueMoonApartementManagementConsole.Services;
 public sealed class BillingPeriodService(
     IBillingPeriodRepository repo,
     IAuditService audit,
-    TimeProvider clock) : IBillingPeriodService
+    TimeProvider clock,
+    IOptions<FeatureOptions>? features = null) : IBillingPeriodService
 {
+    private const string Unavailable = "Tính năng không khả dụng.";
+
+    private readonly bool _servicesV2 = features?.Value.ServicesV2 ?? true;
+
     /// <summary>Đơn giá đã chọn cho một khoản trong kỳ: một giá chung hoặc đủ ba giá theo loại căn.</summary>
     private sealed record ItemRates(
         RateMode Mode,
@@ -68,6 +76,8 @@ public sealed class BillingPeriodService(
         var missing = request.FeeItemIds.Where(id => feeItems.All(f => f.Id != id)).ToList();
         if (missing.Count > 0)
             return Invalid($"Không tìm thấy khoản thu #{missing[0]}.");
+        if (!_servicesV2 && feeItems.Any(ServicesV2Fees.Requires))
+            return new(FeeItemStatus.FeatureUnavailable, Message: Unavailable);
 
         var modes = ParseRateChoices(request.RateChoices ?? [], feeItems, out var choiceError);
         if (choiceError is not null)
@@ -195,9 +205,11 @@ public sealed class BillingPeriodService(
             $"{typedItemCount} khoản giá theo loại, {householdCount} hộ, " +
             $"tổng phải thu {receivables.Sum(r => r.Amount):N0} đ", ct);
 
-        var warnings = (await repo.GetVehicleTypesWithoutFeeItemAsync(ct))
-            .Select(t => $"Loại xe {t.Name} có {t.ActiveVehicles} xe đang gửi nhưng chưa có khoản thu gửi xe, chưa tính phí.")
-            .ToList();
+        List<string> warnings = _servicesV2
+            ? (await repo.GetVehicleTypesWithoutFeeItemAsync(ct))
+                .Select(t => $"Loại xe {t.Name} có {t.ActiveVehicles} xe đang gửi nhưng chưa có khoản thu gửi xe, chưa tính phí.")
+                .ToList()
+            : [];
         var response = await GetByIdAsync(period.Id, ct);
         return new(FeeItemStatus.Success, response! with { Warnings = warnings });
     }
@@ -215,6 +227,8 @@ public sealed class BillingPeriodService(
         var feeItem = (await repo.GetFeeItemsAsync([feeItemId], ct)).SingleOrDefault();
         if (feeItem is null)
             return new(FeeItemStatus.NotFound, Message: "Không tìm thấy khoản thu.");
+        if (!_servicesV2 && ServicesV2Fees.Requires(feeItem))
+            return new(FeeItemStatus.FeatureUnavailable, Message: Unavailable);
 
         var household = await repo.GetHouseholdBasisAsync(householdId, ct);
         if (household is null)
