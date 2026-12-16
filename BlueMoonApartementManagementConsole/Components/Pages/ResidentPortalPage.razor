@@ -15,6 +15,20 @@
 
     <div id="rpAlert" class="alert" role="alert" hidden></div>
 
+    <section class="card-box" aria-labelledby="rpNotificationsTitle">
+        <div class="ap-section-heading">
+            <h2 id="rpNotificationsTitle" class="card-title">Thông báo mới</h2>
+            <a class="btn-link" href="/cu-dan/tuong-tac">Mở tương tác cư dân</a>
+        </div>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Ngày đăng</th><th>Tiêu đề</th><th>Nội dung</th></tr></thead>
+                <tbody id="rpNotificationSummaryRows"></tbody>
+            </table>
+        </div>
+        <p id="rpNotificationSummaryEmpty" class="muted" hidden>Chưa có thông báo mới.</p>
+    </section>
+
     <div class="tabs" role="tablist" aria-label="Cổng cư dân">
         <button type="button" class="tab-button is-active" role="tab" id="rpTabHouseholdBtn"
                 aria-selected="true" aria-controls="rpTabHousehold" data-rp-tab="rpTabHousehold">
