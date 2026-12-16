@@ -4,7 +4,7 @@
     var TYPE_LABELS = { BatBuoc: 'Bắt buộc', TuNguyen: 'Tự nguyện', BaoTriRieng: 'Bảo trì riêng' };
     var SCOPE_LABELS = { Chung: 'Toàn chung cư', ChiDinh: 'Chỉ định hộ' };
     var CYCLE_LABELS = { MotLan: 'Một lần', Thang: 'Hàng tháng', Nam: 'Hàng năm' };
-    var BASIS_LABELS = { DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định' };
+    var BASIS_LABELS = { DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định', PhuongTien: 'Phương tiện' };
     var RATE_MODE_LABELS = { Chung: 'Chung', TheoLoai: 'Theo loại' };
     var APT_TYPES = ['CanHo', 'Kiot', 'Penthouse'];
     var APT_LABELS = { CanHo: 'Căn hộ ở', Kiot: 'Kiot', Penthouse: 'Penthouse' };
@@ -252,7 +252,8 @@
         tr.appendChild(cell(TYPE_LABELS[item.feeType] || item.feeType));
         tr.appendChild(cell(SCOPE_LABELS[item.feeScope] || item.feeScope));
         tr.appendChild(cell(CYCLE_LABELS[item.feeCycle] || item.feeCycle));
-        tr.appendChild(cell(BASIS_LABELS[item.calculationBasis] || item.calculationBasis || ''));
+        var basisText = BASIS_LABELS[item.calculationBasis] || item.calculationBasis || '';
+        tr.appendChild(cell(item.vehicleTypeName ? basisText + ' (' + item.vehicleTypeName + ')' : basisText));
         tr.appendChild(cell(RATE_MODE_LABELS[item.rateMode] || item.rateMode || 'Chung'));
         tr.appendChild(cell(item.unit || ''));
         if (item.rateMode === 'TheoLoai') {

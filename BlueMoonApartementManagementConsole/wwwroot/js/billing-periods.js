@@ -4,7 +4,7 @@
     const rootId = 'billingPeriods';
     // Nhãn giống trang Khoản thu (fee-items.js)
     const CYCLE_LABELS = { MotLan: 'Một lần', Thang: 'Hàng tháng', Nam: 'Hàng năm' };
-    const BASIS_LABELS = { DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định' };
+    const BASIS_LABELS = { DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định', PhuongTien: 'Phương tiện' };
     const RATE_MODE_LABELS = { Chung: 'Chung', TheoLoai: 'Theo loại' };
     const APT_TYPES = ['CanHo', 'Kiot', 'Penthouse'];
     const APT_LABELS = { CanHo: 'Căn hộ ở', Kiot: 'Kiot', Penthouse: 'Penthouse' };
@@ -60,6 +60,17 @@
         alert.classList.toggle('alert-success', success);
         alert.hidden = false;
         alert.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+
+    // Phần chưa tính được phí mà máy chủ báo sau khi lập kỳ; danh sách rỗng thì ẩn khung
+    const showWarnings = (warnings = []) => {
+        const box = $('#bpWarnings');
+        box.replaceChildren(...warnings.map((message) => {
+            const line = document.createElement('p');
+            line.textContent = message;
+            return line;
+        }));
+        box.hidden = warnings.length === 0;
     };
 
     const api = async (url, options = {}) => {
@@ -504,6 +515,7 @@
         const button = form.querySelector('[type="submit"]');
         button.disabled = true;
         button.textContent = 'Đang lập...';
+        showWarnings();
         try {
             const response = await api('/api/ky-thu', { method: 'POST', body });
             if (response.status === 401) return;
@@ -524,6 +536,7 @@
             if (targetDialog?.open) targetDialog.close();
             await loadPeriods();
             showAlert(`Đã lập bảng kê ${periodName(response.data).toLocaleLowerCase('vi')}: ${response.data.households.length} hộ, tổng ${formatMoney(response.data.totalAmount)} đ.`, true);
+            showWarnings(response.data.warnings ?? []);
         } catch {
             showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
         } finally {

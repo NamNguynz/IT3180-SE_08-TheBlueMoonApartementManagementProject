@@ -106,8 +106,9 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         SkipIfNoDatabase();
         var roles = await ServicesTestSupport.SeedRolesAsync(Accounts, "pages");
         // Phần chỉ BQT có (AuthorizeView QuanTriHeThong); JS dựa vào việc có các id này để cho chỉnh sửa
-        string[] adminOnly = ["pkZoneForm", "pkToolbar", "pkAssignForm", "pkVehicleForm", "pkTypeForm"];
-        string[] forEveryone = ["pkZoneSelect", "pkZoom", "pkGrid", "pkSearchForm", "pkVehicleRows"];
+        string[] adminOnly = ["pkZoneForm", "pkToolbar", "pkAssignForm", "pkVehicleForm", "pkTypeForm",
+            "pkFeeCreateForm", "pkFeeRateForm"];
+        string[] forEveryone = ["pkZoneSelect", "pkZoom", "pkGrid", "pkSearchForm", "pkVehicleRows", "pkFeeRows"];
 
         var bqt = (await UiFlow.GetAsync(await LoginAsync(roles.Bqt.Username, UserRole.BQT), "/dich-vu/gui-xe")).Html;
         var accountant = (await UiFlow.GetAsync(await LoginAsync(roles.Accountant.Username, UserRole.KE_TOAN), "/dich-vu/gui-xe")).Html;

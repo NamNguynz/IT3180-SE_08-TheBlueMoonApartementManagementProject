@@ -44,6 +44,10 @@ else
                     aria-selected="false" aria-controls="pkTabVehicles" data-pk-tab="pkTabVehicles">
                 Phương tiện
             </button>
+            <button type="button" class="tab-button" role="tab" id="pkTabFeesBtn"
+                    aria-selected="false" aria-controls="pkTabFees" data-pk-tab="pkTabFees">
+                Phí gửi xe
+            </button>
         </div>
 
         <div id="pkTabZones" class="tab-panel is-active" role="tabpanel" aria-labelledby="pkTabZonesBtn">
@@ -222,6 +226,67 @@ else
                             </table>
                         </div>
                     </details>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+
+        <div id="pkTabFees" class="tab-panel" role="tabpanel" aria-labelledby="pkTabFeesBtn">
+            <div class="card-box">
+                <p class="muted">
+                    Mỗi loại xe là một khoản thu hàng tháng, tính theo số xe đang gửi của hộ khi lập kỳ thu.
+                    Loại xe chưa có khoản thu thì chưa được tính phí.
+                </p>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Loại xe</th>
+                                <th>Trạng thái</th>
+                                <th>Khoản thu</th>
+                                <th>Đơn giá (đ/xe/tháng)</th>
+                                <th>Hiệu lực từ</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pkFeeRows"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <AuthorizeView Policy="QuanTriHeThong" Context="feeAuth">
+                <Authorized>
+                    <form id="pkFeeCreateForm" class="card-box filter-bar" hidden>
+                        <h2 id="pkFeeCreateTitle">Tạo khoản thu gửi xe</h2>
+                        <label>Mã khoản thu
+                            <input name="code" required maxlength="30" />
+                        </label>
+                        <label>Tên khoản thu
+                            <input name="name" required maxlength="100" />
+                        </label>
+                        <label>Đơn giá (đ/xe/tháng)
+                            <input name="rate" type="number" min="1" step="1" required />
+                        </label>
+                        <label>Hiệu lực từ
+                            <input name="effectiveFrom" type="date" required />
+                        </label>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn-approve">Tạo khoản thu</button>
+                            <button type="button" id="pkFeeCreateCancel" class="btn-secondary">Hủy</button>
+                        </div>
+                    </form>
+                    <form id="pkFeeRateForm" class="card-box filter-bar" hidden>
+                        <h2 id="pkFeeRateTitle">Đổi đơn giá</h2>
+                        <label>Đơn giá mới (đ/xe/tháng)
+                            <input name="rate" type="number" min="1" step="1" required />
+                        </label>
+                        <label>Hiệu lực từ
+                            <input name="effectiveFrom" type="date" required />
+                        </label>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn-approve">Lưu đơn giá</button>
+                            <button type="button" id="pkFeeRateCancel" class="btn-secondary">Hủy</button>
+                        </div>
+                    </form>
                 </Authorized>
             </AuthorizeView>
         </div>

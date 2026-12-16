@@ -165,7 +165,7 @@
 
     const formatMoney = (value) => Number(value).toLocaleString('vi-VN') + ' đ';
     const formatNumber = (value) => Number(value).toLocaleString('vi-VN');
-    const basisLabels = { DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định' };
+    const basisLabels = { DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định', PhuongTien: 'Phương tiện' };
     const statusBadgeClass = (status) =>
         status === 'DaNopDu' ? 'badge badge-ok'
             : status === 'NopMotPhan' ? 'badge badge-warn' : 'badge badge-muted';
