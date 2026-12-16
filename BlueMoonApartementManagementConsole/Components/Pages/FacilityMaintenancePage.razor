@@ -1,0 +1,54 @@
+@page "/quan-tri/co-so-vat-chat"
+@attribute [Authorize(Policy = "QuanTriHeThong")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+@using Microsoft.AspNetCore.Authorization
+
+<HeadContent>
+    <link rel="stylesheet" href="css/community.css?v=1" />
+</HeadContent>
+
+<section id="facility-admin-page" class="page community-page">
+    <header class="page-head">
+        <h1>Cơ sở vật chất và bảo trì</h1>
+        <p class="muted">Theo dõi hạng mục, tình trạng và lịch sử công việc bảo trì.</p>
+    </header>
+    <div id="community-message" class="alert" role="alert" hidden></div>
+
+    <section class="card-box">
+        <h2 class="card-title">Thêm hạng mục CSVC</h2>
+        <form id="admin-facility-form" class="filter-bar">
+            <label>Mã hạng mục
+                <input name="code" maxlength="30" required />
+            </label>
+            <label>Tên hạng mục
+                <input name="name" maxlength="150" required />
+            </label>
+            <label>Tình trạng
+                <select name="status">
+                    <option value="Operational">Đang hoạt động</option>
+                    <option value="NeedsMaintenance">Cần bảo trì</option>
+                    <option value="UnderMaintenance">Đang bảo trì</option>
+                    <option value="OutOfService">Ngừng sử dụng</option>
+                </select>
+            </label>
+            <label>Ghi chú
+                <input name="note" maxlength="1000" />
+            </label>
+            <div class="filter-actions">
+                <button type="submit" id="admin-facility-submit" class="btn-approve">Thêm hạng mục</button>
+                <button type="button" id="admin-facility-cancel" class="btn-link" hidden>Hủy sửa</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="card-box">
+        <h2 class="card-title">Danh sách hạng mục và công việc</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Mã</th><th>Hạng mục</th><th>Tình trạng</th><th>Ghi chú</th><th>Công việc bảo trì</th><th></th></tr></thead>
+                <tbody id="admin-facility-rows"></tbody>
+            </table>
+        </div>
+        <p id="admin-facilities-empty" class="muted" hidden>Chưa có hạng mục CSVC.</p>
+    </section>
+</section>
