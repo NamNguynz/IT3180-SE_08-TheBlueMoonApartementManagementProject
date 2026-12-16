@@ -19,6 +19,13 @@ public interface IBillingPeriodRepository
     Task<List<BilledFeeItemRow>> GetBilledItemsAsync(IReadOnlyCollection<int> feeItemIds, CancellationToken ct = default);
     Task<List<HouseholdBillingBasis>> GetHouseholdBasesAsync(CancellationToken ct = default);
     Task<HouseholdBillingBasis?> GetHouseholdBasisAsync(int householdId, CancellationToken ct = default);
+
+    /// <summary>Số xe đang gửi theo (hộ, loại xe) của các loại xe đã cho; lọc theo một hộ nếu có. Chỉ đọc.</summary>
+    Task<List<VehicleCountRow>> GetVehicleCountsAsync(
+        IReadOnlyCollection<int> vehicleTypeIds, int? householdId = null, CancellationToken ct = default);
+
+    /// <summary>Loại xe đang có xe gửi nhưng chưa có khoản thu, để báo phần chưa tính được phí. Chỉ đọc.</summary>
+    Task<List<UnpricedVehicleTypeRow>> GetVehicleTypesWithoutFeeItemAsync(CancellationToken ct = default);
     Task AddAsync(BillingPeriodEntity period, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);
 }

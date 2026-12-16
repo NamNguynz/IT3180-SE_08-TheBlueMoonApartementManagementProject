@@ -36,6 +36,9 @@ public sealed record CreateFeeItemRequest
     /// </summary>
     public CalculationBasis? CalculationBasis { get; init; }
 
+    /// <summary>Loại xe của khoản phí gửi xe; bắt buộc khi cơ sở tính là PhuongTien, để trống với khoản khác.</summary>
+    public int? VehicleTypeId { get; init; }
+
     [StringLength(20)]
     public string? Unit { get; init; }
 
@@ -81,7 +84,9 @@ public sealed record FeeItemResponse(
     IReadOnlyList<FeeRateResponse> Rates,
     IReadOnlyList<FeeTypeRateResponse> TypeRates,
     DateOnly? EffectiveFrom = null,
-    DateOnly? EffectiveTo = null);
+    DateOnly? EffectiveTo = null,
+    int? VehicleTypeId = null,
+    string? VehicleTypeName = null);
 
 public sealed record FeeRateResponse(
     int Id,

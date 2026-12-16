@@ -84,7 +84,9 @@ public sealed record BillingPeriodResponse(
     DateTimeOffset CreatedAt,
     decimal TotalAmount,
     IReadOnlyList<BillingPeriodItemResponse> Items,
-    IReadOnlyList<HouseholdBillResponse> Households);
+    IReadOnlyList<HouseholdBillResponse> Households,
+    // Chỉ có ở kết quả lập kỳ: phần chưa tính được phí mà người lập cần biết
+    IReadOnlyList<string>? Warnings = null);
 
 /// <summary>
 /// Khoản thu trong kỳ. Với chế độ Chung, Rate/RateEffectiveFrom giải thích số tiền đã tính;

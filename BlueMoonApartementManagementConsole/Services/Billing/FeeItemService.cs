@@ -1,9 +1,11 @@
 using System.Text.RegularExpressions;
+using BlueMoonApartementManagementConsole.Infrastructure.Features;
 using BlueMoonApartementManagementConsole.Models;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
 using BlueMoonApartementManagementConsole.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace BlueMoonApartementManagementConsole.Services;
@@ -12,12 +14,18 @@ namespace BlueMoonApartementManagementConsole.Services;
 public sealed class FeeItemService(
     IFeeItemRepository repo,
     IAuditService audit,
-    TimeProvider clock) : IFeeItemService
+    TimeProvider clock,
+    IParkingRepository parking,
+    IOptions<FeatureOptions>? features = null) : IFeeItemService
 {
     // FEA-012: maintenance fee is only built once the business confirms it. Set to true after confirmation.
     private const bool MaintenanceFeeEnabled = false;
 
+    private const string VehicleUnit = "xe";
+
     private static readonly Regex CodeRegex = new("^[A-Z0-9_-]+$", RegexOptions.Compiled);
+
+    private readonly bool _servicesV2 = features?.Value.ServicesV2 ?? true;
 
     public async Task<IReadOnlyList<FeeItemResponse>> GetAllAsync(CancellationToken ct = default) =>
         (await repo.GetAllAsync(ct)).Select(Map).ToList();
@@ -44,7 +52,12 @@ public sealed class FeeItemService(
         if (await repo.CodeExistsAsync(code, null, ct))
             return Conflict<FeeItemResponse>("Mã khoản thu đã tồn tại.");
 
+        if (request.VehicleTypeId is not null
+            && (feeType == FeeType.TuNguyen || request.CalculationBasis != CalculationBasis.PhuongTien))
+            return Invalid<FeeItemResponse>("Chỉ khoản phí gửi xe (tính theo phương tiện) mới gắn loại xe.");
+
         FeeItemEntity entity;
+        VehicleTypeEntity? vehicleType = null;
         if (feeType == FeeType.TuNguyen)
         {
             // Khoản tự nguyện không có đơn giá: không có cơ sở tính, đơn vị, cách đặt giá;
@@ -90,6 +103,18 @@ public sealed class FeeItemService(
             if (error is not null)
                 return Invalid<FeeItemResponse>(error);
 
+            if (basis == CalculationBasis.PhuongTien)
+            {
+                var (type, failure) = await CheckVehicleFeeAsync(request, feeType, feeScope, feeCycle, unit, ct);
+                if (failure is not null)
+                    return failure;
+                vehicleType = type;
+
+                // AC-013: kiểm sau khi dữ liệu đã hợp lệ, giống khoản bảo trì riêng
+                if (!_servicesV2)
+                    return new(FeeItemStatus.FeatureUnavailable, Message: "Tính năng không khả dụng.");
+            }
+
             if (feeType == FeeType.BaoTriRieng && !MaintenanceFeeEnabled)
                 return new(FeeItemStatus.FeatureUnavailable, Message: "Tính năng không khả dụng.");
 
@@ -101,6 +126,7 @@ public sealed class FeeItemService(
                 FeeScope = feeScope,
                 FeeCycle = feeCycle,
                 CalculationBasis = basis,
+                VehicleTypeId = vehicleType?.Id,
                 Unit = unit,
                 Note = NormalizeOptional(request.Note),
                 RateMode = request.RateMode,
@@ -122,16 +148,22 @@ public sealed class FeeItemService(
 
         await repo.AddAsync(entity, ct);
         if (!await SaveAsync(ct))
-            return Conflict<FeeItemResponse>("Mã khoản thu đã tồn tại hoặc đã có đơn giá với thời điểm hiệu lực này.");
+            return Conflict<FeeItemResponse>(entity.VehicleTypeId is null
+                ? "Mã khoản thu đã tồn tại hoặc đã có đơn giá với thời điểm hiệu lực này."
+                : "Mã khoản thu đã tồn tại hoặc loại xe này đã có khoản thu. Vui lòng tải lại rồi thử lại.");
 
         await audit.LogAsync(AuditAction.CreateFeeItem, actorName, actorId,
             entity.Id.ToString(),
             $"Tạo khoản thu {entity.Code} - {entity.Name}" +
             (entity.FeeType == FeeType.TuNguyen
                 ? " (tự nguyện)"
-                : entity.RateMode == RateMode.TheoLoai ? " (đơn giá theo loại căn hộ)" : ""), ct);
+                : entity.RateMode == RateMode.TheoLoai
+                    ? " (đơn giá theo loại căn hộ)"
+                    : vehicleType is null ? "" : $" (gửi xe: {vehicleType.Name})"), ct);
 
-        return new(FeeItemStatus.Success, Map(entity));
+        return new(FeeItemStatus.Success, vehicleType is null
+            ? Map(entity)
+            : Map(entity) with { VehicleTypeName = vehicleType.Name });
     }
 
     public async Task<FeeItemOperationResult<FeeItemResponse>> ChangeRateAsync(
@@ -277,6 +309,34 @@ public sealed class FeeItemService(
         return null;
     }
 
+    /// <summary>
+    /// Ràng buộc của khoản phí gửi xe (PBI-039): bắt buộc, toàn chung cư, hàng tháng, đơn vị "xe",
+    /// gắn một loại xe đang dùng và loại xe đó chưa có khoản thu. Giá chung đã được ValidateMode bảo đảm.
+    /// </summary>
+    private async Task<(VehicleTypeEntity? Type, FeeItemOperationResult<FeeItemResponse>? Failure)> CheckVehicleFeeAsync(
+        CreateFeeItemRequest request, FeeType feeType, FeeScope feeScope, FeeCycle feeCycle, string unit,
+        CancellationToken ct)
+    {
+        var error = request.VehicleTypeId is null ? "Khoản phí gửi xe phải chọn loại xe."
+            : feeType != FeeType.BatBuoc ? "Khoản phí gửi xe phải là khoản thu bắt buộc."
+            : feeScope != FeeScope.Chung ? "Khoản phí gửi xe áp dụng toàn chung cư (chỉ hộ có xe mới phải nộp)."
+            : feeCycle != FeeCycle.Thang ? "Khoản phí gửi xe thu theo tháng."
+            : unit != VehicleUnit ? $"Đơn vị tính của khoản phí gửi xe là \"{VehicleUnit}\"."
+            : null;
+        if (error is not null)
+            return (null, Invalid<FeeItemResponse>(error));
+
+        // Chỉ đọc bảng của module Parking (RX1)
+        var type = await parking.GetVehicleTypeAsync(request.VehicleTypeId!.Value, ct);
+        if (type is null)
+            return (null, Invalid<FeeItemResponse>("Loại xe không tồn tại."));
+        if (!type.IsActive)
+            return (null, Invalid<FeeItemResponse>($"Loại xe {type.Name} đã ngừng sử dụng."));
+        if (await repo.VehicleTypeHasFeeItemAsync(type.Id, ct))
+            return (null, Conflict<FeeItemResponse>($"Loại xe {type.Name} đã có khoản thu gửi xe."));
+        return (type, null);
+    }
+
     /// <summary>Chế độ TheoLoai chỉ áp dụng cho khoản tính theo diện tích và cần đủ ba loại căn hộ.</summary>
     private static string? ValidateMode(
         CalculationBasis basis, RateMode mode, IReadOnlyList<FeeTypeRateRequest> typeRates)
@@ -376,5 +436,7 @@ public sealed class FeeItemService(
                 .Select(r => new FeeTypeRateResponse(r.Id, r.ApartmentType, r.Rate, r.EffectiveFrom, r.EffectiveTo))
                 .ToList(),
             f.EffectiveFrom,
-            f.EffectiveTo);
+            f.EffectiveTo,
+            f.VehicleTypeId,
+            f.VehicleType?.Name);
 }

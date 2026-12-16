@@ -88,6 +88,31 @@ public sealed class FeeCalculatorTests
     }
 
     [Fact]
+    public void QuantityFor_ParkingFee_CountsOnlyThisHouseholdAndThisVehicleType()
+    {
+        var fee = new FeeItemEntity { CalculationBasis = CalculationBasis.PhuongTien, VehicleTypeId = 1 };
+        var services = ServiceQuantities.FromVehicleCounts(
+            [new VehicleCountRow(1, 1, 2), new VehicleCountRow(1, 2, 1), new VehicleCountRow(2, 1, 5)]);
+
+        Assert.Equal(2m, FeeCalculator.QuantityFor(fee, Household(), services));
+        Assert.Equal(0m, FeeCalculator.QuantityFor(fee, Household(), ServiceQuantities.Empty));
+    }
+
+    [Theory]
+    [InlineData(CalculationBasis.DienTich)]
+    [InlineData(CalculationBasis.NhanKhau)]
+    [InlineData(CalculationBasis.Ho)]
+    [InlineData(CalculationBasis.CoDinh)]
+    public void QuantityFor_OtherFees_IgnoreVehicles(CalculationBasis basis)
+    {
+        var fee = new FeeItemEntity { CalculationBasis = basis };
+        var services = ServiceQuantities.FromVehicleCounts([new VehicleCountRow(1, 1, 9)]);
+
+        Assert.Equal(FeeCalculator.QuantityFor(basis, Household()),
+            FeeCalculator.QuantityFor(fee, Household(), services));
+    }
+
+    [Fact]
     public void BasisError_HouseholdWithoutResidents_IsNotAnError()
     {
         var perPersonFee = new FeeItemEntity { Code = "PHI_VS", CalculationBasis = CalculationBasis.NhanKhau };

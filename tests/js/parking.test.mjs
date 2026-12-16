@@ -26,6 +26,12 @@ function buildParkingPage({ admin = true } = {}) {
     vehiclesBtn.setAttribute('aria-selected', 'false');
     root.append(alertBox, zonesBtn, vehiclesBtn, zonesPanel, vehiclesPanel);
 
+    const feesBtn = el('button', 'pkTabFeesBtn', { className: 'tab-button', dataset: { pkTab: 'pkTabFees' } });
+    const feesPanel = el('div', 'pkTabFees', { className: 'tab-panel' });
+    const feeRows = el('tbody', 'pkFeeRows');
+    feesPanel.append(feeRows);
+    root.append(feesBtn, feesPanel);
+
     const zonesEmpty = el('div', 'pkZonesEmpty', { hidden: true });
     const zoneArea = el('div', 'pkZoneArea', { hidden: true });
     const zoneSelect = add(fakeSelect({ id: 'pkZoneSelect' }));
@@ -45,7 +51,8 @@ function buildParkingPage({ admin = true } = {}) {
 
     const page = {
         elements, root, alertBox, zonesBtn, vehiclesBtn, zonesPanel, vehiclesPanel, zonesEmpty, zoneArea,
-        zoneSelect, zoom, grid, searchForm, searchHousehold, searchPlate, searchClear, vehiclesEmpty, vehicleRows
+        zoneSelect, zoom, grid, searchForm, searchHousehold, searchPlate, searchClear, vehiclesEmpty, vehicleRows,
+        feesBtn, feesPanel, feeRows
     };
     if (!admin) return page;
 
@@ -89,10 +96,26 @@ function buildParkingPage({ admin = true } = {}) {
     const typeRows = el('tbody', 'pkTypeRows');
     vehiclesPanel.append(formTitle, vehicleForm, vehicleCancel, typeForm, typeRows);
 
+    const feeCreateFields = { code: input(), name: input(), rate: input(), effectiveFrom: input() };
+    const feeCreateForm = add(fakeForm('pkFeeCreateForm', feeCreateFields));
+    feeCreateForm.hidden = true;
+    const feeCreateTitle = el('h2', 'pkFeeCreateTitle');
+    const feeCreateCancel = el('button', 'pkFeeCreateCancel');
+    feeCreateForm.append(feeCreateTitle, feeCreateCancel);
+    const feeRateFields = { rate: input(), effectiveFrom: input() };
+    const feeRateForm = add(fakeForm('pkFeeRateForm', feeRateFields));
+    feeRateForm.hidden = true;
+    const feeRateTitle = el('h2', 'pkFeeRateTitle');
+    const feeRateCancel = el('button', 'pkFeeRateCancel');
+    feeRateForm.append(feeRateTitle, feeRateCancel);
+    feesPanel.append(feeCreateForm, feeRateForm);
+
     Object.assign(page, {
         zoneForm, toolbar, paintBtn, eraseBtn, assignBtn, pendingCount, saveBtn, discardBtn,
         assignForm, assignHousehold, assignTarget, unassignBtn, assignClose,
-        vehicleForm, vehicleFields, vehicleSubmit, vehicleCancel, formTitle, typeForm, typeRows
+        vehicleForm, vehicleFields, vehicleSubmit, vehicleCancel, formTitle, typeForm, typeRows,
+        feeCreateForm, feeCreateFields, feeCreateTitle, feeCreateCancel,
+        feeRateForm, feeRateFields, feeRateTitle, feeRateCancel
     });
     return page;
 }
@@ -128,7 +151,17 @@ function sampleData() {
             id: 100, householdId: 5, householdNumber: 'HK-05', vehicleTypeId: 1, vehicleTypeName: 'Xe máy',
             plate: '29A12345', slotId: 14, slotCode: 'B1-02-01', isActive: true
         }],
-        slots: [{ slotId: 14, code: 'B1-02-01', vehicleId: 100 }, { slotId: 17, code: 'B1-02-03', vehicleId: null }]
+        slots: [{ slotId: 14, code: 'B1-02-01', vehicleId: 100 }, { slotId: 17, code: 'B1-02-03', vehicleId: null }],
+        fees: [
+            {
+                id: 500, code: 'GUIXE_XEMAY', name: 'Phí gửi xe máy', calculationBasis: 'PhuongTien', vehicleTypeId: 1,
+                rates: [
+                    { rate: 80000, effectiveFrom: '2999-01-01', effectiveTo: null },
+                    { rate: 70000, effectiveFrom: '2020-01-01', effectiveTo: '2999-01-01' }
+                ]
+            },
+            { id: 501, code: 'PHI_DV', name: 'Phí dịch vụ', calculationBasis: 'DienTich', vehicleTypeId: null, rates: [] }
+        ]
     };
 }
 
@@ -142,6 +175,7 @@ function fakeApi(data = sampleData(), override = () => undefined) {
         if (custom !== undefined) return custom;
 
         if (method === 'GET') {
+            if (path === '/api/khoan-thu') return jsonResponse(200, data.fees);
             if (path === '/api/gui-xe') return jsonResponse(200, data.zones);
             if (path === '/api/gui-xe/loai-xe') return jsonResponse(200, data.types);
             if (path === '/api/gui-xe/ho') return jsonResponse(200, data.households);
@@ -683,4 +717,120 @@ test('đang chờ API mà người dùng đã sang trang khác: không lỗi, kh
 
     assert.equal(other.children.length, 0);
     assert.equal(cells(page).length, 0);
+});
+
+// ===== Phí gửi xe =====
+
+const isoDay = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, '0')).join('-');
+const todayIso = () => isoDay(new Date());
+const tomorrowIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return isoDay(d); };
+
+const feeRequests = (requests) => requests.filter((r) => r.url.startsWith('/api/khoan-thu'));
+const rowTexts = (row) => row.children.slice(0, 5).map((td) => td.children[0]?.textContent ?? td.textContent);
+const rowButtons = (row) => row.children[5].children;
+
+async function openFeeTab(options) {
+    const tools = await open(options);
+    await tools.dispatch('click', tools.page.feesBtn);
+    return tools;
+}
+
+test('phí gửi xe: chỉ đọc khoản thu khi mở tab, ghép đúng loại xe với khoản và giá', async () => {
+    const { page, requests, dispatch } = await open();
+    assert.equal(feeRequests(requests).length, 0);
+
+    await dispatch('click', page.feesBtn);
+
+    assert.deepEqual(feeRequests(requests).map((r) => r.url), ['/api/khoan-thu']);
+    assert.equal(page.feesPanel.classList.contains('is-active'), true);
+    assert.deepEqual(page.feeRows.children.map(rowTexts), [
+        ['Xe máy', 'Đang dùng', 'GUIXE_XEMAY – Phí gửi xe máy', '70.000 (từ 01/01/2999: 80.000)', '01/01/2020'],
+        ['Xe đạp', 'Đang dùng', 'Chưa có khoản thu', '—', '—'],
+        ['Xe lam', 'Ngừng dùng', 'Chưa có khoản thu', '—', '—']
+    ]);
+    assert.deepEqual(page.feeRows.children.map((row) => rowButtons(row).map((b) => b.textContent)),
+        [['Đổi đơn giá'], ['Tạo khoản thu'], []]);
+});
+
+test('phí gửi xe: Kế toán chỉ xem, không có nút', async () => {
+    const { page } = await openFeeTab({ admin: false });
+
+    assert.equal(page.feeRows.children.length, 3);
+    assert.deepEqual(page.feeRows.children.map((row) => rowButtons(row).length), [0, 0, 0]);
+});
+
+test('tạo khoản thu gửi xe: gợi ý mã và tên, gửi đúng dữ liệu, đọc lại danh sách', async () => {
+    const { page, requests, dispatch } = await openFeeTab();
+
+    await dispatch('click', rowButtons(page.feeRows.children[1])[0]);
+    assert.equal(page.feeCreateForm.hidden, false);
+    assert.equal(page.feeCreateTitle.textContent, 'Tạo khoản thu gửi xe cho Xe đạp');
+    assert.equal(page.feeCreateFields.code.value, 'GUIXE_2');
+    assert.equal(page.feeCreateFields.name.value, 'Phí gửi xe đạp');
+    assert.equal(page.feeCreateFields.effectiveFrom.value, todayIso());
+
+    page.feeCreateFields.rate.value = '20000';
+    await dispatch('submit', page.feeCreateForm);
+
+    const [sent] = writes(requests);
+    assert.equal(sent.url, '/api/khoan-thu');
+    assert.equal(sent.init.method, 'POST');
+    assert.deepEqual(bodyOf(sent), {
+        code: 'GUIXE_2', name: 'Phí gửi xe đạp', feeType: 'BatBuoc', feeScope: 'Chung', feeCycle: 'Thang',
+        calculationBasis: 'PhuongTien', vehicleTypeId: 2, unit: 'xe', rate: 20000, effectiveFrom: todayIso()
+    });
+    assert.equal(page.feeCreateForm.hidden, true);
+    assert.equal(page.alertBox.textContent, 'Đã tạo khoản thu gửi xe cho Xe đạp.');
+    assert.equal(feeRequests(requests).at(-1).init.method, 'GET');
+});
+
+test('đổi đơn giá: mặc định từ ngày mai, gửi đúng khoản; nút Hủy đóng form', async () => {
+    const { page, requests, dispatch } = await openFeeTab();
+    const changeButton = () => rowButtons(page.feeRows.children[0])[0];
+
+    await dispatch('click', changeButton());
+    await dispatch('click', page.feeRateCancel);
+    assert.equal(page.feeRateForm.hidden, true);
+    await dispatch('submit', page.feeRateForm);
+    assert.equal(writes(requests).length, 0);
+
+    await dispatch('click', changeButton());
+    assert.equal(page.feeRateTitle.textContent, 'Đổi đơn giá GUIXE_XEMAY – Phí gửi xe máy');
+    assert.equal(page.feeRateFields.effectiveFrom.value, tomorrowIso());
+    page.feeRateFields.rate.value = '85000';
+    await dispatch('submit', page.feeRateForm);
+
+    const [sent] = writes(requests);
+    assert.equal(sent.url, '/api/khoan-thu/500/don-gia');
+    assert.deepEqual(bodyOf(sent), { rateMode: 'Chung', rate: 85000, effectiveFrom: tomorrowIso() });
+    assert.equal(page.alertBox.textContent, 'Đã đổi đơn giá GUIXE_XEMAY.');
+});
+
+test('tạo khoản bị máy chủ từ chối: hiện đúng thông báo, giữ form để sửa', async () => {
+    const message = 'Loại xe Xe đạp đã có khoản thu gửi xe.';
+    const { page, dispatch } = await openFeeTab({
+        override: (method) => (method === 'POST' ? jsonResponse(409, { code: 'CONFLICT', message }) : undefined)
+    });
+
+    await dispatch('click', rowButtons(page.feeRows.children[1])[0]);
+    page.feeCreateFields.rate.value = '20000';
+    await dispatch('submit', page.feeCreateForm);
+
+    assert.equal(page.alertBox.textContent, message);
+    assert.equal(page.feeCreateForm.hidden, false);
+});
+
+test('phí gửi xe sau enhancedload: tab của trang mới vẫn đọc khoản thu, không gắn trùng sự kiện', async () => {
+    const { requests, dispatch, emitEnhancedLoad, listenerCount } = await openFeeTab();
+    const clicks = listenerCount('click');
+    const next = buildParkingPage();
+
+    await emitEnhancedLoad({ elements: next.elements });
+    const before = feeRequests(requests).length;
+    await dispatch('click', next.feesBtn);
+
+    assert.equal(feeRequests(requests).length, before + 1);
+    assert.equal(next.feeRows.children.length, 3);
+    assert.equal(listenerCount('click'), clicks);
 });

@@ -1,8 +1,10 @@
-// Trang Gửi xe (/dich-vu/gui-xe, PBI-039): lưới chỗ đỗ (tô, kéo tô, gán hộ), phương tiện, loại xe.
+// Trang Gửi xe (/dich-vu/gui-xe, PBI-039): lưới chỗ đỗ (tô, kéo tô, gán hộ), phương tiện, loại xe, phí gửi xe.
 // Script nạp một lần ở App.razor; sự kiện gắn một lần vào document, dữ liệu nạp lại mỗi lần Blazor chuyển trang.
 // Phần tử chỉnh sửa chỉ có trong HTML của BQT (QuanTriHeThong); Kế toán chỉ xem.
 (() => {
     const API = '/api/gui-xe';
+    // Khoản thu thuộc module Billing: tab Phí gửi xe đọc và ghi qua API khoản thu
+    const FEE_API = '/api/khoan-thu';
     const MIN_CELL = 28;
     const MAX_CELL = 64;
 
@@ -18,7 +20,9 @@
         return {
             zones: [], types: [], households: [], vehicles: [],
             zone: null, mode: 'ChoGuiXe', pending: new Map(), cells: new Map(),
-            painting: false, assignSlot: null, editing: null, saving: false
+            painting: false, assignSlot: null, editing: null, saving: false,
+            // null = tab Phí gửi xe chưa được mở
+            fees: null, feeType: null, feeItem: null
         };
     }
 
@@ -107,6 +111,8 @@
         page.querySelectorAll('.tab-panel').forEach((panel) => {
             panel.classList.toggle('is-active', panel.id === tabId);
         });
+        // Đọc lại mỗi lần mở tab: khoản thu có thể vừa được sửa ở trang Khoản thu
+        if (tabId === 'pkTabFees') return loadFees();
     };
 
     // ===== Lưới chỗ đỗ =====
@@ -499,6 +505,7 @@
         state.types = result.data;
         renderTypes();
         renderTypeOptions();
+        renderFees();
     };
 
     const toggleType = async (typeId) => {
@@ -552,6 +559,155 @@
         await selectZone(result.data.id);
     };
 
+    // ===== Phí gửi xe =====
+
+    const pad = (value) => String(value).padStart(2, '0');
+    const isoDay = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const todayIso = () => isoDay(new Date());
+    const tomorrowIso = () => {
+        const date = new Date();
+        date.setDate(date.getDate() + 1);
+        return isoDay(date);
+    };
+    const money = (value) => Number(value).toLocaleString('vi-VN');
+    const dayText = (iso) => iso.split('-').reverse().join('/');
+
+    const currentRate = (fee) => {
+        const today = todayIso();
+        return fee.rates.find((r) => r.effectiveFrom <= today && (!r.effectiveTo || r.effectiveTo > today)) ?? null;
+    };
+    // Giá đã đặt cho ngày sau, gần nhất trước
+    const nextRate = (fee) => {
+        const today = todayIso();
+        return fee.rates
+            .filter((r) => r.effectiveFrom > today)
+            .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))[0] ?? null;
+    };
+
+    const renderFees = () => {
+        const body = el('pkFeeRows');
+        if (!body || state.fees === null) return;
+        body.replaceChildren(...state.types.map((type) => {
+            const fee = state.fees.find((f) => f.vehicleTypeId === type.id) ?? null;
+            const current = fee ? currentRate(fee) : null;
+            const next = fee ? nextRate(fee) : null;
+            let price = current ? money(current.rate) : '—';
+            if (next) price += ` (từ ${dayText(next.effectiveFrom)}: ${money(next.rate)})`;
+
+            const buttons = [];
+            if (canEdit() && fee) buttons.push(button('Đổi đơn giá', { pkFeeRate: String(fee.id) }));
+            else if (canEdit() && type.isActive) buttons.push(button('Tạo khoản thu', { pkFeeCreate: String(type.id) }));
+
+            const tr = document.createElement('tr');
+            tr.append(
+                cell(type.name),
+                actionsCell([badge(type.isActive ? 'Đang dùng' : 'Ngừng dùng', type.isActive ? 'badge-ok' : 'badge-muted')]),
+                cell(fee ? `${fee.code} – ${fee.name}` : 'Chưa có khoản thu'),
+                cell(price),
+                cell(current ? dayText(current.effectiveFrom) : '—'),
+                actionsCell(buttons));
+            return tr;
+        }));
+    };
+
+    const loadFees = async () => {
+        const gen = generation;
+        const result = await api(FEE_API);
+        if (gen !== generation || !root()) return;
+        if (!result.ok) return failure(result, 'Không tải được khoản thu gửi xe.');
+        state.fees = result.data.filter((f) => f.calculationBasis === 'PhuongTien');
+        renderFees();
+    };
+
+    const closeFeeForms = () => {
+        state.feeType = null;
+        state.feeItem = null;
+        for (const id of ['pkFeeCreateForm', 'pkFeeRateForm']) {
+            const form = el(id);
+            if (form) form.hidden = true;
+        }
+    };
+
+    const openFeeCreate = (typeId) => {
+        const type = typeById(typeId);
+        const form = el('pkFeeCreateForm');
+        if (!type || !form) return;
+        hideAlert();
+        closeFeeForms();
+        state.feeType = type;
+        form.reset();
+        form.hidden = false;
+        el('pkFeeCreateTitle').textContent = `Tạo khoản thu gửi xe cho ${type.name}`;
+        field(form, 'code').value = `GUIXE_${type.id}`;
+        field(form, 'name').value = `Phí gửi ${type.name.toLocaleLowerCase('vi')}`;
+        const from = field(form, 'effectiveFrom');
+        from.value = todayIso();
+        from.min = todayIso();
+    };
+
+    const openFeeRate = (feeId) => {
+        const fee = state.fees?.find((f) => f.id === Number(feeId));
+        const form = el('pkFeeRateForm');
+        if (!fee || !form) return;
+        hideAlert();
+        closeFeeForms();
+        state.feeItem = fee;
+        form.reset();
+        form.hidden = false;
+        el('pkFeeRateTitle').textContent = `Đổi đơn giá ${fee.code} – ${fee.name}`;
+        // Giá mới phải bắt đầu sau giá đang có, nên gợi ý từ ngày mai
+        const from = field(form, 'effectiveFrom');
+        from.value = tomorrowIso();
+        from.min = todayIso();
+    };
+
+    const submitFeeCreate = async (form) => {
+        const type = state.feeType;
+        if (!type) return;
+        hideAlert();
+        const gen = generation;
+        const result = await api(FEE_API, {
+            method: 'POST',
+            body: {
+                code: field(form, 'code').value.trim(),
+                name: field(form, 'name').value.trim(),
+                feeType: 'BatBuoc',
+                feeScope: 'Chung',
+                feeCycle: 'Thang',
+                calculationBasis: 'PhuongTien',
+                vehicleTypeId: type.id,
+                unit: 'xe',
+                rate: Number(field(form, 'rate').value),
+                effectiveFrom: field(form, 'effectiveFrom').value
+            }
+        });
+        if (gen !== generation || !root()) return;
+        if (!result.ok) return failure(result, 'Không tạo được khoản thu gửi xe.');
+        closeFeeForms();
+        showAlert(`Đã tạo khoản thu gửi xe cho ${type.name}.`, true);
+        await loadFees();
+    };
+
+    const submitFeeRate = async (form) => {
+        const fee = state.feeItem;
+        if (!fee) return;
+        hideAlert();
+        const gen = generation;
+        const result = await api(`${FEE_API}/${fee.id}/don-gia`, {
+            method: 'POST',
+            body: {
+                rateMode: 'Chung',
+                rate: Number(field(form, 'rate').value),
+                effectiveFrom: field(form, 'effectiveFrom').value
+            }
+        });
+        if (gen !== generation || !root()) return;
+        if (!result.ok) return failure(result, 'Không đổi được đơn giá.');
+        closeFeeForms();
+        showAlert(`Đã đổi đơn giá ${fee.code}.`, true);
+        await loadFees();
+    };
+
     // ===== Nạp trang =====
 
     const load = async () => {
@@ -579,6 +735,7 @@
         renderTypeOptions();
         renderTypes();
         renderVehicles();
+        renderFees();
         if (state.zones.length) await selectZone(state.zones[0].id);
     };
 
@@ -606,6 +763,11 @@
         if (target.closest('#pkUnassign')) return assign(null);
         if (target.closest('#pkAssignClose')) return closeAssign();
         if (target.closest('#pkVehicleCancel')) return resetVehicleForm();
+        if (target.closest('#pkFeeCreateCancel') || target.closest('#pkFeeRateCancel')) return closeFeeForms();
+        const createFee = target.closest('[data-pk-fee-create]');
+        if (createFee) return openFeeCreate(createFee.dataset.pkFeeCreate);
+        const changeRate = target.closest('[data-pk-fee-rate]');
+        if (changeRate) return openFeeRate(changeRate.dataset.pkFeeRate);
         if (target.closest('#pkSearchClear')) {
             el('pkSearchForm').reset();
             return loadVehicles();
@@ -626,6 +788,8 @@
             pkZoneForm: submitZone,
             pkVehicleForm: submitVehicle,
             pkTypeForm: submitType,
+            pkFeeCreateForm: submitFeeCreate,
+            pkFeeRateForm: submitFeeRate,
             pkSearchForm: loadVehicles,
             pkAssignForm: (f) => assign(Number(field(f, 'householdId').value))
         }[form.id];

@@ -12,11 +12,12 @@ namespace BlueMoonApartementManagementConsole.Services;
 ///   1. Chọn đơn giá có hiệu lực vào ngày đó: EffectiveFrom ≤ ngày &lt; EffectiveTo (EffectiveTo trống là chưa hết hiệu lực).
 ///      Không có đơn giá nào thì không tính được.
 ///   2. Lấy cơ sở tính của hộ theo loại cơ sở tính của khoản thu: diện tích căn hộ (m²), số nhân khẩu chưa chuyển đi,
-///      hoặc 1 với khoản tính theo hộ / cố định. Khoản theo diện tích cần căn hộ có diện tích &gt; 0 (cơ sở tính đã cấu hình).
+///      1 với khoản tính theo hộ / cố định, hoặc số xe đang gửi đúng loại xe của khoản với phí gửi xe (PBI-039).
+///      Khoản theo diện tích cần căn hộ có diện tích &gt; 0 (cơ sở tính đã cấu hình).
 ///   3. Số phải thu = đơn giá × cơ sở tính, làm tròn đến đồng (.5 làm tròn lên).
 /// Ví dụ: phí dịch vụ 7.000 đ/m², căn 72,5 m² → 72,5 × 7.000 = 507.500 đ;
 ///        phí quản lý 2.505 đ/m², căn 72,5 m² → 181.612,5 → 181.613 đ.
-/// Cơ sở tính điện, nước, internet thuộc v2.0 (FEA-033), chưa có trong v1.0.
+/// Cơ sở tính điện, nước, internet (FEA-033) chưa có.
 /// </summary>
 /// <summary>Đơn giá có hiệu lực, kèm nguồn để chụp lại vào kỳ thu và giải thích số tiền.</summary>
 public sealed record EffectiveRate(
@@ -73,6 +74,16 @@ public static class FeeCalculator
         CalculationBasis.Ho or CalculationBasis.CoDinh => 1, // mỗi hộ một suất
         _ => throw new ArgumentOutOfRangeException(nameof(basis), basis, "Cơ sở tính chưa được hỗ trợ.")
     };
+
+    /// <summary>
+    /// Bước 2 cho một khoản thu cụ thể: phí gửi xe lấy số xe của hộ đúng loại xe của khoản,
+    /// các khoản khác theo cơ sở tính của hộ.
+    /// </summary>
+    public static decimal QuantityFor(
+        FeeItemEntity feeItem, HouseholdBillingBasis household, ServiceQuantities services) =>
+        feeItem.CalculationBasis == CalculationBasis.PhuongTien
+            ? services.VehiclesOf(household.HouseholdId, feeItem.VehicleTypeId!.Value)
+            : QuantityFor(feeItem.CalculationBasis!.Value, household);
 
     /// <summary>Bước 3: tiền Việt không có đơn vị lẻ, làm tròn đến đồng, .5 làm tròn lên.</summary>
     public static decimal AmountFor(decimal rate, decimal quantity) =>
