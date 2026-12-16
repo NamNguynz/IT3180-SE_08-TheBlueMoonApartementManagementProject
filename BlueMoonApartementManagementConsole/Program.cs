@@ -28,6 +28,9 @@ builder.Services.AddSingleton<IPasswordHasher<AppUserEntity>, PasswordHasher<App
 builder.Services.AddSingleton<IPersonalDataEncryptor>(sp =>
     new PersonalDataEncryptor(sp.GetRequiredService<IConfiguration>()[PersonalDataEncryptor.ConfigKey]));
 builder.Services.AddScoped<IAppUserRepo, AppUserRepo>();
+builder.Services.AddScoped<ICommunityRepository, CommunityRepository>();
+builder.Services.AddScoped<ICommunityService, CommunityService>();
+builder.Services.AddSingleton<IComplaintAttachmentStore, ComplaintAttachmentStore>();
 builder.Services.AddScoped<IApartmentProfileRepository, ApartmentProfileRepository>();
 builder.Services.AddScoped<IAuditRepository, AuditRepository>();
 builder.Services.AddScoped<IAuditService, AuditService>();
