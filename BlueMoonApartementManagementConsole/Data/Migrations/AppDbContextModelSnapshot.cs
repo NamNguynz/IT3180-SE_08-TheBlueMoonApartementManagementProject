@@ -601,6 +601,9 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("VehicleTypeId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
@@ -608,9 +611,13 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
 
                     b.HasIndex("CreatedById");
 
+                    b.HasIndex("VehicleTypeId")
+                        .IsUnique()
+                        .HasFilter("\"VehicleTypeId\" IS NOT NULL");
+
                     b.ToTable("fee_items", null, t =>
                         {
-                            t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh')");
+                            t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh','PhuongTien')");
 
                             t.HasCheckConstraint("ck_fee_items_fee_cycle", "\"FeeCycle\" IN ('MotLan','Thang','Nam')");
 
@@ -619,6 +626,10 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                             t.HasCheckConstraint("ck_fee_items_fee_type", "\"FeeType\" IN ('BatBuoc','TuNguyen','BaoTriRieng')");
 
                             t.HasCheckConstraint("ck_fee_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai')");
+
+                            t.HasCheckConstraint("ck_fee_items_vehicle_fee", "\"VehicleTypeId\" IS NULL OR (\"FeeType\" = 'BatBuoc' AND \"FeeScope\" = 'Chung' AND \"FeeCycle\" = 'Thang' AND \"RateMode\" = 'Chung')");
+
+                            t.HasCheckConstraint("ck_fee_items_vehicle_type", "(\"CalculationBasis\" IS NOT DISTINCT FROM 'PhuongTien') = (\"VehicleTypeId\" IS NOT NULL)");
                         });
                 });
 
@@ -1629,6 +1640,13 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.VehicleTypeEntity", "VehicleType")
+                        .WithMany()
+                        .HasForeignKey("VehicleTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("VehicleType");
                 });
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeRateEntity", b =>

@@ -16,6 +16,12 @@ public class FeeItemEntity
     /// </summary>
     public CalculationBasis? CalculationBasis { get; set; }
 
+    /// <summary>
+    /// Loại xe của khoản phí gửi xe (PBI-039). Chỉ có khi cơ sở tính là PhuongTien; mỗi loại xe tối đa một khoản thu.
+    /// </summary>
+    public int? VehicleTypeId { get; set; }
+    public VehicleTypeEntity? VehicleType { get; set; }
+
     /// <summary>Đơn vị tính; null với khoản thu tự nguyện.</summary>
     public string? Unit { get; set; }
 

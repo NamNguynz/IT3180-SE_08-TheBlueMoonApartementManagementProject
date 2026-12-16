@@ -21,6 +21,12 @@ public sealed record HouseholdBillingBasis(
     int HouseholdId, string HouseholdNumber, string ApartmentCode,
     ApartmentType ApartmentType, decimal Area, int ResidentCount);
 
+/// <summary>Số xe đang gửi của một hộ thuộc một loại xe.</summary>
+public sealed record VehicleCountRow(int HouseholdId, int VehicleTypeId, int Count);
+
+/// <summary>Loại xe có xe đang gửi mà chưa có khoản thu gửi xe.</summary>
+public sealed record UnpricedVehicleTypeRow(int VehicleTypeId, string Name, int ActiveVehicles);
+
 
 public sealed class BillingPeriodRepository(AppDbContext db) : IBillingPeriodRepository
 {
@@ -86,6 +92,25 @@ public sealed class BillingPeriodRepository(AppDbContext db) : IBillingPeriodRep
             .Where(h => h.Id == householdId)
             .Select(ToBillingBasis)
             .FirstOrDefaultAsync(ct);
+
+    // Bảng phương tiện thuộc module Parking, ở đây chỉ đọc (RX1)
+    public Task<List<VehicleCountRow>> GetVehicleCountsAsync(
+        IReadOnlyCollection<int> vehicleTypeIds, int? householdId = null, CancellationToken ct = default) =>
+        db.Vehicles.AsNoTracking()
+            .Where(v => v.IsActive && vehicleTypeIds.Contains(v.VehicleTypeId)
+                        && (householdId == null || v.HouseholdId == householdId))
+            .GroupBy(v => new { v.HouseholdId, v.VehicleTypeId })
+            .Select(g => new VehicleCountRow(g.Key.HouseholdId, g.Key.VehicleTypeId, g.Count()))
+            .ToListAsync(ct);
+
+    public Task<List<UnpricedVehicleTypeRow>> GetVehicleTypesWithoutFeeItemAsync(CancellationToken ct = default) =>
+        db.VehicleTypes.AsNoTracking()
+            .Where(t => !db.FeeItems.Any(f => f.VehicleTypeId == t.Id)
+                        && db.Vehicles.Any(v => v.VehicleTypeId == t.Id && v.IsActive))
+            .OrderBy(t => t.Id)
+            .Select(t => new UnpricedVehicleTypeRow(
+                t.Id, t.Name, db.Vehicles.Count(v => v.VehicleTypeId == t.Id && v.IsActive)))
+            .ToListAsync(ct);
 
     public async Task AddAsync(BillingPeriodEntity period, CancellationToken ct = default) =>
         await db.BillingPeriods.AddAsync(period, ct);

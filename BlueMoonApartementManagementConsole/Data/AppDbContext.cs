@@ -291,7 +291,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
                 t.HasCheckConstraint("ck_fee_items_fee_type", "\"FeeType\" IN ('BatBuoc','TuNguyen','BaoTriRieng')");
                 t.HasCheckConstraint("ck_fee_items_fee_scope", "\"FeeScope\" IN ('Chung','ChiDinh')");
                 t.HasCheckConstraint("ck_fee_items_fee_cycle", "\"FeeCycle\" IN ('MotLan','Thang','Nam')");
-                t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh')");
+                t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh','PhuongTien')");
+                // IS NOT DISTINCT FROM: dòng có CalculationBasis NULL cũng không được gắn loại xe
+                t.HasCheckConstraint("ck_fee_items_vehicle_type",
+                    "(\"CalculationBasis\" IS NOT DISTINCT FROM 'PhuongTien') = (\"VehicleTypeId\" IS NOT NULL)");
+                t.HasCheckConstraint("ck_fee_items_vehicle_fee",
+                    "\"VehicleTypeId\" IS NULL OR (\"FeeType\" = 'BatBuoc' AND \"FeeScope\" = 'Chung' AND \"FeeCycle\" = 'Thang' AND \"RateMode\" = 'Chung')");
                 t.HasCheckConstraint("ck_fee_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai')");
             });
             e.HasKey(f => f.Id);
@@ -309,6 +314,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.Property(f => f.EffectiveTo).HasColumnType("date");
             e.HasOne<AppUserEntity>().WithMany()
              .HasForeignKey(f => f.CreatedById)
+             .OnDelete(DeleteBehavior.Restrict);
+            // Mỗi loại xe một khoản thu, để một xe không bị tính tiền hai lần
+            e.HasIndex(f => f.VehicleTypeId).IsUnique().HasFilter("\"VehicleTypeId\" IS NOT NULL");
+            e.HasOne(f => f.VehicleType).WithMany()
+             .HasForeignKey(f => f.VehicleTypeId)
              .OnDelete(DeleteBehavior.Restrict);
         });
 

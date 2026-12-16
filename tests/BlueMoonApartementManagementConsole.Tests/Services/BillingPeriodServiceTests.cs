@@ -464,6 +464,152 @@ public sealed class BillingPeriodServiceTests
         Assert.Empty(_repo.Periods);
     }
 
+    // ===== Phí gửi xe (PBI-039) =====
+
+    private const int Motorbike = 1;
+    private const int Car = 2;
+
+    private FeeItemEntity SeedParkingFee(string code, int vehicleTypeId, decimal rate)
+    {
+        var fee = _repo.SeedFeeItem(code, CalculationBasis.PhuongTien, "xe", rate);
+        fee.VehicleTypeId = vehicleTypeId;
+        return fee;
+    }
+
+    [Fact]
+    public async Task Create_ParkingFees_ChargeEachVehicleTypeByCount_AndSnapshotTheRate()
+    {
+        var motorbike = SeedParkingFee("GUIXE_XEMAY", Motorbike, 70_000m);
+        var car = SeedParkingFee("GUIXE_OTO", Car, 1_200_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 72.5m, residents: 4);
+        _repo.SeedHousehold("HK-0502", "A-502", area: 72.5m, residents: 4);
+        _repo.Vehicles.Add(new VehicleCountRow(1, Motorbike, 2));
+        _repo.Vehicles.Add(new VehicleCountRow(1, Car, 1));
+
+        var result = await CreateAsync(motorbike.Id, car.Id);
+
+        Assert.Equal(FeeItemStatus.Success, result.Status);
+        var period = result.Data!;
+        // Hộ không có xe không có dòng nào
+        var bill = Assert.Single(period.Households);
+        Assert.Equal("A-501", bill.ApartmentCode);
+        Assert.Equal(140_000m, AmountOf(period, bill, "GUIXE_XEMAY"));
+        Assert.Equal(1_200_000m, AmountOf(period, bill, "GUIXE_OTO"));
+        Assert.Equal(1_340_000m, bill.TotalAmount);
+        Assert.Equal([2m, 1m], bill.Lines.OrderByDescending(l => l.Quantity).Select(l => l.Quantity));
+        Assert.Equal(70_000m, Assert.Single(period.Items, i => i.Code == "GUIXE_XEMAY").Rate);
+        Assert.All(period.Items, i => Assert.Equal(MonthStart, i.RateEffectiveFrom));
+        Assert.All(Assert.Single(_repo.Periods).Items, i => Assert.NotNull(i.FeeRateId));
+        Assert.Empty(period.Warnings!);
+    }
+
+    [Fact]
+    public async Task Create_ParkingFeeWithAreaFee_HouseholdWithoutVehicleOnlyPaysAreaFee()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        var motorbike = SeedParkingFee("GUIXE_XEMAY", Motorbike, 70_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+        _repo.SeedHousehold("HK-0502", "A-502", area: 50m, residents: 2);
+        _repo.Vehicles.Add(new VehicleCountRow(2, Motorbike, 1));
+
+        var period = (await CreateAsync(area.Id, motorbike.Id)).Data!;
+
+        Assert.Equal(350_000m, Assert.Single(period.Households, h => h.ApartmentCode == "A-501").TotalAmount);
+        Assert.Equal(420_000m, Assert.Single(period.Households, h => h.ApartmentCode == "A-502").TotalAmount);
+    }
+
+    [Fact]
+    public async Task Create_ParkingFeeWithoutRateOnChargeDate_RejectsTheWholePeriod()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        var bicycle = _repo.SeedFeeItem("GUIXE_DAP", CalculationBasis.PhuongTien, "xe",
+            (20_000m, new DateOnly(2026, 12, 1), (DateOnly?)null));
+        bicycle.VehicleTypeId = 4;
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+
+        var result = await CreateAsync(area.Id, bicycle.Id);
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+        Assert.Contains("GUIXE_DAP", result.Message);
+        Assert.Empty(_repo.Periods);
+    }
+
+    [Fact]
+    public async Task Create_TypedRateForParkingFee_IsRejected()
+    {
+        var motorbike = SeedParkingFee("GUIXE_XEMAY", Motorbike, 70_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+        _repo.Vehicles.Add(new VehicleCountRow(1, Motorbike, 1));
+
+        var result = await _service.CreateAsync(1, "ketoan", Request(motorbike.Id) with
+        {
+            RateChoices = [new FeeRateChoiceRequest { FeeItemId = motorbike.Id, Mode = RateMode.TheoLoai }]
+        });
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+        Assert.Empty(_repo.Periods);
+    }
+
+    [Fact]
+    public async Task Create_ParkingFeeAlreadyBilledThisMonth_IsConflict()
+    {
+        var motorbike = SeedParkingFee("GUIXE_XEMAY", Motorbike, 70_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+        _repo.Vehicles.Add(new VehicleCountRow(1, Motorbike, 1));
+        _repo.Billed.Add(new BilledFeeItemRow(motorbike.Id, 1, 2026, 11));
+
+        var result = await CreateAsync(motorbike.Id);
+
+        Assert.Equal(FeeItemStatus.Conflict, result.Status);
+        Assert.Empty(_repo.Periods);
+    }
+
+    [Fact]
+    public async Task Create_OnlyParkingFeeAndNoVehicle_DoesNotCreateAnEmptyPeriod()
+    {
+        var motorbike = SeedParkingFee("GUIXE_XEMAY", Motorbike, 70_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+
+        var result = await CreateAsync(motorbike.Id);
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+        Assert.Empty(_repo.Periods);
+    }
+
+    [Fact]
+    public async Task Create_ReportsVehicleTypesThatHaveNoFeeItem()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+        _repo.UnpricedVehicleTypes.Add(new UnpricedVehicleTypeRow(4, "Xe đạp", 3));
+
+        var result = await CreateAsync(area.Id);
+
+        Assert.Equal(FeeItemStatus.Success, result.Status);
+        var warning = Assert.Single(result.Data!.Warnings!);
+        Assert.Contains("Xe đạp", warning);
+        Assert.Contains("3 xe", warning);
+        // Xem lại kỳ thì không kèm cảnh báo: đó là thông tin tại lúc lập
+        Assert.Null((await _service.GetByIdAsync(result.Data.Id))!.Warnings);
+    }
+
+    [Fact]
+    public async Task Calculate_ParkingFee_UsesTheHouseholdsVehicleCount()
+    {
+        var motorbike = SeedParkingFee("GUIXE_XEMAY", Motorbike, 70_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 4);
+        _repo.SeedHousehold("HK-0502", "A-502", area: 50m, residents: 4);
+        _repo.Vehicles.Add(new VehicleCountRow(1, Motorbike, 2));
+
+        var withVehicles = await _service.CalculateAsync(motorbike.Id, 1, Today, RateMode.Chung);
+        var without = await _service.CalculateAsync(motorbike.Id, 2, Today, RateMode.Chung);
+
+        Assert.Equal(2m, withVehicles.Data!.Quantity);
+        Assert.Equal(140_000m, withVehicles.Data.Amount);
+        Assert.Equal(0m, without.Data!.Quantity);
+        Assert.Equal(0m, without.Data.Amount);
+    }
+
     // ===== Hàm hỗ trợ =====
 
     /// <summary>Yêu cầu lập kỳ tháng 11/2026, tính phí hôm nay, hạn nộp cuối tháng.</summary>
@@ -520,6 +666,17 @@ public sealed class BillingPeriodServiceTests
 
         public List<BillingPeriodEntity> Periods { get; } = [];
         public List<BilledFeeItemRow> Billed { get; } = [];
+        public List<VehicleCountRow> Vehicles { get; } = [];
+        public List<UnpricedVehicleTypeRow> UnpricedVehicleTypes { get; } = [];
+
+        public Task<List<VehicleCountRow>> GetVehicleCountsAsync(
+            IReadOnlyCollection<int> vehicleTypeIds, int? householdId = null, CancellationToken ct = default) =>
+            Task.FromResult(Vehicles
+                .Where(v => vehicleTypeIds.Contains(v.VehicleTypeId) && (householdId is null || v.HouseholdId == householdId))
+                .ToList());
+
+        public Task<List<UnpricedVehicleTypeRow>> GetVehicleTypesWithoutFeeItemAsync(CancellationToken ct = default) =>
+            Task.FromResult(UnpricedVehicleTypes.ToList());
 
         public FeeItemEntity SeedFeeItem(string code, CalculationBasis basis, string unit, decimal rate,
             FeeType type = FeeType.BatBuoc, FeeScope scope = FeeScope.Chung, FeeCycle cycle = FeeCycle.Thang) =>

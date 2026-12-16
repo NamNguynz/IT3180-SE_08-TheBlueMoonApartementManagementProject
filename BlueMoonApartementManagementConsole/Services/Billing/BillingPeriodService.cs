@@ -14,6 +14,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 ///      (lập trước để kịp báo phí cho cư dân), không lập xa hơn. Ngày tính phí phải nằm trong tháng của kỳ,
 ///      để phí tháng nào lấy đơn giá của tháng đó.
 ///   2. Kiểm tra từng khoản thu: phải là khoản bắt buộc, có đơn giá hiệu lực vào ngày tính phí theo chế độ đã chọn.
+///      Phí gửi xe là một khoản cho mỗi loại xe, chỉ dùng giá chung, số lượng là số xe đang gửi của hộ (PBI-039).
 ///      Khoản tính theo diện tích có thể dùng giá chung hoặc ba giá theo loại căn hộ (Chung/TheoLoai);
 ///      TheoLoai cần đủ ba giá, thiếu giá thì báo lỗi, không lập kỳ. Các khoản khác chỉ dùng giá chung.
 ///   3. Chặn thu trùng một khoản theo chu kỳ (tháng/năm/một lần), không phân biệt phạm vi áp dụng.
@@ -26,6 +27,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 ///      Căn hộ thiếu diện tích cho khoản theo diện tích thì từ chối cả kỳ (cơ sở tính chưa cấu hình).
 ///      Hộ không phải nộp đồng nào (cơ sở tính bằng 0, hoặc số tiền làm tròn về 0) thì không có dòng, nên không hiện
 ///      ở trang thu tiền. Bảng kê không có dòng nào thì không lập/bổ sung kỳ.
+///      Loại xe đang có xe gửi mà chưa có khoản thu thì kỳ vẫn lập, kết quả kèm cảnh báo (Warnings).
 ///   6. Lưu kỳ thu (hoặc các khoản bổ sung) cùng đơn giá đã áp dụng và các dòng phải thu trong một lần lưu, rồi ghi nhật ký.
 ///      Đổi đơn giá về sau không làm thay đổi số đã chụp của kỳ này.
 /// Các khoản bắt buộc của một hộ cộng lại thành một số phải nộp cho cả kỳ (gom thành một lần thu).
@@ -103,6 +105,8 @@ public sealed class BillingPeriodService(
             return Invalid(error);
         var payersByFeeItem = feeItems.ToDictionary(f => f.Id, f => PayersOf(f, targets, households));
 
+        var quantities = await ServiceQuantitiesForAsync(feeItems, null, ct);
+
         // Bước 5: cơ sở tính của mọi hộ phải nộp phải hợp lệ, rồi mới tính (không lập bảng kê thiếu hộ một cách lặng lẽ)
         foreach (var feeItem in feeItems)
         {
@@ -153,7 +157,7 @@ public sealed class BillingPeriodService(
 
             foreach (var household in payersByFeeItem[feeItem.Id])
             {
-                var quantity = FeeCalculator.QuantityFor(feeItem.CalculationBasis!.Value, household);
+                var quantity = FeeCalculator.QuantityFor(feeItem, household, quantities);
                 if (quantity <= 0)
                     continue;
 
@@ -191,7 +195,11 @@ public sealed class BillingPeriodService(
             $"{typedItemCount} khoản giá theo loại, {householdCount} hộ, " +
             $"tổng phải thu {receivables.Sum(r => r.Amount):N0} đ", ct);
 
-        return new(FeeItemStatus.Success, await GetByIdAsync(period.Id, ct));
+        var warnings = (await repo.GetVehicleTypesWithoutFeeItemAsync(ct))
+            .Select(t => $"Loại xe {t.Name} có {t.ActiveVehicles} xe đang gửi nhưng chưa có khoản thu gửi xe, chưa tính phí.")
+            .ToList();
+        var response = await GetByIdAsync(period.Id, ct);
+        return new(FeeItemStatus.Success, response! with { Warnings = warnings });
     }
 
     public async Task<IReadOnlyList<HouseholdOptionResponse>> GetHouseholdOptionsAsync(CancellationToken ct = default) =>
@@ -222,14 +230,29 @@ public sealed class BillingPeriodService(
         if (error is not null)
             return new(FeeItemStatus.Invalid, Message: error);
 
-        var quantity = FeeCalculator.QuantityFor(feeItem.CalculationBasis!.Value, household);
+        var quantities = await ServiceQuantitiesForAsync([feeItem], householdId, ct);
+        var quantity = FeeCalculator.QuantityFor(feeItem, household, quantities);
         var effective = RateFor(selected!, household.ApartmentType);
         return new(FeeItemStatus.Success, new FeeCalculationResponse(
-            feeItem.Id, feeItem.Code, feeItem.Name, feeItem.CalculationBasis.Value, feeItem.Unit!,
+            feeItem.Id, feeItem.Code, feeItem.Name, feeItem.CalculationBasis!.Value, feeItem.Unit!,
             household.HouseholdId, household.HouseholdNumber, household.ApartmentCode,
             day, quantity, selected!.Mode,
             selected.Mode == RateMode.TheoLoai ? household.ApartmentType : null,
             effective.Rate, effective.EffectiveFrom, FeeCalculator.AmountFor(effective.Rate, quantity)));
+    }
+
+    /// <summary>Số xe của các hộ cho những khoản phí gửi xe trong danh sách; không có khoản nào thì không đọc.</summary>
+    private async Task<ServiceQuantities> ServiceQuantitiesForAsync(
+        IEnumerable<FeeItemEntity> feeItems, int? householdId, CancellationToken ct)
+    {
+        var vehicleTypeIds = feeItems
+            .Where(f => f.CalculationBasis == CalculationBasis.PhuongTien)
+            .Select(f => f.VehicleTypeId!.Value)
+            .Distinct()
+            .ToList();
+        return vehicleTypeIds.Count == 0
+            ? ServiceQuantities.Empty
+            : ServiceQuantities.FromVehicleCounts(await repo.GetVehicleCountsAsync(vehicleTypeIds, householdId, ct));
     }
 
     // ---- Quy tắc ----

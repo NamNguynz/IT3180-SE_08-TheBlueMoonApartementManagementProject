@@ -11,13 +11,15 @@ public sealed class FeeItemRepository(AppDbContext db) : IFeeItemRepository
         db.FeeItems.AsNoTracking()
             .Include(f => f.Rates)
             .Include(f => f.TypeRates)
+            .Include(f => f.VehicleType)
             .OrderBy(f => f.FeeType)
             .ThenBy(f => f.Code)
             .ToListAsync(ct);
 
     public Task<FeeItemEntity?> GetByIdAsync(int id, bool tracking, CancellationToken ct = default)
     {
-        IQueryable<FeeItemEntity> query = db.FeeItems.Include(f => f.Rates).Include(f => f.TypeRates);
+        IQueryable<FeeItemEntity> query = db.FeeItems
+            .Include(f => f.Rates).Include(f => f.TypeRates).Include(f => f.VehicleType);
         if (!tracking)
             query = query.AsNoTracking();
         return query.FirstOrDefaultAsync(f => f.Id == id, ct);
@@ -25,6 +27,9 @@ public sealed class FeeItemRepository(AppDbContext db) : IFeeItemRepository
 
     public Task<bool> CodeExistsAsync(string code, int? exceptId = null, CancellationToken ct = default) =>
         db.FeeItems.AnyAsync(f => f.Code == code && (!exceptId.HasValue || f.Id != exceptId.Value), ct);
+
+    public Task<bool> VehicleTypeHasFeeItemAsync(int vehicleTypeId, CancellationToken ct = default) =>
+        db.FeeItems.AnyAsync(f => f.VehicleTypeId == vehicleTypeId, ct);
 
     public async Task AddAsync(FeeItemEntity entity, CancellationToken ct = default)
     {

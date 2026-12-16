@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Globalization;
@@ -280,6 +281,18 @@ using (var scope = app.Services.CreateScope())
         admin.AddRole(UserRole.BQT);
         db.Users.Add(admin);
         await db.SaveChangesAsync();
+    }
+
+    // PBI-039: khoản phí gửi xe mặc định theo đề bài. Đặt sau khi có tài khoản admin vì khoản thu cần người tạo.
+    var features = scope.ServiceProvider.GetRequiredService<IOptions<FeatureOptions>>().Value;
+    var parkingFees = await ParkingFeeSeeder.SeedAsync(
+        db, features.ServicesV2, scope.ServiceProvider.GetRequiredService<TimeProvider>());
+    if (parkingFees.Count > 0)
+    {
+        var audit = scope.ServiceProvider.GetRequiredService<IAuditService>();
+        foreach (var fee in parkingFees)
+            await audit.LogAsync(AuditAction.CreateFeeItem, AdminSeeder.Username, fee.CreatedById, fee.Id.ToString(),
+                $"Tạo khoản thu {fee.Code} - {fee.Name} (mặc định khi khởi động)");
     }
 }
 
