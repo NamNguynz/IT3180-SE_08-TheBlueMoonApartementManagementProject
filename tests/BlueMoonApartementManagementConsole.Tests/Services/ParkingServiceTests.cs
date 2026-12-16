@@ -1,3 +1,4 @@
+using BlueMoonApartementManagementConsole.Infrastructure.Validation;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
 using BlueMoonApartementManagementConsole.Services;
@@ -26,10 +27,12 @@ public class ParkingServiceTests
     private VehicleTypeEntity Motorbike => _repo.Types.FirstOrDefault(t => t.Name == "Xe máy") ?? _repo.AddType("Xe máy", true);
     private VehicleTypeEntity Bicycle => _repo.Types.FirstOrDefault(t => t.Name == "Xe đạp") ?? _repo.AddType("Xe đạp", false);
 
-    private int NewHousehold(string number)
+    /// <summary>Hộ giả; mặc định 4 người nên được gửi 3 xe (quy tắc n − 1).</summary>
+    private int NewHousehold(string number, int members = 4)
     {
         var id = _repo.Households.Count + 1;
         _repo.Households[id] = number;
+        _repo.Members[id] = members;
         return id;
     }
 
@@ -487,7 +490,7 @@ public class ParkingServiceTests
     public async Task CreateVehicle_RaceOnUniqueIndex_IsReportedAsConflict()
     {
         var household = NewHousehold("HK-1");
-        _repo.FailNextSaveWithUniqueViolation = true;
+        _repo.NextAddResult = VehicleSaveResult.Conflict;
 
         var result = await Service.CreateVehicleAsync(Actor, ActorName, NewVehicle(household, Motorbike.Id));
 
@@ -733,6 +736,171 @@ public class ParkingServiceTests
 
         Assert.Equal(ParkingStatus.NotFound, result.Status);
         Assert.Empty(_audit.Entries);
+    }
+
+    // ===== Hạn mức (n − 1) (G6-1, G6-10, G6-11, G6-16) =====
+
+    private Task<ParkingOperationResult<VehicleResponse>> RegisterAsync(int household, int typeId, string? plate) =>
+        Service.CreateVehicleAsync(Actor, ActorName, NewVehicle(household, typeId, plate));
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    [InlineData(3, 2)]
+    [InlineData(5, 4)]
+    public void VehicleLimit_IsMembersMinusOne_NeverNegative(int members, int limit)
+    {
+        Assert.Equal(limit, ParkingRules.VehicleLimit(members));
+    }
+
+    [Fact]
+    public async Task ThirdVehicle_OfThreePersonHousehold_IsRejected_NothingSaved_NotAudited()
+    {
+        var household = NewHousehold("HK-1", members: 3);
+        Assert.Equal(ParkingStatus.Success, (await RegisterAsync(household, Motorbike.Id, "29A10001")).Status);
+        Assert.Equal(ParkingStatus.Success, (await RegisterAsync(household, Motorbike.Id, "29A10002")).Status);
+        _audit.Entries.Clear();
+
+        var third = await RegisterAsync(household, Motorbike.Id, "29A10003");
+
+        Assert.Equal(ParkingStatus.LimitExceeded, third.Status);
+        Assert.Equal("Hộ HK-1 có 3 nhân khẩu nên được gửi tối đa 2 xe; đang có 2 xe.", third.Message);
+        Assert.Equal(2, _repo.Vehicles.Count);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task OnePersonHousehold_CannotRegisterEvenTheFirstVehicle()
+    {
+        var household = NewHousehold("HK-1", members: 1);
+
+        var result = await RegisterAsync(household, Motorbike.Id, Plate);
+
+        Assert.Equal(ParkingStatus.LimitExceeded, result.Status);
+        Assert.Contains("tối đa 0 xe", result.Message);
+        Assert.Empty(_repo.Vehicles);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task HouseholdWithoutResidents_IsRejectedWithItsOwnMessage()
+    {
+        var household = NewHousehold("HK-1", members: 0);
+
+        var result = await RegisterAsync(household, Bicycle.Id, null);
+
+        Assert.Equal(ParkingStatus.Invalid, result.Status);
+        Assert.Contains("không còn nhân khẩu", result.Message);
+        Assert.Empty(_repo.Vehicles);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task TwoPersonHousehold_GetsExactlyOneVehicle()
+    {
+        var household = NewHousehold("HK-1", members: 2);
+
+        var first = await RegisterAsync(household, Motorbike.Id, "29A10001");
+        var second = await RegisterAsync(household, Motorbike.Id, "29A10002");
+
+        Assert.Equal(ParkingStatus.Success, first.Status);
+        Assert.Equal(ParkingStatus.LimitExceeded, second.Status);
+        Assert.Single(_repo.Vehicles);
+    }
+
+    [Fact]
+    public async Task BicyclesCountToo_MotorbikePlusBicycleFillsAThreePersonHousehold()
+    {
+        var household = NewHousehold("HK-1", members: 3);
+        await RegisterAsync(household, Motorbike.Id, "29A10001");
+        await RegisterAsync(household, Bicycle.Id, null);
+
+        var next = await RegisterAsync(household, Bicycle.Id, null);
+
+        Assert.Equal(ParkingStatus.LimitExceeded, next.Status);
+        Assert.Equal(2, _repo.Vehicles.Count);
+    }
+
+    [Fact]
+    public async Task StoppedVehicle_DoesNotCount_SoAnotherCanBeRegistered()
+    {
+        var household = NewHousehold("HK-1", members: 2);
+        var first = (await RegisterAsync(household, Motorbike.Id, "29A10001")).Data!;
+        await Service.StopVehicleAsync(Actor, ActorName, first.Id);
+
+        var again = await RegisterAsync(household, Motorbike.Id, "29A10002");
+
+        Assert.Equal(ParkingStatus.Success, again.Status);
+        Assert.Equal(2, _repo.Vehicles.Count);
+    }
+
+    [Fact]
+    public async Task ShrunkHousehold_KeepsItsVehicles_CanStillEdit_CannotAddMore()
+    {
+        var household = NewHousehold("HK-1", members: 3);
+        var first = (await RegisterAsync(household, Motorbike.Id, "29A10001")).Data!;
+        await RegisterAsync(household, Motorbike.Id, "29A10002");
+        _repo.Members[household] = 2;   // một người chuyển đi
+        _audit.Entries.Clear();
+
+        var edit = await Service.UpdateVehicleAsync(Actor, ActorName, first.Id,
+            new UpdateVehicleRequest { VehicleTypeId = Motorbike.Id, Plate = "29A10009" });
+        var add = await RegisterAsync(household, Motorbike.Id, "29A10003");
+
+        Assert.Equal(ParkingStatus.Success, edit.Status);
+        Assert.Equal(ParkingStatus.LimitExceeded, add.Status);
+        Assert.Contains("tối đa 1 xe; đang có 2 xe", add.Message);
+        Assert.Equal(2, _repo.Vehicles.Count(v => v.IsActive));
+        Assert.Single(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task LimitReachedBetweenCheckAndSave_IsReportedAsLimit_NotAudited()
+    {
+        var household = NewHousehold("HK-1", members: 3);
+        _repo.NextAddResult = VehicleSaveResult.LimitExceeded;
+
+        var result = await RegisterAsync(household, Motorbike.Id, Plate);
+
+        Assert.Equal(ParkingStatus.LimitExceeded, result.Status);
+        Assert.Empty(_repo.Vehicles);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task HouseholdQuotas_ReportLimitAndActiveVehiclesOnly()
+    {
+        var a = NewHousehold("HK-1", members: 4);
+        var b = NewHousehold("HK-2", members: 1);
+        var first = (await RegisterAsync(a, Motorbike.Id, "29A10001")).Data!;
+        await RegisterAsync(a, Motorbike.Id, "29A10002");
+        await Service.StopVehicleAsync(Actor, ActorName, first.Id);
+
+        var quotas = await Service.GetHouseholdQuotasAsync();
+
+        var quotaA = quotas.Single(q => q.HouseholdId == a);
+        Assert.Equal((4, 3, 1), (quotaA.MemberCount, quotaA.Limit, quotaA.ActiveVehicles));
+        var quotaB = quotas.Single(q => q.HouseholdId == b);
+        Assert.Equal((1, 0, 0), (quotaB.MemberCount, quotaB.Limit, quotaB.ActiveVehicles));
+    }
+
+    [Fact]
+    public async Task HouseholdSlots_ListOnlyThatHousehold_WithTheVehicleUsingEachSlot()
+    {
+        var zone = await NewZoneWithParkingSlotsAsync();
+        var a = NewHousehold("HK-1");
+        var b = NewHousehold("HK-2");
+        var used = await AssignedSlotAsync(zone, a, 0);
+        var free = await AssignedSlotAsync(zone, a, 1);
+        await AssignedSlotAsync(zone, b, 2);
+        var vehicle = (await Service.CreateVehicleAsync(Actor, ActorName, NewVehicle(a, Motorbike.Id, slotId: used))).Data!;
+
+        var slots = await Service.GetHouseholdSlotsAsync(a);
+
+        Assert.Equal([used, free], slots.Select(s => s.SlotId));
+        Assert.Equal(vehicle.Id, slots[0].VehicleId);
+        Assert.Null(slots[1].VehicleId);
     }
 
     // ===== Đọc =====

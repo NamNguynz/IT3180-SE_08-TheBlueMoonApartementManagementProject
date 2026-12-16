@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using BlueMoonApartementManagementConsole.Infrastructure.Validation;
 
 namespace BlueMoonApartementManagementConsole.Models.DTOs;
 
@@ -76,6 +77,18 @@ public sealed record ParkingSlotResponse(
 
 public sealed record ParkingZoneDetail(
     int Id, string Code, string Name, int Rows, int Cols, string? Note, IReadOnlyList<ParkingSlotResponse> Slots);
+
+// ===== Hạn mức và chỗ đỗ của hộ =====
+
+/// <summary>Một hộ kèm số nhân khẩu đang cư trú, số xe được gửi (n − 1) và số xe đang gửi.</summary>
+public sealed record HouseholdParkingQuota(
+    int HouseholdId, string HouseholdNumber, string ApartmentCode, int MemberCount, int ActiveVehicles)
+{
+    public int Limit => ParkingRules.VehicleLimit(MemberCount);
+}
+
+/// <summary>Chỗ đỗ đã gán cho một hộ; VehicleId khác null là chỗ đang có xe.</summary>
+public sealed record HouseholdSlot(int SlotId, string Code, int? VehicleId);
 
 // ===== Phương tiện =====
 

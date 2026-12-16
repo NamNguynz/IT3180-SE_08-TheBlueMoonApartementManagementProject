@@ -26,6 +26,7 @@ public static class ValidationMessages
         ["Floor"] = "Tầng",
         ["FullName"] = "Họ tên",
         ["Gender"] = "Giới tính",
+        ["hoGiaDinh"] = "Hộ gia đình",
         ["Hometown"] = "Nguyên quán",
         ["HouseholdId"] = "Hộ gia đình",
         ["HouseholdIds"] = "Danh sách hộ",

@@ -25,6 +25,12 @@ public sealed class FakeParkingRepository : IParkingRepository
     /// <summary>Hộ tồn tại: Id → số hộ khẩu.</summary>
     public Dictionary<int, string> Households { get; } = [];
 
+    /// <summary>Id hộ → số nhân khẩu đang cư trú (không tính người đã chuyển đi).</summary>
+    public Dictionary<int, int> Members { get; } = [];
+
+    /// <summary>Đặt giá trị khác Saved cho lần lưu xe kế tiếp, như khi người khác ghi cùng lúc.</summary>
+    public VehicleSaveResult? NextAddResult { get; set; }
+
     /// <summary>Đặt một ngoại lệ vi phạm unique (23505) cho lần SaveChanges kế tiếp, như khi hai người lưu cùng lúc.</summary>
     public bool FailNextSaveWithUniqueViolation { get; set; }
 
@@ -101,6 +107,26 @@ public sealed class FakeParkingRepository : IParkingRepository
     public Task<bool> SlotInUseAsync(int slotId, int? exceptVehicleId, CancellationToken ct = default) =>
         Task.FromResult(Vehicles.Any(v => v.SlotId == slotId && v.Id != exceptVehicleId));
 
+    // ===== Hạn mức và chỗ đỗ của hộ =====
+
+    public Task<IReadOnlyList<HouseholdParkingQuota>> GetHouseholdQuotasAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<HouseholdParkingQuota>>(
+            Households.OrderBy(h => h.Value).Select(h => Quota(h.Key)).ToList());
+
+    public Task<HouseholdParkingQuota?> GetHouseholdQuotaAsync(int householdId, CancellationToken ct = default) =>
+        Task.FromResult(Households.ContainsKey(householdId) ? Quota(householdId) : null);
+
+    public Task<IReadOnlyList<HouseholdSlot>> GetHouseholdSlotsAsync(int householdId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<HouseholdSlot>>(Slots
+            .Where(s => s.HouseholdId == householdId)
+            .OrderBy(s => s.Code)
+            .Select(s => new HouseholdSlot(s.Id, s.Code, Vehicles.FirstOrDefault(v => v.SlotId == s.Id)?.Id))
+            .ToList());
+
+    private HouseholdParkingQuota Quota(int id) => new(
+        id, Households[id], "CH-" + id, Members.GetValueOrDefault(id),
+        Vehicles.Count(v => v.HouseholdId == id && v.IsActive));
+
     // ===== Hộ =====
 
     public Task<string?> GetHouseholdNumberAsync(int householdId, CancellationToken ct = default) =>
@@ -128,11 +154,19 @@ public sealed class FakeParkingRepository : IParkingRepository
     public Task<bool> PlateInUseAsync(string plate, int? exceptVehicleId, CancellationToken ct = default) =>
         Task.FromResult(Vehicles.Any(v => v.IsActive && v.Id != exceptVehicleId && v.Plate == PlateRules.Normalize(plate)));
 
-    public Task AddVehicleAsync(VehicleEntity vehicle, CancellationToken ct = default)
+    public Task<VehicleSaveResult> AddVehicleWithinLimitAsync(VehicleEntity vehicle, CancellationToken ct = default)
     {
+        if (NextAddResult is { } forced)
+        {
+            NextAddResult = null;
+            return Task.FromResult(forced);
+        }
+        if (Quota(vehicle.HouseholdId) is var quota && quota.ActiveVehicles >= quota.Limit)
+            return Task.FromResult(VehicleSaveResult.LimitExceeded);
+
         vehicle.Id = _nextVehicleId++;
         Vehicles.Add(vehicle);
-        return Task.CompletedTask;
+        return Task.FromResult(VehicleSaveResult.Saved);
     }
 
     public Task SaveChangesAsync(CancellationToken ct = default)

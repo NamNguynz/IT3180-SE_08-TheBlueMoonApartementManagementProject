@@ -35,6 +35,15 @@ public interface IParkingRepository
     /// <summary>Có xe nào đang dùng ô này không.</summary>
     Task<bool> SlotInUseAsync(int slotId, int? exceptVehicleId, CancellationToken ct = default);
 
+    // ===== Hạn mức và chỗ đỗ của hộ (chỉ đọc households, residents) =====
+    Task<IReadOnlyList<HouseholdParkingQuota>> GetHouseholdQuotasAsync(CancellationToken ct = default);
+
+    /// <summary>Hạn mức của một hộ, null nếu hộ không tồn tại.</summary>
+    Task<HouseholdParkingQuota?> GetHouseholdQuotaAsync(int householdId, CancellationToken ct = default);
+
+    /// <summary>Các chỗ đã gán cho hộ, kèm xe đang dùng (nếu có).</summary>
+    Task<IReadOnlyList<HouseholdSlot>> GetHouseholdSlotsAsync(int householdId, CancellationToken ct = default);
+
     // ===== Hộ (chỉ đọc) =====
     /// <summary>Số hộ khẩu của hộ, hoặc null nếu hộ không tồn tại.</summary>
     Task<string?> GetHouseholdNumberAsync(int householdId, CancellationToken ct = default);
@@ -46,7 +55,11 @@ public interface IParkingRepository
 
     /// <summary>Biển số đã có xe đang gửi dùng chưa (xe đã ngừng gửi không tính).</summary>
     Task<bool> PlateInUseAsync(string plate, int? exceptVehicleId, CancellationToken ct = default);
-    Task AddVehicleAsync(VehicleEntity vehicle, CancellationToken ct = default);
+    /// <summary>
+    /// Đếm lại số xe đang gửi và số nhân khẩu rồi mới thêm xe, trong một giao dịch Serializable,
+    /// để hai người đăng ký cùng lúc không vượt hạn mức. Tự lưu (không cần gọi SaveChanges).
+    /// </summary>
+    Task<VehicleSaveResult> AddVehicleWithinLimitAsync(VehicleEntity vehicle, CancellationToken ct = default);
 
     Task SaveChangesAsync(CancellationToken ct = default);
 }

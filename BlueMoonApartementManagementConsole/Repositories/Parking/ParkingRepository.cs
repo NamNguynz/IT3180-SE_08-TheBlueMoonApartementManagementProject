@@ -1,8 +1,11 @@
+using System.Data;
 using BlueMoonApartementManagementConsole.Data;
 using BlueMoonApartementManagementConsole.Infrastructure.Security;
+using BlueMoonApartementManagementConsole.Infrastructure.Validation;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BlueMoonApartementManagementConsole.Repositories;
 
@@ -65,6 +68,33 @@ public sealed class ParkingRepository(AppDbContext db, IPersonalDataEncryptor pe
     public Task<bool> SlotInUseAsync(int slotId, int? exceptVehicleId, CancellationToken ct = default) =>
         db.Vehicles.AnyAsync(v => v.SlotId == slotId && (exceptVehicleId == null || v.Id != exceptVehicleId), ct);
 
+    // ===== Hạn mức và chỗ đỗ của hộ =====
+
+    public async Task<IReadOnlyList<HouseholdParkingQuota>> GetHouseholdQuotasAsync(CancellationToken ct = default) =>
+        await QuotaQuery(db.Households.AsNoTracking().OrderBy(h => h.HouseholdNumber)).ToListAsync(ct);
+
+    public Task<HouseholdParkingQuota?> GetHouseholdQuotaAsync(int householdId, CancellationToken ct = default) =>
+        QuotaQuery(db.Households.AsNoTracking().Where(h => h.Id == householdId)).FirstOrDefaultAsync(ct);
+
+    // Đếm nhân khẩu giống phí theo nhân khẩu (BillingPeriodRepository): mọi người trừ đã chuyển đi
+    private IQueryable<HouseholdParkingQuota> QuotaQuery(IQueryable<HouseholdEntity> households) =>
+        households.Select(h => new HouseholdParkingQuota(
+            h.Id,
+            h.HouseholdNumber,
+            h.Apartment.Code,
+            h.Residents.Count(r => r.ResidenceStatus != ResidenceStatus.DaChuyenDi),
+            db.Vehicles.Count(v => v.HouseholdId == h.Id && v.IsActive)));
+
+    public async Task<IReadOnlyList<HouseholdSlot>> GetHouseholdSlotsAsync(int householdId, CancellationToken ct = default) =>
+        await db.ParkingSlots.AsNoTracking()
+            .Where(s => s.HouseholdId == householdId)
+            .OrderBy(s => s.Code)
+            .Select(s => new HouseholdSlot(
+                s.Id,
+                s.Code,
+                db.Vehicles.Where(v => v.SlotId == s.Id).Select(v => (int?)v.Id).FirstOrDefault()))
+            .ToListAsync(ct);
+
     // ===== Hộ (chỉ đọc) =====
 
     public Task<string?> GetHouseholdNumberAsync(int householdId, CancellationToken ct = default) =>
@@ -111,8 +141,43 @@ public sealed class ParkingRepository(AppDbContext db, IPersonalDataEncryptor pe
             v => v.IsActive && v.PlateHash == hash && (exceptVehicleId == null || v.Id != exceptVehicleId), ct);
     }
 
-    public async Task AddVehicleAsync(VehicleEntity vehicle, CancellationToken ct = default) =>
-        await db.Vehicles.AddAsync(vehicle, ct);
+    public async Task<VehicleSaveResult> AddVehicleWithinLimitAsync(VehicleEntity vehicle, CancellationToken ct = default)
+    {
+        // Serializable: đếm rồi mới thêm trong cùng giao dịch. Hai BQT đăng ký cùng lúc cho một hộ thì PostgreSQL hủy một bên.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            var members = await db.Residents.CountAsync(
+                r => r.HouseholdId == vehicle.HouseholdId && r.ResidenceStatus != ResidenceStatus.DaChuyenDi, ct);
+            var active = await db.Vehicles.CountAsync(v => v.HouseholdId == vehicle.HouseholdId && v.IsActive, ct);
+            if (active >= ParkingRules.VehicleLimit(members))
+                return VehicleSaveResult.LimitExceeded; // giao dịch chưa commit, dispose sẽ rollback
+
+            db.Vehicles.Add(vehicle);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return VehicleSaveResult.Saved;
+        }
+        catch (Exception exception) when (IsWriteRace(exception))
+        {
+            // Bỏ theo dõi để lần SaveChanges sau (vd ghi nhật ký) không chèn lại xe bị hủy
+            db.Entry(vehicle).State = EntityState.Detached;
+            return VehicleSaveResult.Conflict;
+        }
+    }
+
+    private static bool IsWriteRace(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException
+                {
+                    SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation
+                })
+                return true;
+        }
+        return false;
+    }
 
     public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
 }
