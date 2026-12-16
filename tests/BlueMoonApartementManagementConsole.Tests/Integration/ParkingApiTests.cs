@@ -78,8 +78,11 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
     }
 
     /// <summary>Thêm thẳng một căn hộ có hộ vào DB (chuẩn bị dữ liệu, không phải bước đang kiểm thử). Trả Id và số hộ khẩu.</summary>
-    private async Task<(int Id, string Number)> NewHouseholdAsync(string suffix)
+    private async Task<(int Id, string Number)> NewHouseholdAsync(string suffix, params ResidenceStatus[] residents)
     {
+        // Mặc định 4 người thường trú: được gửi 3 xe theo quy tắc (n − 1)
+        if (residents.Length == 0)
+            residents = [ResidenceStatus.ThuongTru, ResidenceStatus.ThuongTru, ResidenceStatus.ThuongTru, ResidenceStatus.ThuongTru];
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
@@ -106,7 +109,15 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
                 HouseholdNumber = Prefix + suffix,
                 HeadName = "Chủ hộ giả",
                 HouseNumber = "P" + suffix,
-                RegisteredAt = DateTimeOffset.UtcNow
+                RegisteredAt = DateTimeOffset.UtcNow,
+                Residents = residents.Select((status, i) => new ResidentEntity
+                {
+                    FullName = $"Người giả {suffix} {i + 1}",
+                    DateOfBirth = new DateTimeOffset(1990, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                    Gender = "Nam",
+                    ResidenceStatus = status,
+                    Relationship = i == 0 ? ResidentRelationship.ChuHo : ResidentRelationship.Khac
+                }).ToList()
             }
         };
         db.Apartments.Add(apartment);
@@ -309,6 +320,10 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         var noPlate = await PostAsync(actors.Bqt, "/api/gui-xe/xe", new { householdId = household.Id, vehicleTypeId = motorbike });
         var badFormat = await PostAsync(actors.Bqt, "/api/gui-xe/xe",
             new { householdId = household.Id, vehicleTypeId = motorbike, plate = "ABC" });
+        var car = await TypeIdAsync(actors.Bqt, "Ô tô");
+        var carWithoutPlate = await PostAsync(actors.Bqt, "/api/gui-xe/xe", new { householdId = household.Id, vehicleTypeId = car });
+        await AssertErrorAsync(carWithoutPlate, HttpStatusCode.BadRequest, "INVALID");
+        Assert.Contains("biển số", await ErrorMessageAsync(carWithoutPlate));
         var firstBike = await CreateVehicleAsync(actors.Bqt, household.Id, bicycle, null);
         var secondBike = await CreateVehicleAsync(actors.Bqt, household.Id, bicycle, null);
 
@@ -478,6 +493,151 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal(0, await VehicleCountOfAsync(other.Id));
     }
 
+    // ===== Hạn mức (n − 1) trên app thật (G6-1, G6-10, G6-11, G6-16) =====
+
+    private static async Task<HouseholdParkingQuota> QuotaOfAsync(HttpClient client, int householdId)
+    {
+        var quotas = await ReadAsync<List<HouseholdParkingQuota>>(await client.GetAsync("/api/gui-xe/ho"));
+        return quotas.Single(q => q.HouseholdId == householdId);
+    }
+
+    [SkippableFact]
+    [Trait("PBI", "PBI-039")]
+    public async Task Quota_CountsResidentsExceptMovedAway_AndRejectsTheNextVehicleWithVehicleLimit()
+    {
+        SkipIfNoDatabase();
+        var actors = await StartAsync();
+        var household = await NewHouseholdAsync("Q1",
+            ResidenceStatus.ThuongTru, ResidenceStatus.TamVang, ResidenceStatus.DaChuyenDi);
+        var temporary = await NewHouseholdAsync("Q2", ResidenceStatus.ThuongTru, ResidenceStatus.TamTru);
+        var motorbike = await TypeIdAsync(actors.Bqt, "Xe máy");
+
+        var before = await QuotaOfAsync(actors.Bqt, household.Id);
+        await CreateVehicleAsync(actors.Bqt, household.Id, motorbike, "29A11111");
+        var mark = await _accounts.LastLogIdAsync();
+        var second = await PostAsync(actors.Bqt, "/api/gui-xe/xe",
+            new { householdId = household.Id, vehicleTypeId = motorbike, plate = "29A22222" });
+
+        // tạm vắng được đếm, đã chuyển đi thì không
+        Assert.Equal((2, 1, 0), (before.MemberCount, before.Limit, before.ActiveVehicles));
+        await AssertErrorAsync(second, HttpStatusCode.Conflict, "VEHICLE_LIMIT");
+        Assert.Equal($"Hộ {household.Number} có 2 nhân khẩu nên được gửi tối đa 1 xe; đang có 1 xe.",
+            await ErrorMessageAsync(second));
+        Assert.Equal(1, await VehicleCountOfAsync(household.Id));
+        Assert.Empty((await _accounts.LogsAfterAsync(mark)).Where(l => l.Username == actors.Roles.Bqt.Username));
+        // tạm trú cũng được đếm
+        var temporaryQuota = await QuotaOfAsync(actors.Bqt, temporary.Id);
+        Assert.Equal((2, 1), (temporaryQuota.MemberCount, temporaryQuota.Limit));
+    }
+
+    [SkippableFact]
+    [Trait("PBI", "PBI-039")]
+    public async Task HouseholdWithoutResidents_CannotRegisterAVehicle()
+    {
+        SkipIfNoDatabase();
+        var actors = await StartAsync();
+        var household = await NewHouseholdAsync("Q3", ResidenceStatus.DaChuyenDi);
+        var bicycle = await TypeIdAsync(actors.Bqt, "Xe đạp");
+
+        var response = await PostAsync(actors.Bqt, "/api/gui-xe/xe",
+            new { householdId = household.Id, vehicleTypeId = bicycle });
+
+        await AssertErrorAsync(response, HttpStatusCode.BadRequest, "INVALID");
+        Assert.Contains("không còn nhân khẩu", await ErrorMessageAsync(response));
+        Assert.Equal(0, await VehicleCountOfAsync(household.Id));
+    }
+
+    [SkippableFact]
+    [Trait("PBI", "PBI-039")]
+    public async Task WhenAResidentMovesAway_ExistingVehiclesStay_ButNoneCanBeAdded()
+    {
+        SkipIfNoDatabase();
+        var actors = await StartAsync();
+        var household = await NewHouseholdAsync("Q4",
+            ResidenceStatus.ThuongTru, ResidenceStatus.ThuongTru, ResidenceStatus.ThuongTru);
+        var motorbike = await TypeIdAsync(actors.Bqt, "Xe máy");
+        var first = await CreateVehicleAsync(actors.Bqt, household.Id, motorbike, "29A33333");
+        await CreateVehicleAsync(actors.Bqt, household.Id, motorbike, "29A44444");
+
+        int residentId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            residentId = await db.Residents
+                .Where(r => r.HouseholdId == household.Id && r.Relationship != ResidentRelationship.ChuHo)
+                .Select(r => r.Id).FirstAsync();
+        }
+        var moved = await actors.Bqt.PostAsJsonAsync($"/api/ho-gia-dinh/{household.Id}/bien-dong", new
+        {
+            type = "ChuyenDi",
+            residentId,
+            fromDate = DateOnly.FromDateTime(DateTime.Today.AddDays(-1)).ToString("yyyy-MM-dd"),
+            place = "Hà Nội"
+        }, Json);
+        Assert.True(moved.IsSuccessStatusCode, await moved.Content.ReadAsStringAsync());
+
+        var quota = await QuotaOfAsync(actors.Bqt, household.Id);
+        var add = await PostAsync(actors.Bqt, "/api/gui-xe/xe",
+            new { householdId = household.Id, vehicleTypeId = motorbike, plate = "29A55555" });
+        var edit = await PutAsync(actors.Bqt, $"/api/gui-xe/xe/{first.Id}",
+            new { vehicleTypeId = motorbike, plate = "29A66666" });
+
+        Assert.Equal((2, 1, 2), (quota.MemberCount, quota.Limit, quota.ActiveVehicles));
+        await AssertErrorAsync(add, HttpStatusCode.Conflict, "VEHICLE_LIMIT");
+        Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+        Assert.Equal(2, await VehicleCountOfAsync(household.Id));
+    }
+
+    [SkippableFact]
+    [Trait("PBI", "PBI-039")]
+    public async Task SimultaneousRegistrations_NeverExceedTheLimit()
+    {
+        SkipIfNoDatabase();
+        var actors = await StartAsync();
+        var motorbike = await TypeIdAsync(actors.Bqt, "Xe máy");
+
+        // Lặp vài hộ để hai yêu cầu có nhiều cơ hội chạy chồng nhau
+        for (var round = 0; round < 6; round++)
+        {
+            var household = await NewHouseholdAsync($"R{round}", ResidenceStatus.ThuongTru, ResidenceStatus.ThuongTru);
+
+            var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(i => PostAsync(actors.Bqt, "/api/gui-xe/xe",
+                new { householdId = household.Id, vehicleTypeId = motorbike, plate = $"5{round}A{1000 + i}" })));
+
+            Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
+            Assert.All(responses.Where(r => r.StatusCode != HttpStatusCode.OK),
+                r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+            Assert.Equal(1, await VehicleCountOfAsync(household.Id));
+        }
+    }
+
+    [SkippableFact]
+    [Trait("PBI", "PBI-039")]
+    public async Task HouseholdSlots_ListOnlyThatHouseholdsSlots_ForBqtAndAccountant()
+    {
+        SkipIfNoDatabase();
+        var actors = await StartAsync();
+        var mine = await NewHouseholdAsync("H1");
+        var other = await NewHouseholdAsync("H2");
+        var motorbike = await TypeIdAsync(actors.Bqt, "Xe máy");
+        var (zone, firstSlot) = await ZoneWithAssignedSlotAsync(actors.Bqt, "H", mine.Id);
+        await ReadAsync<ParkingSlotResponse>(await PutAsync(actors.Bqt, $"/api/gui-xe/o/{zone.Slots[1].Id}/ho", new { householdId = mine.Id }));
+        await ReadAsync<ParkingSlotResponse>(await PutAsync(actors.Bqt, $"/api/gui-xe/o/{zone.Slots[2].Id}/ho", new { householdId = other.Id }));
+        var vehicle = await CreateVehicleAsync(actors.Bqt, mine.Id, motorbike, "29A77777", firstSlot);
+
+        foreach (var client in new[] { actors.Bqt, actors.Accountant })
+        {
+            var slots = await ReadAsync<List<HouseholdSlot>>(await client.GetAsync($"/api/gui-xe/o?hoGiaDinh={mine.Id}"));
+
+            Assert.Equal([zone.Slots[0].Code, zone.Slots[1].Code], slots.Select(s => s.Code));
+            Assert.Equal(vehicle.Id, slots[0].VehicleId);
+            Assert.Null(slots[1].VehicleId);
+        }
+        var missing = await actors.Bqt.GetAsync("/api/gui-xe/o");
+        await AssertErrorAsync(missing, HttpStatusCode.BadRequest, "INVALID");
+        Assert.Contains("Hộ gia đình", await ErrorMessageAsync(missing));
+    }
+
     // ===== Ràng buộc ở tầng DB (chặn cả khi code sai) =====
 
     [SkippableFact]
@@ -606,7 +766,11 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         var firstSlot = (await ReadAsync<ParkingZoneDetail>(await actors.Bqt.GetAsync($"/api/gui-xe/khu/{zone.Id}"))).Slots[0];
         Assert.Equal(ParkingSlotStatus.DaGanHo, firstSlot.Status);
 
-        foreach (var read in new[] { "/api/gui-xe", $"/api/gui-xe/khu/{zone.Id}", "/api/gui-xe/loai-xe", "/api/gui-xe/xe" })
+        foreach (var read in new[]
+        {
+            "/api/gui-xe", $"/api/gui-xe/khu/{zone.Id}", "/api/gui-xe/loai-xe", "/api/gui-xe/xe",
+            "/api/gui-xe/ho", $"/api/gui-xe/o?hoGiaDinh={household.Id}"
+        })
             Assert.Equal(HttpStatusCode.OK, (await actors.Accountant.GetAsync(read)).StatusCode);
     }
 
@@ -616,7 +780,11 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
     {
         SkipIfNoDatabase();
         var actors = await StartAsync();
-        var reads = new[] { "/api/gui-xe", "/api/gui-xe/khu/1", "/api/gui-xe/loai-xe", "/api/gui-xe/xe" };
+        var reads = new[]
+        {
+            "/api/gui-xe", "/api/gui-xe/khu/1", "/api/gui-xe/loai-xe", "/api/gui-xe/xe",
+            "/api/gui-xe/ho", "/api/gui-xe/o?hoGiaDinh=1"
+        };
 
         foreach (var url in reads)
         {

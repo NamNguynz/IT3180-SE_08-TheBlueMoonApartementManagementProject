@@ -28,6 +28,11 @@ public interface IParkingService
     Task<ParkingOperationResult<ParkingSlotResponse>> AssignSlotAsync(
         int actorId, string actorName, int slotId, AssignParkingSlotRequest request, CancellationToken ct = default);
 
+    // ===== Hạn mức và chỗ đỗ của hộ =====
+    Task<IReadOnlyList<HouseholdParkingQuota>> GetHouseholdQuotasAsync(CancellationToken ct = default);
+
+    Task<IReadOnlyList<HouseholdSlot>> GetHouseholdSlotsAsync(int householdId, CancellationToken ct = default);
+
     // ===== Phương tiện =====
     Task<IReadOnlyList<VehicleResponse>> GetVehiclesAsync(
         int? householdId, string? plate, CancellationToken ct = default);

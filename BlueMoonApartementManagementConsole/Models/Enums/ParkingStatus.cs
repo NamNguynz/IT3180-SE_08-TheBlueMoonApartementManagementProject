@@ -6,5 +6,8 @@ public enum ParkingStatus
     Success,
     NotFound,
     Conflict,
-    Invalid
+    Invalid,
+
+    /// <summary>Hộ đã đủ số xe được gửi theo quy tắc (n − 1).</summary>
+    LimitExceeded
 }

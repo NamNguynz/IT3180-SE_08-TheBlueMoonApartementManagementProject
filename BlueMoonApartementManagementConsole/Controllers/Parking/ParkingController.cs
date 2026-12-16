@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using BlueMoonApartementManagementConsole.Infrastructure.Features;
 using BlueMoonApartementManagementConsole.Models.DTOs;
@@ -52,6 +53,19 @@ public sealed class ParkingController(IParkingService service) : ControllerBase
         int id, [FromBody] AssignParkingSlotRequest request, CancellationToken ct) =>
         ToResult(await service.AssignSlotAsync(ActorId, ActorName, id, request, ct));
 
+    // ===== Hạn mức và chỗ đỗ của hộ =====
+
+    /// <summary>Mỗi hộ kèm số nhân khẩu, số xe được gửi và số xe đang gửi.</summary>
+    [HttpGet("ho")]
+    public async Task<ActionResult<IReadOnlyList<HouseholdParkingQuota>>> GetHouseholds(CancellationToken ct) =>
+        Ok(await service.GetHouseholdQuotasAsync(ct));
+
+    /// <summary>Các chỗ đỗ đã gán cho hộ (hoGiaDinh).</summary>
+    [HttpGet("o")]
+    public async Task<ActionResult<IReadOnlyList<HouseholdSlot>>> GetHouseholdSlots(
+        [FromQuery, Required] int? hoGiaDinh, CancellationToken ct) =>
+        Ok(await service.GetHouseholdSlotsAsync(hoGiaDinh!.Value, ct));
+
     // ===== Loại xe =====
 
     [HttpGet("loai-xe")]
@@ -99,6 +113,7 @@ public sealed class ParkingController(IParkingService service) : ControllerBase
         ParkingStatus.Success => Ok(result.Data),
         ParkingStatus.NotFound => NotFound(new ApiError("NOT_FOUND", result.Message ?? "Không tìm thấy dữ liệu.")),
         ParkingStatus.Conflict => Conflict(new ApiError("CONFLICT", result.Message ?? "Dữ liệu đã tồn tại.")),
+        ParkingStatus.LimitExceeded => Conflict(new ApiError("VEHICLE_LIMIT", result.Message ?? "Hộ đã đủ số xe được gửi.")),
         _ => BadRequest(new ApiError("INVALID", result.Message ?? "Dữ liệu không hợp lệ."))
     };
 }

@@ -252,9 +252,10 @@ public sealed class ParkingService(
         if (request.HouseholdId is not int householdId || request.VehicleTypeId is not int vehicleTypeId)
             return Fail<VehicleResponse>(ParkingStatus.Invalid, "Thiếu hộ gia đình hoặc loại xe.");
 
-        var householdNumber = await repo.GetHouseholdNumberAsync(householdId, ct);
-        if (householdNumber is null)
+        var quota = await repo.GetHouseholdQuotaAsync(householdId, ct);
+        if (quota is null)
             return Fail<VehicleResponse>(ParkingStatus.Invalid, "Hộ gia đình không tồn tại.");
+        var householdNumber = quota.HouseholdNumber;
 
         var type = await repo.GetVehicleTypeAsync(vehicleTypeId, ct);
         if (type is null)
@@ -272,6 +273,13 @@ public sealed class ParkingService(
         if (slotCheck.Failure is not null)
             return Fail<VehicleResponse>(slotCheck.Failure.Value, slotCheck.Message!);
 
+        // Kiểm sớm để báo lỗi rõ; AddVehicleWithinLimitAsync kiểm lại trong giao dịch
+        if (quota.MemberCount == 0)
+            return Fail<VehicleResponse>(ParkingStatus.Invalid,
+                $"Hộ {householdNumber} không còn nhân khẩu nào đang cư trú, không đăng ký xe được.");
+        if (quota.ActiveVehicles >= quota.Limit)
+            return Fail<VehicleResponse>(ParkingStatus.LimitExceeded, LimitMessage(quota));
+
         var vehicle = new VehicleEntity
         {
             HouseholdId = householdId,
@@ -281,15 +289,15 @@ public sealed class ParkingService(
             IsActive = true,
             CreatedAt = clock.GetUtcNow()
         };
-        await repo.AddVehicleAsync(vehicle, ct);
-        try
+        var saved = await repo.AddVehicleWithinLimitAsync(vehicle, ct);
+        if (saved == VehicleSaveResult.LimitExceeded)
         {
-            await repo.SaveChangesAsync(ct);
+            var current = await repo.GetHouseholdQuotaAsync(householdId, ct);
+            return Fail<VehicleResponse>(ParkingStatus.LimitExceeded, LimitMessage(current ?? quota));
         }
-        catch (Exception exception) when (IsUniqueViolation(exception))
-        {
-            return Fail<VehicleResponse>(ParkingStatus.Conflict, "Biển số hoặc chỗ đỗ đã được dùng cho xe khác.");
-        }
+        if (saved == VehicleSaveResult.Conflict)
+            return Fail<VehicleResponse>(ParkingStatus.Conflict,
+                "Biển số, chỗ đỗ hoặc số xe của hộ vừa thay đổi. Vui lòng tải lại rồi thử lại.");
 
         // Nhật ký không ghi biển số (dữ liệu cá nhân, G6-7): chỉ Id xe, loại xe, số hộ khẩu, mã chỗ
         await audit.LogAsync(AuditAction.CreateVehicle, actorName, actorId, vehicle.Id.ToString(),
@@ -365,6 +373,12 @@ public sealed class ParkingService(
         return Ok(MapVehicle(vehicle, vehicle.Household.HouseholdNumber, vehicle.VehicleType.Name, null));
     }
 
+    public Task<IReadOnlyList<HouseholdParkingQuota>> GetHouseholdQuotasAsync(CancellationToken ct = default) =>
+        repo.GetHouseholdQuotasAsync(ct);
+
+    public Task<IReadOnlyList<HouseholdSlot>> GetHouseholdSlotsAsync(int householdId, CancellationToken ct = default) =>
+        repo.GetHouseholdSlotsAsync(householdId, ct);
+
     // ===== Kiểm tra dùng chung =====
 
     /// <summary>Chuẩn hóa biển số theo loại xe: loại cần biển thì bắt buộc, có nhập thì phải đúng định dạng.</summary>
@@ -398,6 +412,10 @@ public sealed class ParkingService(
 
         return new SlotCheck(slot);
     }
+
+    private static string LimitMessage(HouseholdParkingQuota quota) =>
+        $"Hộ {quota.HouseholdNumber} có {quota.MemberCount} nhân khẩu nên được gửi tối đa {quota.Limit} xe; " +
+        $"đang có {quota.ActiveVehicles} xe.";
 
     private static string SlotNote(ParkingSlotEntity? slot) => slot is null ? string.Empty : $", chỗ {slot.Code}";
 
