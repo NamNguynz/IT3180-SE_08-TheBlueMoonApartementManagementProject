@@ -1,5 +1,5 @@
-// Phần cảnh báo sau khi lập kỳ của trang Kỳ thu (wwwroot/js/billing-periods.js, PBI-039): loại xe đang có xe gửi mà
-// chưa có khoản thu phải được báo cho người lập. Bố cục và màu khung cảnh báo là bước chạy tay.
+// Trang Kỳ thu (wwwroot/js/billing-periods.js, PBI-039): cảnh báo sau khi lập kỳ (loại xe đang có xe gửi mà chưa có
+// khoản thu) và khóa khoản thu đang bị tắt trên form lập kỳ (AC-013). Bố cục và màu sắc là bước chạy tay.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FakeElement, fakeForm, jsonResponse, loadPage } from './dom-stub.mjs';
@@ -20,7 +20,9 @@ function buildPage() {
     const alertBox = new FakeElement('div', { id: 'bpAlert', className: 'alert', hidden: true });
     const warnings = new FakeElement('div', { id: 'bpWarnings', className: 'alert alert-warn', hidden: true });
     const dialog = new FakeElement('dialog', { id: 'bpTargetDialog', addEventListener: () => { } });
-    return { elements: [form, alertBox, warnings, dialog], form, alertBox, warnings };
+    const toggle = new FakeElement('button', { id: 'bpToggle', dataset: { action: 'toggle-create' } });
+    const createSection = new FakeElement('section', { id: 'bpCreate', hidden: true });
+    return { elements: [form, alertBox, warnings, dialog, toggle, createSection], form, alertBox, warnings, toggle };
 }
 
 const created = (warnings) => jsonResponse(201,
@@ -75,4 +77,61 @@ test('lần lập sau bị từ chối: cảnh báo của lần trước không 
     assert.equal(page.alertBox.textContent, 'Khoản thu đã được lập trong kỳ.');
     assert.equal(page.warnings.hidden, true);
     assert.deepEqual(lines(page.warnings), []);
+});
+
+// ===== Khoản thu đang bị tắt trên form lập kỳ =====
+
+const fee = (id, code, calculationBasis, available) => ({
+    id, code, name: code, feeType: 'BatBuoc', feeScope: 'Chung', feeCycle: 'Thang', calculationBasis,
+    unit: calculationBasis === 'PhuongTien' ? 'xe' : 'hộ', rateMode: 'Chung', available,
+    rates: [{ rate: 70000, effectiveFrom: '2020-01-01', effectiveTo: null }]
+});
+
+/** Mở form lập kỳ với danh sách khoản thu đã cho. Trả cả các ô tích đã dựng và các body đã gửi. */
+async function openForm(items) {
+    const page = buildPage();
+    const posted = [];
+    const tools = await loadPage('billing-periods.js', {
+        elements: page.elements,
+        rootId: 'billingPeriods',
+        respond: (url, init) => {
+            if (init.method === 'POST') {
+                posted.push(JSON.parse(init.body));
+                return created([]);
+            }
+            return jsonResponse(200, url === '/api/khoan-thu' ? items : []);
+        }
+    });
+    await tools.dispatch('click', page.toggle);
+    const boxes = tools.created.filter((e) => e.name === 'feeItemIds');
+    page.form.querySelectorAll = (selector) => (selector.includes('feeItemIds') ? boxes.filter((b) => b.checked) : []);
+    const textOf = (box) => box.parentElement.children[1].textContent;
+    return { page, boxes, posted, textOf, ...tools };
+}
+
+test('khoản đang bị tắt: ô tích bị khóa, không chọn sẵn, ghi rõ lý do; khoản khác giữ nguyên', async () => {
+    const { boxes, textOf } = await openForm([
+        fee(1, 'GUIXE_XEMAY', 'PhuongTien', false), fee(2, 'PHI_HO', 'Ho', true)
+    ]);
+
+    assert.deepEqual(boxes.map((b) => [b.disabled, b.checked]), [[true, false], [false, true]]);
+    assert.match(textOf(boxes[0]), /Tính năng không khả dụng/);
+    assert.doesNotMatch(textOf(boxes[1]), /không khả dụng/);
+});
+
+test('bật cờ: phí gửi xe được chọn sẵn như khoản hàng tháng khác', async () => {
+    const { boxes, textOf } = await openForm([fee(1, 'GUIXE_XEMAY', 'PhuongTien', true)]);
+
+    assert.deepEqual([boxes[0].disabled, boxes[0].checked], [false, true]);
+    assert.doesNotMatch(textOf(boxes[0]), /không khả dụng/);
+});
+
+test('lập kỳ không gửi khoản đang bị tắt', async () => {
+    const { page, posted, dispatch } = await openForm([
+        fee(1, 'GUIXE_XEMAY', 'PhuongTien', false), fee(2, 'PHI_HO', 'Ho', true)
+    ]);
+
+    await dispatch('submit', page.form);
+
+    assert.deepEqual(posted.map((body) => body.feeItemIds), [[2]]);
 });

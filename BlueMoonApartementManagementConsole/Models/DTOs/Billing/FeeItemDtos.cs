@@ -86,7 +86,9 @@ public sealed record FeeItemResponse(
     DateOnly? EffectiveFrom = null,
     DateOnly? EffectiveTo = null,
     int? VehicleTypeId = null,
-    string? VehicleTypeName = null);
+    string? VehicleTypeName = null,
+    // false: khoản dịch vụ đang bị tắt, không đưa vào kỳ thu hay đổi giá được (AC-013)
+    bool Available = true);
 
 public sealed record FeeRateResponse(
     int Id,

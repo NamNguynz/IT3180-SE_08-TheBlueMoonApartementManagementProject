@@ -328,7 +328,10 @@
             checkbox.type = 'checkbox';
             checkbox.name = 'feeItemIds';
             checkbox.value = item.id;
-            checkbox.checked = !targeted && item.feeCycle === 'Thang';
+            // Khoản dịch vụ đang bị tắt: vẫn hiện để biết lý do, nhưng không đưa vào kỳ được
+            const unavailable = item.available === false;
+            checkbox.disabled = unavailable;
+            checkbox.checked = !unavailable && !targeted && item.feeCycle === 'Thang';
             const current = item.rates.find((r) => r.effectiveFrom <= chargeDate && (!r.effectiveTo || r.effectiveTo > chargeDate));
             const rateText = item.calculationBasis === 'DienTich' && item.rateMode === 'TheoLoai'
                 ? 'có giá theo loại căn hộ (xem bên dưới)'
@@ -337,7 +340,8 @@
             text.textContent = [
                 `${item.code} – ${item.name}`,
                 targeted ? 'Chỉ định hộ' : (CYCLE_LABELS[item.feeCycle] ?? item.feeCycle),
-                rateText
+                rateText,
+                ...(unavailable ? ['Tính năng không khả dụng'] : [])
             ].join(' · ');
             label.append(checkbox, text);
             row.append(label);

@@ -1,8 +1,10 @@
+using BlueMoonApartementManagementConsole.Infrastructure.Features;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
 using BlueMoonApartementManagementConsole.Repositories;
 using BlueMoonApartementManagementConsole.Services;
 using BlueMoonApartementManagementConsole.Tests.Fakes;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace BlueMoonApartementManagementConsole.Tests.Services;
@@ -608,6 +610,55 @@ public sealed class BillingPeriodServiceTests
         Assert.Equal(140_000m, withVehicles.Data.Amount);
         Assert.Equal(0m, without.Data!.Quantity);
         Assert.Equal(0m, without.Data.Amount);
+    }
+
+    // ===== Tắt cờ ServicesV2 (AC-013) =====
+
+    private BillingPeriodService ServicesTurnedOff() => new(
+        _repo, _audit, new FakeTimeProvider(new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero)),
+        Options.Create(new FeatureOptions { ServicesV2 = false }));
+
+    [Fact]
+    public async Task Create_WithParkingFee_WhenServicesTurnedOff_IsUnavailable_AndStoresNothing()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        var motorbike = SeedParkingFee("GUIXE_XEMAY", Motorbike, 70_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 4);
+        _repo.Vehicles.Add(new VehicleCountRow(1, Motorbike, 1));
+
+        var result = await ServicesTurnedOff().CreateAsync(1, "ketoan", Request(area.Id, motorbike.Id));
+
+        Assert.Equal(FeeItemStatus.FeatureUnavailable, result.Status);
+        Assert.Equal("Tính năng không khả dụng.", result.Message);
+        Assert.Empty(_repo.Periods);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task Create_WithoutServiceFees_WhenServicesTurnedOff_StillWorks_WithoutParkingWarnings()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 4);
+        _repo.UnpricedVehicleTypes.Add(new UnpricedVehicleTypeRow(4, "Xe đạp", 3));
+
+        var result = await ServicesTurnedOff().CreateAsync(1, "ketoan", Request(area.Id));
+
+        Assert.Equal(FeeItemStatus.Success, result.Status);
+        Assert.Equal(350_000m, result.Data!.TotalAmount);
+        Assert.Empty(result.Data.Warnings!);
+    }
+
+    [Fact]
+    public async Task Calculate_ParkingFee_WhenServicesTurnedOff_IsUnavailable()
+    {
+        var motorbike = SeedParkingFee("GUIXE_XEMAY", Motorbike, 70_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 4);
+        _repo.Vehicles.Add(new VehicleCountRow(1, Motorbike, 1));
+
+        var result = await ServicesTurnedOff().CalculateAsync(motorbike.Id, 1, Today, RateMode.Chung);
+
+        Assert.Equal(FeeItemStatus.FeatureUnavailable, result.Status);
+        Assert.Null(result.Data);
     }
 
     // ===== Hàm hỗ trợ =====
