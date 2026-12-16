@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using BlueMoonApartementManagementConsole.Infrastructure.Validation;
 
 namespace BlueMoonApartementManagementConsole.Infrastructure.Security;
 
@@ -97,5 +98,16 @@ public sealed class PersonalDataEncryptor : IPersonalDataEncryptor
 
         var normalized = identityNumber.Trim().ToUpperInvariant();
         return Convert.ToHexStringLower(HMACSHA256.HashData(_hashKey, Encoding.UTF8.GetBytes(normalized)));
+    }
+
+    private const string PlateHashPrefix = "plate|";
+
+    public string HashPlate(string plate)
+    {
+        ArgumentNullException.ThrowIfNull(plate);
+
+        var normalized = PlateRules.Normalize(plate);
+        return Convert.ToHexStringLower(
+            HMACSHA256.HashData(_hashKey, Encoding.UTF8.GetBytes(PlateHashPrefix + normalized)));
     }
 }

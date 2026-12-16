@@ -25,6 +25,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<PaymentEntity> Payments => Set<PaymentEntity>();
     public DbSet<DebtReminderEntity> DebtReminders => Set<DebtReminderEntity>();
     public DbSet<BuildingEntity> Buildings => Set<BuildingEntity>();
+    public DbSet<VehicleTypeEntity> VehicleTypes => Set<VehicleTypeEntity>();
+    public DbSet<ParkingZoneEntity> ParkingZones => Set<ParkingZoneEntity>();
+    public DbSet<ParkingSlotEntity> ParkingSlots => Set<ParkingSlotEntity>();
+    public DbSet<VehicleEntity> Vehicles => Set<VehicleEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -483,22 +487,94 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
              .HasForeignKey(r => r.RemindedById)
              .OnDelete(DeleteBehavior.Restrict);
         });
+
+        // PBI-039: gửi xe. Mỗi bảng thuộc module Parking; hộ chỉ được tham chiếu bằng khóa ngoại.
+        modelBuilder.Entity<VehicleTypeEntity>(e =>
+        {
+            e.ToTable("vehicle_types");
+            e.HasKey(v => v.Id);
+            e.Property(v => v.Name).HasMaxLength(50).IsRequired();
+            e.HasIndex(v => v.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<ParkingZoneEntity>(e =>
+        {
+            e.ToTable("parking_zones", t =>
+                t.HasCheckConstraint("ck_parking_zones_size",
+                    "\"Rows\" BETWEEN 1 AND 50 AND \"Cols\" BETWEEN 1 AND 50"));
+            e.HasKey(z => z.Id);
+            e.Property(z => z.Code).HasMaxLength(10).IsRequired();
+            e.Property(z => z.Name).HasMaxLength(100).IsRequired();
+            e.Property(z => z.Note).HasMaxLength(500);
+            e.HasIndex(z => z.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<ParkingSlotEntity>(e =>
+        {
+            e.ToTable("parking_slots", t =>
+            {
+                t.HasCheckConstraint("ck_parking_slots_status", "\"Status\" IN ('Trong','ChoGuiXe','DaGanHo')");
+                // Trạng thái "đã gán hộ" khi và chỉ khi có hộ
+                t.HasCheckConstraint("ck_parking_slots_household",
+                    "(\"Status\" = 'DaGanHo') = (\"HouseholdId\" IS NOT NULL)");
+                t.HasCheckConstraint("ck_parking_slots_position", "\"Row\" >= 1 AND \"Col\" >= 1");
+            });
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Code).HasMaxLength(20).IsRequired();
+            e.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(s => s.Code).IsUnique();
+            e.HasIndex(s => new { s.ZoneId, s.Row, s.Col }).IsUnique();
+            e.HasIndex(s => s.HouseholdId);
+            e.HasOne(s => s.Zone).WithMany(z => z.Slots)
+             .HasForeignKey(s => s.ZoneId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(s => s.Household).WithMany()
+             .HasForeignKey(s => s.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<VehicleEntity>(e =>
+        {
+            e.ToTable("vehicles", t =>
+                t.HasCheckConstraint("ck_vehicles_plate_hash", "(\"Plate\" IS NULL) = (\"PlateHash\" IS NULL)"));
+            e.HasKey(v => v.Id);
+            // G6-7: biển số lưu bản mã; PlateHash (SaveChanges tự tính) để kiểm trùng và tìm đúng cả biển
+            e.Property(v => v.Plate).HasColumnType("text").HasConversion(encrypted);
+            e.Property(v => v.PlateHash).HasMaxLength(64);
+            // Biển số chỉ được trùng với xe đã ngừng gửi (biển sang tay người khác thì đăng ký lại được)
+            e.HasIndex(v => v.PlateHash).IsUnique()
+                .HasFilter("\"PlateHash\" IS NOT NULL AND \"IsActive\"");
+            // Một chỗ đỗ không gán cho hai xe
+            e.HasIndex(v => v.SlotId).IsUnique().HasFilter("\"SlotId\" IS NOT NULL");
+            e.HasIndex(v => v.HouseholdId);
+            e.HasOne(v => v.Household).WithMany()
+             .HasForeignKey(v => v.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(v => v.VehicleType).WithMany()
+             .HasForeignKey(v => v.VehicleTypeId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(v => v.Slot).WithMany()
+             .HasForeignKey(v => v.SlotId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        UpdateIdentityNumberHashes();
+        UpdatePersonalDataHashes();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        UpdateIdentityNumberHashes();
+        UpdatePersonalDataHashes();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    /// <summary>Mọi chỗ thêm/sửa nhân khẩu đều được tính lại hash số giấy tờ, không phải nhớ gọi riêng.</summary>
-    private void UpdateIdentityNumberHashes()
+    /// <summary>
+    /// Mọi chỗ thêm/sửa nhân khẩu và phương tiện đều được tính lại hash số giấy tờ, biển số, không phải nhớ gọi riêng.
+    /// </summary>
+    private void UpdatePersonalDataHashes()
     {
         foreach (var entry in ChangeTracker.Entries<ResidentEntity>())
         {
@@ -509,6 +585,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             resident.IdentityNumberHash = resident.IdentityNumber is null
                 ? null
                 : personalData.HashIdentity(resident.IdentityNumber);
+        }
+
+        foreach (var entry in ChangeTracker.Entries<VehicleEntity>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified))
+                continue;
+
+            var vehicle = entry.Entity;
+            vehicle.PlateHash = vehicle.Plate is null ? null : personalData.HashPlate(vehicle.Plate);
         }
     }
 }

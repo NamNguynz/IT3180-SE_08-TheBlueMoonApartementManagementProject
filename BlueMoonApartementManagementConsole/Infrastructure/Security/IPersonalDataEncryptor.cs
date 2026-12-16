@@ -23,4 +23,11 @@ public interface IPersonalDataEncryptor
     /// Dùng để kiểm trùng CCCD, vì bản mã của cùng một số mỗi lần một khác.
     /// </summary>
     string HashIdentity(string identityNumber);
+
+    /// <summary>
+    /// HMAC-SHA256 (hex, 64 ký tự) của biển số xe sau khi chuẩn hóa (viết hoa, bỏ khoảng trắng, "-" và "."),
+    /// nên mọi cách viết của cùng một biển cho cùng một kết quả, gọi lại trên kết quả cũng không đổi.
+    /// Có tiền tố riêng, nên cùng một chuỗi không cho cùng hash với <see cref="HashIdentity"/>.
+    /// </summary>
+    string HashPlate(string plate);
 }

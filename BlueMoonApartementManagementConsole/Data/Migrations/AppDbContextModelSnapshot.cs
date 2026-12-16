@@ -605,6 +605,98 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.ToTable("households", (string)null);
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ParkingSlotEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Col")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("HouseholdId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Row")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("ZoneId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("HouseholdId");
+
+                    b.HasIndex("ZoneId", "Row", "Col")
+                        .IsUnique();
+
+                    b.ToTable("parking_slots", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_parking_slots_household", "(\"Status\" = 'DaGanHo') = (\"HouseholdId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_parking_slots_position", "\"Row\" >= 1 AND \"Col\" >= 1");
+
+                            t.HasCheckConstraint("ck_parking_slots_status", "\"Status\" IN ('Trong','ChoGuiXe','DaGanHo')");
+                        });
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ParkingZoneEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("Cols")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Rows")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("parking_zones", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_parking_zones_size", "\"Rows\" BETWEEN 1 AND 50 AND \"Cols\" BETWEEN 1 AND 50");
+                        });
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.PaymentEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -990,6 +1082,83 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.ToTable("user_roles", (string)null);
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.VehicleEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Plate")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PlateHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("SlotId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VehicleTypeId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId");
+
+                    b.HasIndex("PlateHash")
+                        .IsUnique()
+                        .HasFilter("\"PlateHash\" IS NOT NULL AND \"IsActive\"");
+
+                    b.HasIndex("SlotId")
+                        .IsUnique()
+                        .HasFilter("\"SlotId\" IS NOT NULL");
+
+                    b.HasIndex("VehicleTypeId");
+
+                    b.ToTable("vehicles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vehicles_plate_hash", "(\"Plate\" IS NULL) = (\"PlateHash\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.VehicleTypeEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("RequiresPlate")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("vehicle_types", (string)null);
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ApartmentEntity", b =>
                 {
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.BuildingEntity", "Building")
@@ -1139,6 +1308,24 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Navigation("Apartment");
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ParkingSlotEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.HouseholdEntity", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ParkingZoneEntity", "Zone")
+                        .WithMany("Slots")
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Household");
+
+                    b.Navigation("Zone");
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.PaymentEntity", b =>
                 {
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodEntity", "BillingPeriod")
@@ -1274,6 +1461,32 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.VehicleEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.HouseholdEntity", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ParkingSlotEntity", "Slot")
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.VehicleTypeEntity", "VehicleType")
+                        .WithMany()
+                        .HasForeignKey("VehicleTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Household");
+
+                    b.Navigation("Slot");
+
+                    b.Navigation("VehicleType");
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ApartmentEntity", b =>
                 {
                     b.Navigation("Household");
@@ -1311,6 +1524,11 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.HouseholdEntity", b =>
                 {
                     b.Navigation("Residents");
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ParkingZoneEntity", b =>
+                {
+                    b.Navigation("Slots");
                 });
 #pragma warning restore 612, 618
         }
