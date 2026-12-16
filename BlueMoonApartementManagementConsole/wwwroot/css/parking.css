@@ -1,0 +1,111 @@
+/* Trang Gửi xe (/dich-vu/gui-xe): lưới chỗ đỗ, chú thích, thanh công cụ. Màu nền chung lấy từ dashboard.css. */
+
+#parkingPage [hidden] {
+    display: none !important;
+}
+
+#parkingPage .pk-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+#parkingPage .pk-toolbar .is-active {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
+#parkingPage .pk-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 8px 0;
+    padding: 0;
+    list-style: none;
+}
+
+#parkingPage .pk-legend li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#parkingPage .pk-swatch {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+/* Lưới lớn (tối đa 50 × 50) cuộn trong khung, không đẩy bố cục trang. */
+#parkingPage .pk-grid-wrap {
+    max-height: 70vh;
+    overflow: auto;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+}
+
+#parkingPage .pk-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--pk-cols, 1), var(--cell-size, 40px));
+    grid-auto-rows: var(--cell-size, 40px);
+    gap: 2px;
+    width: max-content;
+}
+
+/* Chỉ khi đang tô ô: kéo để tô, không cho trình duyệt cuộn trang hay bôi đen chữ. Chế độ xem vẫn cuộn bằng cảm ứng được. */
+#parkingPage .pk-grid.pk-paintable {
+    touch-action: none;
+    user-select: none;
+}
+
+#parkingPage .pk-cell {
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: #1f2933;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#parkingPage .pk-cell-Trong {
+    background: #eef1f5;
+}
+
+#parkingPage .pk-cell-ChoGuiXe {
+    background: #bfe5ca;
+}
+
+#parkingPage .pk-cell-DaGanHo {
+    background: #f6cf8b;
+}
+
+#parkingPage .pk-pending {
+    outline: 2px dashed var(--primary);
+    outline-offset: -3px;
+}
+
+#parkingPage .pk-selected {
+    box-shadow: 0 0 0 3px var(--accent);
+}
+
+#parkingPage .pk-assign p {
+    flex: 0 0 100%;
+    margin: 0;
+}
+
+#parkingPage .pk-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#parkingPage summary {
+    cursor: pointer;
+    font-weight: 600;
+}
