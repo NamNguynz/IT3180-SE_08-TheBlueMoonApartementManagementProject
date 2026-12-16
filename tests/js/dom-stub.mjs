@@ -11,6 +11,15 @@ import vm from 'node:vm';
 const JS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
     '../../BlueMoonApartementManagementConsole/wwwroot/js');
 
+/** style giả: chỉ có setProperty/getPropertyValue, đủ cho biến CSS như --cell-size. */
+export function fakeStyle() {
+    const values = {};
+    return {
+        setProperty: (name, value) => { values[name] = String(value); },
+        getPropertyValue: (name) => values[name] ?? ''
+    };
+}
+
 /** Phần tử giả. Ghi bằng innerHTML/outerHTML/insertAdjacentHTML sẽ ném lỗi: trang phải ghi chữ bằng textContent. */
 export class FakeElement {
     constructor(tag = 'div', props = {}) {
@@ -25,6 +34,7 @@ export class FakeElement {
         this.children = [];
         this.parentElement = null;
         this.attributes = {};
+        this.style = fakeStyle();
         Object.assign(this, props);
     }
 
@@ -162,10 +172,14 @@ export const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /**
  * Nạp một file trong wwwroot/js vào trang giả.
  * elements: các phần tử có id trên trang. respond(url, init): trả phản hồi cho mỗi lần fetch.
+ * elementFromPoint (tùy chọn): (x, y) => phần tử tại tọa độ đó, cho trang tìm ô khi kéo chuột.
+ * confirm (tùy chọn): (thông điệp) => true/false, trả lời hộp thoại window.confirm. Mặc định đồng ý.
  * rootId (tùy chọn): id của phần tử bao cả trang. Khi có rootId, phần tử chưa có cha được gắn vào root,
  * và id nào trang hỏi mà test không khai báo thì tạo tự động (test không kiểm các phần tử này).
  */
-export async function loadPage(scriptName, { elements, respond, rootId, pathname = '/' }) {
+export async function loadPage(scriptName, {
+    elements, respond, rootId, pathname = '/', elementFromPoint = () => null, confirm = () => true
+}) {
     let byId = new Map();
     let root = null;
     const listeners = {};
@@ -206,6 +220,7 @@ export async function loadPage(scriptName, { elements, respond, rootId, pathname
             const last = selector.trim().split(/\s+/).at(-1);
             return last.startsWith('#') ? findById(last.slice(1)) : root?.querySelector(last) ?? null;
         },
+        elementFromPoint: (x, y) => elementFromPoint(x, y),
         createElement: (tag) => {
             const e = new FakeElement(tag);
             created.push(e);
@@ -242,16 +257,29 @@ export async function loadPage(scriptName, { elements, respond, rootId, pathname
         addEventListener: (type, fn) => { (blazorListeners[type] ??= []).push(fn); }
     };
 
+    const confirms = [];
+    const window = {
+        redirectToLogin,
+        Blazor,
+        confirm: (message) => {
+            confirms.push(message);
+            return confirm(message);
+        }
+    };
+
     const context = vm.createContext({
-        document, window: { redirectToLogin, Blazor }, location, fetch, URLSearchParams, setTimeout, console, Option, MutationObserver
+        document, window, location, fetch, URLSearchParams, setTimeout, console, Option, MutationObserver
     });
     const source = readFileSync(path.join(JS_DIR, scriptName), 'utf8');
     vm.runInContext(source, context, { filename: scriptName });
     await flush();
 
-    /** Phát một sự kiện như trình duyệt (click, submit, change) rồi chờ trang xử lý xong. */
-    const dispatch = async (type, target) => {
-        const event = { type, target, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    /**
+     * Phát một sự kiện như trình duyệt (click, submit, change, pointerdown...) rồi chờ trang xử lý xong.
+     * extra: thuộc tính thêm của sự kiện, vd { clientX, clientY, button: 0 } cho sự kiện chuột.
+     */
+    const dispatch = async (type, target, extra = {}) => {
+        const event = { type, target, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...extra };
         for (const fn of listeners[type] ?? []) await fn(event);
         await flush();
         return event;
@@ -269,7 +297,7 @@ export async function loadPage(scriptName, { elements, respond, rootId, pathname
     };
 
     return {
-        requests, created, location, dispatch, emitEnhancedLoad,
+        requests, created, confirms, location, dispatch, emitEnhancedLoad,
         lastUrl: () => requests.at(-1)?.url,
         /** Số hàm đã gắn vào document cho một loại sự kiện (kiểm không gắn trùng sau mỗi lần chuyển trang). */
         listenerCount: (type) => (listeners[type] ?? []).length,
