@@ -473,14 +473,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             {
                 t.HasCheckConstraint("ck_billing_periods_month", "\"Month\" BETWEEN 1 AND 12");
                 t.HasCheckConstraint("ck_billing_periods_due_date", "\"DueDate\" >= \"ChargeDate\"");
+                t.HasCheckConstraint("ck_billing_periods_kind", "\"Kind\" IN ('PhiChungCu','ThuHo')");
             });
             e.HasKey(p => p.Id);
+            e.Property(p => p.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
             e.Property(p => p.ChargeDate).HasColumnType("date").IsRequired();
             e.Property(p => p.DueDate).HasColumnType("date").IsRequired();
             e.Property(p => p.Note).HasMaxLength(500);
-            // Một tháng chỉ có một kỳ thu: các khoản phát sinh sau đó được bổ sung vào kỳ có sẵn,
+            // Một tháng có tối đa một kỳ mỗi loại: các khoản phát sinh sau đó được bổ sung vào kỳ cùng loại có sẵn,
             // để báo cáo thu/công nợ tổng hợp được cả tháng (xem BillingPeriodService.CreateAsync).
-            e.HasIndex(p => new { p.Year, p.Month }).IsUnique();
+            e.HasIndex(p => new { p.Year, p.Month, p.Kind }).IsUnique();
             e.HasOne(p => p.CreatedBy).WithMany()
              .HasForeignKey(p => p.CreatedById)
              .OnDelete(DeleteBehavior.Restrict);

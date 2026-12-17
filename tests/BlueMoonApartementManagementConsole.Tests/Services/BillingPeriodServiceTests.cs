@@ -732,7 +732,97 @@ public sealed class BillingPeriodServiceTests
         Assert.Null(result.Data);
     }
 
+    // ===== Hai loại kỳ: phí chung cư và thu hộ (G6-14) =====
+
+    private FeeItemEntity SeedUtilityFee(string code) =>
+        _repo.SeedFeeItem(code, CalculationBasis.ChiSo, "kWh", 2_000m, FeeType.ThuHo);
+
+    [Fact]
+    public async Task Create_UtilityFee_InACommonFeePeriod_IsRejected_AndStoresNothing()
+    {
+        var power = SeedUtilityFee("DIEN");
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 4);
+
+        var result = await CreateAsync(power.Id);
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+        Assert.Contains("kỳ thu hộ", result.Message);
+        Assert.Empty(_repo.Periods);
+    }
+
+    [Fact]
+    public async Task Create_CommonFee_InAUtilityPeriod_IsRejected_AndMixedGroupsToo()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        var power = SeedUtilityFee("DIEN");
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 4);
+
+        var common = await _service.CreateAsync(1, "ketoan", Request(BillingPeriodKind.ThuHo, area.Id));
+        var mixed = await _service.CreateAsync(1, "ketoan", Request(BillingPeriodKind.ThuHo, area.Id, power.Id));
+
+        Assert.Equal(FeeItemStatus.Invalid, common.Status);
+        Assert.Contains("kỳ phí chung cư", common.Message);
+        Assert.Equal(FeeItemStatus.Invalid, mixed.Status);
+        Assert.Empty(_repo.Periods);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task Create_UtilityPeriod_RejectsRateChoices_BecausePriceFollowsTheFee()
+    {
+        var power = SeedUtilityFee("DIEN");
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 4);
+
+        var result = await _service.CreateAsync(1, "ketoan", Request(BillingPeriodKind.ThuHo, power.Id) with
+        {
+            RateChoices = [new FeeRateChoiceRequest { FeeItemId = power.Id, Mode = RateMode.Chung }]
+        });
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+        Assert.Contains("không chọn đơn giá", result.Message);
+    }
+
+    [Fact]
+    public async Task Create_UtilityPeriod_WhenServicesTurnedOff_IsUnavailableEvenBeforeAnyOtherCheck()
+    {
+        var result = await ServicesTurnedOff().CreateAsync(1, "ketoan", Request(BillingPeriodKind.ThuHo, 999));
+
+        Assert.Equal(FeeItemStatus.FeatureUnavailable, result.Status);
+        Assert.Equal("Tính năng không khả dụng.", result.Message);
+        Assert.Empty(_repo.Periods);
+    }
+
+    [Fact]
+    public async Task Create_WithAnUnknownKind_IsRejected()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 4);
+
+        var result = await _service.CreateAsync(1, "ketoan", Request((BillingPeriodKind)9, area.Id));
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+        Assert.Contains("PhiChungCu hoặc ThuHo", result.Message);
+    }
+
+    [Fact]
+    public async Task Create_WithoutAKind_IsACommonFeePeriod_AsBefore()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 4);
+
+        var result = await CreateAsync(area.Id);
+
+        Assert.Equal(FeeItemStatus.Success, result.Status);
+        Assert.Equal(BillingPeriodKind.PhiChungCu, result.Data!.Kind);
+        Assert.Null(result.Data.ConsumptionMonth);
+        Assert.Empty(result.Data.PendingReadings);
+        Assert.Equal(RateSource.Chung, result.Data.Households.Single().Lines.Single().RateSource);
+    }
+
     // ===== Hàm hỗ trợ =====
+
+    private static CreateBillingPeriodRequest Request(BillingPeriodKind kind, params int[] feeItemIds) =>
+        Request(feeItemIds) with { Kind = kind };
 
     /// <summary>Yêu cầu lập kỳ tháng 11/2026, tính phí hôm nay, hạn nộp cuối tháng.</summary>
     private static CreateBillingPeriodRequest Request(params int[] feeItemIds) => new()
@@ -862,8 +952,17 @@ public sealed class BillingPeriodServiceTests
         public Task<List<BillingPeriodSummaryRow>> GetSummariesAsync(CancellationToken ct = default) =>
             throw new NotSupportedException();
 
-        public Task<BillingPeriodEntity?> GetByMonthAsync(int year, int month, CancellationToken ct = default) =>
-            Task.FromResult(Periods.FirstOrDefault(p => p.Year == year && p.Month == month));
+        public Task<BillingPeriodEntity?> GetByMonthAsync(int year, int month, BillingPeriodKind kind, CancellationToken ct = default) =>
+            Task.FromResult(Periods.FirstOrDefault(p => p.Year == year && p.Month == month && p.Kind == kind));
+
+        public Task<BillingPeriodEntity?> GetForSupplementAsync(int id, CancellationToken ct = default) =>
+            Task.FromResult(Periods.SingleOrDefault(p => p.Id == id));
+
+        public List<MeterUsageRow> Meters { get; } = [];
+
+        public Task<List<MeterUsageRow>> GetMeterUsagesAsync(
+            IReadOnlyCollection<int> providerIds, int year, int month, CancellationToken ct = default) =>
+            Task.FromResult(Meters.Where(m => providerIds.Contains(m.ServiceProviderId)).ToList());
 
         public Task<BillingPeriodEntity?> GetDetailAsync(int id, CancellationToken ct = default) =>
             Task.FromResult(Periods.SingleOrDefault(p => p.Id == id));
@@ -886,7 +985,7 @@ public sealed class BillingPeriodServiceTests
             Task.FromResult(_households.Where(h => h.Id == householdId).Select(ToBasis).FirstOrDefault());
 
         private HouseholdBillingBasis ToBasis(HouseholdEntity h) =>
-            new(h.Id, h.HouseholdNumber, h.Apartment.Code, h.Apartment.Type, h.Apartment.Area, _residentCounts[h.Id]);
+            new(h.Id, h.HouseholdNumber, h.Apartment.Code, h.Apartment.Type, h.Apartment.Area, _residentCounts[h.Id], h.Apartment.Id);
 
         public Task AddAsync(BillingPeriodEntity period, CancellationToken ct = default)
         {
@@ -905,7 +1004,7 @@ public sealed class BillingPeriodServiceTests
             foreach (var item in Periods.SelectMany(p => p.Items).Where(i => i.FeeItem is null))
             {
                 item.FeeItem = _feeItems.Single(f => f.Id == item.FeeItemId);
-                item.FeeRate = item.FeeItem.Rates.Single(r => r.Id == item.FeeRateId);
+                item.FeeRate = item.FeeRateId is null ? null : item.FeeItem.Rates.Single(r => r.Id == item.FeeRateId);
                 foreach (var receivable in item.Receivables.Where(r => r.Household is null))
                     receivable.Household = _households.Single(h => h.Id == receivable.HouseholdId);
             }

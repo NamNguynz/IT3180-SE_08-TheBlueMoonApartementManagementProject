@@ -262,6 +262,11 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<int>("Month")
                         .HasColumnType("integer");
 
@@ -276,12 +281,14 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
 
                     b.HasIndex("CreatedById");
 
-                    b.HasIndex("Year", "Month")
+                    b.HasIndex("Year", "Month", "Kind")
                         .IsUnique();
 
                     b.ToTable("billing_periods", null, t =>
                         {
                             t.HasCheckConstraint("ck_billing_periods_due_date", "\"DueDate\" >= \"ChargeDate\"");
+
+                            t.HasCheckConstraint("ck_billing_periods_kind", "\"Kind\" IN ('PhiChungCu','ThuHo')");
 
                             t.HasCheckConstraint("ck_billing_periods_month", "\"Month\" BETWEEN 1 AND 12");
                         });

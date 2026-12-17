@@ -59,5 +59,9 @@ public class BillingPeriodFeatureUnavailableTests(BlueMoonAppFactory factory)
 
         public Task<IReadOnlyList<HouseholdOptionResponse>> GetHouseholdOptionsAsync(CancellationToken ct = default) =>
             throw new NotSupportedException();
+
+        public Task<FeeItemOperationResult<BillingPeriodResponse>> SupplementAsync(
+            int actorId, string actorName, int id, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 }

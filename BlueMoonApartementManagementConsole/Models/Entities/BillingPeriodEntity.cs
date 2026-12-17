@@ -14,6 +14,12 @@ public class BillingPeriodEntity
     public int Month { get; set; }
 
     /// <summary>
+    /// Kỳ phí chung cư hay kỳ thu hộ điện, nước, internet. Khoản thu hộ chỉ vào kỳ thu hộ, các khoản khác chỉ vào kỳ phí chung cư.
+    /// Kỳ thu hộ tháng M lấy chỉ số của tháng tiêu thụ M − 1 (G6-15).
+    /// </summary>
+    public BillingPeriodKind Kind { get; set; } = BillingPeriodKind.PhiChungCu;
+
+    /// <summary>
     /// Ngày tính phí: lấy đơn giá có hiệu lực vào ngày này. Nằm trong tháng của kỳ thu, để phí tháng nào tính theo
     /// đơn giá của tháng đó. Kỳ của tháng sau được lập trước, nên ngày tính phí có thể sau hôm nay.
     /// </summary>

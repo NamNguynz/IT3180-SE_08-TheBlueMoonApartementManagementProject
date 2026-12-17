@@ -69,6 +69,16 @@ public sealed class BillingPeriodController(IBillingPeriodService billingPeriods
         return CreatedAtAction(nameof(GetById), new { id = result.Data!.Id }, result.Data);
     }
 
+    /// <summary>
+    /// POST api/ky-thu/{id}/bo-sung: bổ sung hộ nhập chỉ số muộn vào kỳ thu hộ đã lập (G6-15). Kế toán và BQT đều làm được.
+    /// </summary>
+    [HttpPost("{id:int}/bo-sung")]
+    public async Task<IActionResult> Supplement(int id, CancellationToken ct)
+    {
+        var result = await billingPeriods.SupplementAsync(ActorId, ActorName, id, ct);
+        return result.Status == FeeItemStatus.Success ? Ok(result.Data) : ToError(result.Status, result.Message);
+    }
+
     private static bool TryParseRateMode(string? value, out RateMode mode)
     {
         if (string.IsNullOrWhiteSpace(value))
