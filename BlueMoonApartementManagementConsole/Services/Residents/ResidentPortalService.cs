@@ -203,7 +203,7 @@ public sealed class ResidentPortalService(
                     : totalPaid >= totalDue ? PaymentStatus.DaNopDu : PaymentStatus.NopMotPhan;
 
                 return new ResidentDueResponse(
-                    period.Id, period.Year, period.Month, period.DueDate, period.CreatedAt,
+                    period.Id, period.Year, period.Month, period.Kind, period.DueDate, period.CreatedAt,
                     totalDue, totalPaid, Math.Max(totalDue - totalPaid, 0), status, lines);
             })
             .OrderByDescending(d => d.Year)
@@ -222,7 +222,7 @@ public sealed class ResidentPortalService(
 
         var payments = await repo.GetPaymentsByHouseholdAsync(householdId.Value, ct);
         return payments.Select(p => new ResidentPaymentResponse(
-            p.Id, p.BillingPeriod.Year, p.BillingPeriod.Month, p.Amount,
+            p.Id, p.BillingPeriod.Year, p.BillingPeriod.Month, p.BillingPeriod.Kind, p.Amount,
             p.PaidAt, p.RecordedAt, p.Method, p.Reference, p.Note)).ToList();
     }
 

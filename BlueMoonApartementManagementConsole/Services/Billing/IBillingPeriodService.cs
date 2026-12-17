@@ -12,6 +12,13 @@ public interface IBillingPeriodService
     Task<FeeItemOperationResult<BillingPeriodResponse>> CreateAsync(
         int actorId, string actorName, CreateBillingPeriodRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Bổ sung hộ nhập chỉ số muộn vào các khoản điện, nước của kỳ thu hộ đã lập (G6-15): chỉ hộ chưa có dòng,
+    /// dùng giá đã chụp của khoản; không còn hộ nào để bổ sung thì từ chối.
+    /// </summary>
+    Task<FeeItemOperationResult<BillingPeriodResponse>> SupplementAsync(
+        int actorId, string actorName, int id, CancellationToken ct = default);
+
     /// <summary>Các hộ để chọn trong pop-up của khoản thu chỉ định hộ, xếp theo mã căn.</summary>
     Task<IReadOnlyList<HouseholdOptionResponse>> GetHouseholdOptionsAsync(CancellationToken ct = default);
 

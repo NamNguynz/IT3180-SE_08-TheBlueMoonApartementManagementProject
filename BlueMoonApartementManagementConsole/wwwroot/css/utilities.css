@@ -50,3 +50,53 @@
 #utilityPage .ut-muted-row {
     color: var(--muted, #6b7280);
 }
+
+/* Tab Chỉ số: thanh bước và bảng nhập */
+#utilityPage .ut-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 8px 0 12px;
+    padding: 0;
+    list-style: none;
+}
+
+#utilityPage .ut-step {
+    padding: 4px 12px;
+    border: 1px solid var(--border, #d1d5db);
+    border-radius: 999px;
+    color: var(--muted, #6b7280);
+}
+
+#utilityPage .ut-step.is-active {
+    border-color: var(--primary, #2563eb);
+    color: var(--primary, #2563eb);
+    font-weight: 600;
+}
+
+#utilityPage .ut-step.is-done {
+    color: var(--text, #111827);
+}
+
+#utilityPage .ut-reading-input {
+    width: 8rem;
+}
+
+#utilityPage tr.ut-row-error {
+    background: rgba(220, 38, 38, 0.08);
+}
+
+#utilityPage .ut-row-note {
+    display: inline-block;
+    margin-right: 8px;
+}
+
+#utilityPage tr.ut-row-error .ut-row-note {
+    color: var(--danger, #b91c1c);
+}
+
+#utilityPage .ut-check {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+}

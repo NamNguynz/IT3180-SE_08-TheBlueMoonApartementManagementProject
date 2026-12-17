@@ -22,6 +22,7 @@ public sealed class IncomeReportRepository(AppDbContext db) : IIncomeReportRepos
                    p."BillingPeriodId" AS pid,
                    NULL::text AS fixed_type
             FROM "payments" p
+            INNER JOIN "billing_periods" bp ON bp."Id" = p."BillingPeriodId" AND bp."Kind" = 'PhiChungCu'
             WHERE (p."RecordedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >= @from
               AND (p."RecordedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date <= @to
             UNION ALL

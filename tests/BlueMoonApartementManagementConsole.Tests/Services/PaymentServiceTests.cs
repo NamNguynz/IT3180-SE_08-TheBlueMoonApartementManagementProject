@@ -66,6 +66,22 @@ public sealed class PaymentServiceTests
     }
 
     [Fact]
+    public async Task ReceiptsAndMessagesOfAUtilityPeriod_NameItAsAUtilityPeriod()
+    {
+        _repo.Periods[PeriodId].Kind = BillingPeriodKind.ThuHo;
+        var before = _audit.Entries.Count;
+
+        var first = await RecordAsync(500_000m, PaymentMethod.TienMat);
+        var log = Assert.Single(_audit.Entries.Skip(before));
+        Assert.Equal(FeeItemStatus.Success, first.Status);
+        Assert.Contains("hộ HK-0501, kỳ thu hộ tháng 11/2026, 500.000 đ", log.Detail);
+        Assert.Equal(BillingPeriodKind.ThuHo, first.Data!.Bill.Kind);
+
+        await RecordAsync(201_113m, PaymentMethod.ChuyenKhoan, reference: "FT26316123456");
+        AssertInvalid(await RecordAsync(1m, PaymentMethod.TienMat), "Hộ HK-0501 đã nộp đủ kỳ thu hộ tháng 11/2026.");
+    }
+
+    [Fact]
     public async Task Overpayment_IsRejected_AndNothingChanges()
     {
         await RecordAsync(500_000m, PaymentMethod.TienMat);

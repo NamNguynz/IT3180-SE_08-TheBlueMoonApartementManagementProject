@@ -107,7 +107,12 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         var roles = await ServicesTestSupport.SeedRolesAsync(Accounts, "pages");
         // Phần chỉ BQT có (AuthorizeView QuanTriHeThong); JS dựa vào việc có các id này để cho chỉnh sửa
         string[] adminOnly = ["utProviderForm", "utFeeCreateOpen", "utFeeChangeOpen", "utFeeForm", "utOwnRateForm", "utOwnStopForm"];
-        string[] forEveryone = ["utProviderRows", "utFeeProvider", "utFeePrices", "utHistoryRows", "utOwnRateRows", "utLookupForm", "utLookupResult"];
+        string[] forEveryone = ["utProviderRows", "utFeeProvider", "utFeePrices", "utHistoryRows", "utOwnRateRows", "utLookupForm", "utLookupResult",
+            // Tab Chỉ số: BQT và Kế toán đều nhập chỉ số (G6-4)
+            "utReadingsEmpty", "utReadingsArea", "utReadingPickForm", "utStepMark1", "utStepMark2", "utStepMark3",
+            "utReadingStep2", "utReadingTitle", "utReadingHint", "utReadingSearch", "utReadingPendingOnly", "utReadingRows",
+            "utReadingEmpty", "utReadingCount", "utReadingBack2", "utReadingNext2",
+            "utReadingStep3", "utReviewSummary", "utReviewRows", "utReadingBack3", "utReadingSave"];
 
         var bqt = (await UiFlow.GetAsync(await LoginAsync(roles.Bqt.Username, UserRole.BQT), "/dich-vu/dien-nuoc")).Html;
         var accountant = (await UiFlow.GetAsync(await LoginAsync(roles.Accountant.Username, UserRole.KE_TOAN), "/dich-vu/dien-nuoc")).Html;
@@ -123,6 +128,35 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
             Assert.DoesNotContain($"id=\"{id}\"", accountant);
         }
         Assert.Contains("css/utilities.css", accountant);
+    }
+
+    [SkippableFact]
+    [Trait("PBI", "PBI-040")]
+    public async Task UtilitiesPage_HasEveryElementIdThatTheScriptLooksUp()
+    {
+        SkipIfNoDatabase();
+        var roles = await ServicesTestSupport.SeedRolesAsync(Accounts, "pages");
+        var html = (await UiFlow.GetAsync(await LoginAsync(roles.Bqt.Username, UserRole.BQT), "/dich-vu/dien-nuoc")).Html;
+
+        // Mọi id viết thẳng trong el('...') của utilities.js phải có trên trang BQT (trang đầy đủ nhất); thiếu id thì JS lỗi lúc nạp
+        var script = File.ReadAllText(FindRepoFile("BlueMoonApartementManagementConsole/wwwroot/js/utilities.js"));
+        var ids = System.Text.RegularExpressions.Regex.Matches(script, @"\bel\('([A-Za-z0-9]+)'\)")
+            .Select(m => m.Groups[1].Value).Distinct().ToList();
+
+        Assert.True(ids.Count > 40, $"Chỉ tìm thấy {ids.Count} id trong utilities.js");
+        var missing = ids.Where(id => !html.Contains($"id=\"{id}\"")).ToList();
+        Assert.True(missing.Count == 0, "Trang Điện nước thiếu id mà utilities.js tìm: " + string.Join(", ", missing));
+    }
+
+    /// <summary>Đi ngược từ thư mục chạy test tới thư mục gốc repo để đọc tệp nguồn.</summary>
+    private static string FindRepoFile(string relative)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, relative);
+            if (File.Exists(candidate)) return candidate;
+        }
+        throw new FileNotFoundException("Không tìm thấy tệp nguồn từ thư mục chạy test.", relative);
     }
 
     [SkippableFact]

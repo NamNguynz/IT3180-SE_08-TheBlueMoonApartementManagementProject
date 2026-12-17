@@ -55,6 +55,7 @@ public static class AuditActionLabels
         (AuditAction.StopApartmentRate, "Ngừng giá riêng của căn hộ"),
         (AuditAction.RecordUtilityUsage, "Ghi nhận chỉ số điện nước"),
         (AuditAction.UpdateUtilityUsage, "Sửa chỉ số điện nước"),
+        (AuditAction.SupplementBillingPeriod, "Bổ sung hộ vào kỳ thu hộ"),
         (AuditAction.CreateContributionCampaign, "Tạo đợt đóng góp"),
         (AuditAction.RecordContribution, "Ghi nhận đóng góp"),
         (AuditAction.ExportReport, "Xuất báo cáo")

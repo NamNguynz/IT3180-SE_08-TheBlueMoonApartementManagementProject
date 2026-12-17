@@ -12,7 +12,7 @@
 <PageTitle>Điện nước - Bluemoon</PageTitle>
 
 <HeadContent>
-    <link rel="stylesheet" href="css/utilities.css?v=1" />
+    <link rel="stylesheet" href="css/utilities.css?v=2" />
 </HeadContent>
 
 @if (!Features.Value.ServicesV2)
@@ -282,10 +282,97 @@ else
             </div>
         </div>
 
-        @* ===== Tab Chỉ số (làm ở bước nhập chỉ số) ===== *@
+        @* ===== Tab Chỉ số: nhập chỉ số công tơ điện, nước theo 3 bước (BQT và Kế toán đều dùng) ===== *@
         <div id="utTabReadings" class="tab-panel" role="tabpanel" aria-labelledby="utTabReadingsBtn">
             <div id="utReadingsEmpty" class="empty-state" hidden>
-                <p>Chưa có chỉ số nào.</p>
+                <p>Chưa có nhà cung cấp điện hoặc nước nào để nhập chỉ số. Ban quản trị thêm ở tab Nhà cung cấp.</p>
+            </div>
+
+            <div id="utReadingsArea">
+                <ol class="ut-steps" aria-label="Các bước nhập chỉ số">
+                    <li id="utStepMark1" class="ut-step is-active" aria-current="step">1. Chọn nhà cung cấp và tháng</li>
+                    <li id="utStepMark2" class="ut-step" aria-current="false">2. Nhập chỉ số</li>
+                    <li id="utStepMark3" class="ut-step" aria-current="false">3. Xem lại và lưu</li>
+                </ol>
+
+                @* Bước 1 *@
+                <form id="utReadingPickForm" class="card-box ut-section">
+                    <h2>Chọn nhà cung cấp và tháng tiêu thụ</h2>
+                    <p class="muted small">
+                        Chỉ số của tháng N được kỳ thu hộ tháng N + 1 lấy để tính tiền. Internet tính theo gói cố định nên không có chỉ số.
+                    </p>
+                    <div class="filter-bar">
+                        <label>Nhà cung cấp
+                            <select name="providerId"></select>
+                        </label>
+                        <label>Tháng tiêu thụ
+                            <input name="month" type="month" required />
+                        </label>
+                    </div>
+                    <div class="filter-actions">
+                        <button type="submit" class="btn-approve">Tiếp →</button>
+                    </div>
+                </form>
+
+                @* Bước 2 *@
+                <div id="utReadingStep2" class="card-box ut-section" hidden>
+                    <h2 id="utReadingTitle"></h2>
+                    <p id="utReadingHint" class="muted small"></p>
+                    <div class="filter-bar">
+                        <label>Tìm hộ
+                            <input id="utReadingSearch" type="search" placeholder="Mã căn, số hộ khẩu..." autocomplete="off" />
+                        </label>
+                        <label class="ut-check">
+                            <input id="utReadingPendingOnly" type="checkbox" /> Chỉ hiện hộ chưa nhập
+                        </label>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Căn hộ</th>
+                                    <th>Số hộ khẩu</th>
+                                    <th>Chỉ số cũ</th>
+                                    <th>Chỉ số mới</th>
+                                    <th>Lượng dùng</th>
+                                    <th>Trạng thái</th>
+                                    <th>Ghi chú / thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="utReadingRows"></tbody>
+                        </table>
+                    </div>
+                    <p id="utReadingEmpty" class="empty-state" hidden>Không có hộ phù hợp.</p>
+                    <p id="utReadingCount" class="muted small" role="status" aria-live="polite"></p>
+                    <div class="filter-actions">
+                        <button type="button" id="utReadingBack2" class="btn-secondary">← Trước</button>
+                        <button type="button" id="utReadingNext2" class="btn-approve">Tiếp →</button>
+                    </div>
+                </div>
+
+                @* Bước 3 *@
+                <div id="utReadingStep3" class="card-box ut-section" hidden>
+                    <h2>Xem lại và lưu</h2>
+                    <p id="utReviewSummary" class="muted"></p>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Căn hộ</th>
+                                    <th>Số hộ khẩu</th>
+                                    <th>Chỉ số cũ</th>
+                                    <th>Chỉ số mới</th>
+                                    <th>Lượng dùng</th>
+                                </tr>
+                            </thead>
+                            <tbody id="utReviewRows"></tbody>
+                        </table>
+                    </div>
+                    <div class="filter-actions">
+                        <button type="button" id="utReadingBack3" class="btn-secondary">← Trước</button>
+                        <button type="button" id="utReadingSave" class="btn-approve">Lưu chỉ số</button>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
