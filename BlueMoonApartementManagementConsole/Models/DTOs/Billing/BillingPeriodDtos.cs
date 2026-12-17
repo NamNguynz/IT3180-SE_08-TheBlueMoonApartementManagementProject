@@ -57,7 +57,8 @@ public sealed record TargetedFeeItemRequest
 }
 
 /// <summary>Một hộ trong pop-up chọn hộ cho khoản thu chỉ định.</summary>
-public sealed record HouseholdOptionResponse(int HouseholdId, string HouseholdNumber, string ApartmentCode);
+/// <summary>ApartmentId để trang Điện nước chọn căn hộ cho giá riêng và tra giá (Kế toán không gọi được api/can-ho).</summary>
+public sealed record HouseholdOptionResponse(int HouseholdId, string HouseholdNumber, string ApartmentCode, int ApartmentId);
 
 /// <summary>Một dòng trong danh sách kỳ thu.</summary>
 public sealed record BillingPeriodSummaryResponse(

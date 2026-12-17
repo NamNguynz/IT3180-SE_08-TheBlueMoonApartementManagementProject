@@ -20,6 +20,9 @@ public interface IBillingPeriodRepository
     Task<List<HouseholdBillingBasis>> GetHouseholdBasesAsync(CancellationToken ct = default);
     Task<HouseholdBillingBasis?> GetHouseholdBasisAsync(int householdId, CancellationToken ct = default);
 
+    /// <summary>Hộ kèm Id và mã căn hộ, cho ô chọn hộ và căn hộ.</summary>
+    Task<List<HouseholdOptionRow>> GetHouseholdOptionsAsync(CancellationToken ct = default);
+
     /// <summary>Số xe đang gửi theo (hộ, loại xe) của các loại xe đã cho; lọc theo một hộ nếu có. Chỉ đọc.</summary>
     Task<List<VehicleCountRow>> GetVehicleCountsAsync(
         IReadOnlyCollection<int> vehicleTypeIds, int? householdId = null, CancellationToken ct = default);
