@@ -12,14 +12,26 @@ public sealed class IncomeReportRepository(AppDbContext db) : IIncomeReportRepos
     public sealed record Aggregate(DateOnly From, DateOnly To, string FeeType, decimal Amount);
     public sealed record Data(IReadOnlyList<Aggregate> Rows, int Total, decimal TotalAmount);
 
+    // Tiền đóng góp tự nguyện (PBI-012) không gắn kỳ thu nên không chia theo tỷ lệ phải thu:
+    // dòng đóng góp có pid = NULL và fixed_type = 'TuNguyen', cộng thẳng vào cột Khoản tự nguyện.
+    // Ngày tính như lần nộp tiền: ngày ghi nhận (RecordedAt) theo giờ Việt Nam.
     private const string Cte = """
         WITH dated AS (
             SELECT (p."RecordedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day,
                    p."Amount" AS amount,
-                   p."BillingPeriodId" AS pid
+                   p."BillingPeriodId" AS pid,
+                   NULL::text AS fixed_type
             FROM "payments" p
             WHERE (p."RecordedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >= @from
               AND (p."RecordedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date <= @to
+            UNION ALL
+            SELECT (c."RecordedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,
+                   c."Amount",
+                   NULL::integer,
+                   'TuNguyen'
+            FROM "contributions" c
+            WHERE (c."RecordedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >= @from
+              AND (c."RecordedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date <= @to
         ),
         bucketed AS (
             SELECT CASE @kind::text
@@ -34,7 +46,7 @@ public sealed class IncomeReportRepository(AppDbContext db) : IIncomeReportRepos
                        WHEN 'Quy' THEN (date_trunc('quarter', day) + interval '3 months - 1 day')::date
                        ELSE (date_trunc('year', day) + interval '1 year - 1 day')::date
                    END AS bucket_to,
-                   amount, pid
+                   amount, pid, fixed_type
             FROM dated
         ),
         shares AS (
@@ -55,7 +67,13 @@ public sealed class IncomeReportRepository(AppDbContext db) : IIncomeReportRepos
             FROM bucketed b
             LEFT JOIN shares s ON s.pid = b.pid
             LEFT JOIN totals t ON t.pid = b.pid
+            WHERE b.fixed_type IS NULL
             GROUP BY b.bucket_from, b.bucket_to, COALESCE(s.ftype, 'BatBuoc')
+            UNION ALL
+            SELECT bucket_from, bucket_to, fixed_type, SUM(amount)
+            FROM bucketed
+            WHERE fixed_type IS NOT NULL
+            GROUP BY bucket_from, bucket_to, fixed_type
         ),
         grouped AS (
             SELECT bucket_from, bucket_to, ftype, ROUND(SUM(amount), 2) AS amount

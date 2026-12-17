@@ -46,5 +46,7 @@ namespace BlueMoonApartementManagementConsole.Models.Enums;
         StopApartmentRate,
         RecordUtilityUsage,
         UpdateUtilityUsage,
+        CreateContributionCampaign,
+        RecordContribution,
         ExportReport
     }
