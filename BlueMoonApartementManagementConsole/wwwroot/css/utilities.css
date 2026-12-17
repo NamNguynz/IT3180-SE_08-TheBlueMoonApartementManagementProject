@@ -1,0 +1,52 @@
+/* Trang Điện nước (/dich-vu/dien-nuoc): nhà cung cấp, đơn giá, bảng bậc thang. Màu nền chung lấy từ dashboard.css. */
+
+#utilityPage [hidden] {
+    display: none !important;
+}
+
+#utilityPage .ut-section {
+    margin: 12px 0;
+}
+
+#utilityPage .ut-section h2,
+#utilityPage .ut-section h3 {
+    margin: 0 0 8px;
+}
+
+#utilityPage .ut-prices p {
+    margin: 4px 0;
+}
+
+#utilityPage .ut-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+#utilityPage .ut-tier-grid {
+    display: grid;
+    grid-template-columns: 6rem 1fr 1fr;
+    gap: 6px 8px;
+    align-items: center;
+    max-width: 32rem;
+}
+
+#utilityPage .ut-tier-grid input {
+    width: 100%;
+}
+
+#utilityPage .ut-typed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+#utilityPage .ut-result {
+    margin: 8px 0 0;
+    font-weight: 600;
+}
+
+#utilityPage .ut-muted-row {
+    color: var(--muted, #6b7280);
+}

@@ -3,12 +3,17 @@
 @layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
 
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.Extensions.Options
 @using BlueMoonApartementManagementConsole.Infrastructure.Features
 
 @inject IOptions<FeatureOptions> Features
 
 <PageTitle>Điện nước - Bluemoon</PageTitle>
+
+<HeadContent>
+    <link rel="stylesheet" href="css/utilities.css?v=1" />
+</HeadContent>
 
 @if (!Features.Value.ServicesV2)
 {
@@ -44,18 +49,240 @@ else
             </button>
         </div>
 
+        @* ===== Tab Nhà cung cấp ===== *@
         <div id="utTabProviders" class="tab-panel is-active" role="tabpanel" aria-labelledby="utTabProvidersBtn">
+            <AuthorizeView Policy="QuanTriHeThong" Context="providerAuth">
+                <Authorized>
+                    <form id="utProviderForm" class="card-box ut-section">
+                        <h2 id="utProviderFormTitle">Thêm nhà cung cấp</h2>
+                        <div class="filter-bar">
+                            <label>Tên nhà cung cấp
+                                <input name="name" required maxlength="100" />
+                            </label>
+                            <label>Loại dịch vụ
+                                <select name="serviceType" required>
+                                    <option value="Dien">Điện</option>
+                                    <option value="Nuoc">Nước</option>
+                                    <option value="Internet">Internet</option>
+                                </select>
+                            </label>
+                            <label>Đơn vị tính
+                                <input name="unit" required maxlength="20" />
+                            </label>
+                            <label>Số điện thoại
+                                <input name="phone" maxlength="30" placeholder="Không bắt buộc" />
+                            </label>
+                            <label>Số tài khoản
+                                <input name="bankAccount" maxlength="40" placeholder="Không bắt buộc" inputmode="numeric" />
+                            </label>
+                            <div class="filter-actions">
+                                <button type="submit" id="utProviderSubmit" class="btn-approve">Thêm nhà cung cấp</button>
+                                <button type="button" id="utProviderCancel" class="btn-secondary" hidden>Hủy sửa</button>
+                            </div>
+                        </div>
+                    </form>
+                </Authorized>
+            </AuthorizeView>
+
             <div id="utProvidersEmpty" class="empty-state" hidden>
                 <p>Chưa có nhà cung cấp nào.</p>
             </div>
-        </div>
-
-        <div id="utTabRates" class="tab-panel" role="tabpanel" aria-labelledby="utTabRatesBtn">
-            <div id="utRatesEmpty" class="empty-state" hidden>
-                <p>Chưa có đơn giá nào.</p>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Tên</th>
+                            <th>Loại</th>
+                            <th>Đơn vị</th>
+                            <th>Số điện thoại</th>
+                            <th>Số tài khoản</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="utProviderRows"></tbody>
+                </table>
             </div>
         </div>
 
+        @* ===== Tab Đơn giá ===== *@
+        <div id="utTabRates" class="tab-panel" role="tabpanel" aria-labelledby="utTabRatesBtn">
+            <div id="utRatesEmpty" class="empty-state" hidden>
+                <p>Chưa có nhà cung cấp nào, hãy thêm ở tab Nhà cung cấp.</p>
+            </div>
+
+            <div id="utRatesArea" hidden>
+                <label>Nhà cung cấp
+                    <select id="utFeeProvider"></select>
+                </label>
+
+                <div id="utFeeNone" class="card-box ut-section" hidden>
+                    <p id="utFeeNoneText">Nhà cung cấp này chưa có khoản thu.</p>
+                    <AuthorizeView Policy="QuanTriHeThong" Context="createAuth">
+                        <Authorized>
+                            <div class="ut-actions">
+                                <button type="button" id="utFeeCreateOpen" class="btn-approve">Tạo khoản thu</button>
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+                </div>
+
+                <div id="utFeeView" hidden>
+                    <section class="card-box ut-section">
+                        <h2 id="utFeeTitle">Khoản thu</h2>
+                        <div id="utFeePrices" class="ut-prices"></div>
+                        <AuthorizeView Policy="QuanTriHeThong" Context="changeAuth">
+                            <Authorized>
+                                <div class="ut-actions">
+                                    <button type="button" id="utFeeChangeOpen" class="btn-secondary">Đổi đơn giá</button>
+                                </div>
+                            </Authorized>
+                        </AuthorizeView>
+                        <details class="ut-section">
+                            <summary>Lịch sử đơn giá</summary>
+                            <div class="table-wrap">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Cách tính</th>
+                                            <th>Đơn giá</th>
+                                            <th>Hiệu lực từ</th>
+                                            <th>Đến</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="utHistoryRows"></tbody>
+                                </table>
+                            </div>
+                        </details>
+                    </section>
+
+                    <section class="card-box ut-section">
+                        <h2>Giá riêng của căn hộ</h2>
+                        <p class="muted">Giá riêng là giá phẳng (giá × lượng dùng), ưu tiên hơn cách tính chung của khoản thu.</p>
+                        <p id="utOwnRatesEmpty" class="muted" hidden>Chưa có căn hộ nào có giá riêng.</p>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Căn hộ</th>
+                                        <th>Đơn giá</th>
+                                        <th>Hiệu lực từ</th>
+                                        <th>Đến</th>
+                                        <th>Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="utOwnRateRows"></tbody>
+                            </table>
+                        </div>
+                        <AuthorizeView Policy="QuanTriHeThong" Context="ownAuth">
+                            <Authorized>
+                                <form id="utOwnRateForm" class="filter-bar">
+                                    <label>Căn hộ
+                                        <select name="apartmentId" required></select>
+                                    </label>
+                                    <label>Đơn giá (đ)
+                                        <input name="rate" type="number" min="1" step="any" required />
+                                    </label>
+                                    <label>Hiệu lực từ
+                                        <input name="effectiveFrom" type="date" required />
+                                    </label>
+                                    <div class="filter-actions">
+                                        <button type="submit" class="btn-approve">Đặt giá riêng</button>
+                                    </div>
+                                </form>
+                                <form id="utOwnStopForm" class="filter-bar" hidden>
+                                    <p id="utOwnStopTarget">Ngừng giá riêng</p>
+                                    <label>Ngừng từ ngày
+                                        <input name="effectiveTo" type="date" required />
+                                    </label>
+                                    <div class="filter-actions">
+                                        <button type="submit" class="btn-approve">Ngừng giá riêng</button>
+                                        <button type="button" id="utOwnStopCancel" class="btn-secondary">Hủy</button>
+                                    </div>
+                                </form>
+                            </Authorized>
+                        </AuthorizeView>
+                    </section>
+
+                    <section class="card-box ut-section">
+                        <h2>Tra giá áp dụng</h2>
+                        <form id="utLookupForm" class="filter-bar">
+                            <label>Căn hộ
+                                <select name="apartmentId" required></select>
+                            </label>
+                            <label>Ngày
+                                <input name="date" type="date" required />
+                            </label>
+                            <div class="filter-actions">
+                                <button type="submit" class="btn-secondary">Tra giá</button>
+                            </div>
+                        </form>
+                        <p id="utLookupResult" class="ut-result" hidden></p>
+                    </section>
+                </div>
+
+                <AuthorizeView Policy="QuanTriHeThong" Context="feeFormAuth">
+                    <Authorized>
+                        <form id="utFeeForm" class="card-box ut-section" hidden>
+                            <h2 id="utFeeFormTitle">Tạo khoản thu</h2>
+                            <div class="filter-bar">
+                                <div id="utFeeCodeBlock" class="filter-bar">
+                                    <label>Mã khoản thu
+                                        <input name="code" maxlength="30" />
+                                    </label>
+                                    <label>Tên khoản thu
+                                        <input name="name" maxlength="100" />
+                                    </label>
+                                </div>
+                                <label>Cách đặt giá
+                                    <select name="mode"></select>
+                                </label>
+                                <label>Hiệu lực từ
+                                    <input name="effectiveFrom" type="date" required />
+                                </label>
+                            </div>
+
+                            <div id="utCommonBlock" class="filter-bar">
+                                <label>Đơn giá chung (đ)
+                                    <input name="rate" type="number" min="1" step="any" />
+                                </label>
+                            </div>
+
+                            <div id="utTypedBlock" class="ut-typed" hidden>
+                                <label>Căn hộ ở (đ)
+                                    <input name="rate_CanHo" type="number" min="1" step="any" />
+                                </label>
+                                <label>Kiot (đ)
+                                    <input name="rate_Kiot" type="number" min="1" step="any" />
+                                </label>
+                                <label>Penthouse (đ)
+                                    <input name="rate_Penthouse" type="number" min="1" step="any" />
+                                </label>
+                            </div>
+
+                            <div id="utTierBlock" hidden>
+                                <p class="muted">
+                                    Mỗi bậc tính phần lượng dùng từ mức bắt đầu tới mức kết thúc. Bậc đầu bắt đầu từ 0,
+                                    bậc sau bắt đầu đúng chỗ bậc trước kết thúc, bậc cuối không giới hạn.
+                                </p>
+                                <div id="utTierRows" class="ut-tier-grid"></div>
+                                <div class="ut-actions">
+                                    <button type="button" id="utTierAdd" class="btn-secondary">Thêm bậc</button>
+                                    <button type="button" id="utTierRemove" class="btn-secondary">Xóa bậc cuối</button>
+                                </div>
+                            </div>
+
+                            <div class="filter-actions">
+                                <button type="submit" id="utFeeSubmit" class="btn-approve">Lưu</button>
+                                <button type="button" id="utFeeCancel" class="btn-secondary">Hủy</button>
+                            </div>
+                        </form>
+                    </Authorized>
+                </AuthorizeView>
+            </div>
+        </div>
+
+        @* ===== Tab Chỉ số (làm ở bước nhập chỉ số) ===== *@
         <div id="utTabReadings" class="tab-panel" role="tabpanel" aria-labelledby="utTabReadingsBtn">
             <div id="utReadingsEmpty" class="empty-state" hidden>
                 <p>Chưa có chỉ số nào.</p>

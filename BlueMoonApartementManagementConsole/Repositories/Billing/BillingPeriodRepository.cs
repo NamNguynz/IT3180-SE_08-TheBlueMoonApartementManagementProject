@@ -21,6 +21,9 @@ public sealed record HouseholdBillingBasis(
     int HouseholdId, string HouseholdNumber, string ApartmentCode,
     ApartmentType ApartmentType, decimal Area, int ResidentCount);
 
+/// <summary>Một hộ và căn hộ của hộ đó, để chọn hộ hoặc căn hộ ở giao diện.</summary>
+public sealed record HouseholdOptionRow(int HouseholdId, string HouseholdNumber, int ApartmentId, string ApartmentCode);
+
 /// <summary>Số xe đang gửi của một hộ thuộc một loại xe.</summary>
 public sealed record VehicleCountRow(int HouseholdId, int VehicleTypeId, int Count);
 
@@ -85,6 +88,12 @@ public sealed class BillingPeriodRepository(AppDbContext db) : IBillingPeriodRep
         db.Households.AsNoTracking()
             .OrderBy(h => h.Id)
             .Select(ToBillingBasis)
+            .ToListAsync(ct);
+
+    public Task<List<HouseholdOptionRow>> GetHouseholdOptionsAsync(CancellationToken ct = default) =>
+        db.Households.AsNoTracking()
+            .OrderBy(h => h.Id)
+            .Select(h => new HouseholdOptionRow(h.Id, h.HouseholdNumber, h.ApartmentId, h.Apartment.Code))
             .ToListAsync(ct);
 
     public Task<HouseholdBillingBasis?> GetHouseholdBasisAsync(int householdId, CancellationToken ct = default) =>

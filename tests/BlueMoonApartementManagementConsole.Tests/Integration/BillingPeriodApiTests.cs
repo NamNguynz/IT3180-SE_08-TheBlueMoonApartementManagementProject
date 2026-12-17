@@ -137,6 +137,13 @@ public class BillingPeriodApiTests(BlueMoonAppFactory factory) : IClassFixture<B
             await admin.GetAsync("/api/ky-thu/ho-gia-dinh"), HttpStatusCode.OK);
         Assert.Contains(options, o => o.HouseholdId == chosen);
         Assert.Contains(options, o => o.HouseholdId == other);
+        // Kèm Id căn hộ của hộ đó
+        await using (var optionScope = factory.Services.CreateAsyncScope())
+        {
+            var optionDb = optionScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var apartmentOfChosen = await optionDb.Households.Where(h => h.Id == chosen).Select(h => h.ApartmentId).SingleAsync();
+            Assert.Equal(apartmentOfChosen, options.Single(o => o.HouseholdId == chosen).ApartmentId);
+        }
 
         // Không gửi danh sách hộ thì bị từ chối
         var missing = await ReadAsync<ApiError>(await PostPeriodAsync(admin, repair.Id), HttpStatusCode.BadRequest);

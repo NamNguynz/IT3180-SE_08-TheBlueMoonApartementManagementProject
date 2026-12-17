@@ -216,10 +216,10 @@ public sealed class BillingPeriodService(
     }
 
     public async Task<IReadOnlyList<HouseholdOptionResponse>> GetHouseholdOptionsAsync(CancellationToken ct = default) =>
-        (await repo.GetHouseholdBasesAsync(ct))
+        (await repo.GetHouseholdOptionsAsync(ct))
             .OrderBy(h => h.ApartmentCode, StringComparer.Ordinal)
             .ThenBy(h => h.HouseholdNumber, StringComparer.Ordinal)
-            .Select(h => new HouseholdOptionResponse(h.HouseholdId, h.HouseholdNumber, h.ApartmentCode))
+            .Select(h => new HouseholdOptionResponse(h.HouseholdId, h.HouseholdNumber, h.ApartmentCode, h.ApartmentId))
             .ToList();
 
     public async Task<FeeItemOperationResult<FeeCalculationResponse>> CalculateAsync(

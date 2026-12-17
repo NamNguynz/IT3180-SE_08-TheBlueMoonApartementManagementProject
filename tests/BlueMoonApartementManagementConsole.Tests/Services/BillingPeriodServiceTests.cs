@@ -438,6 +438,8 @@ public sealed class BillingPeriodServiceTests
 
         Assert.Equal(new[] { "A-101", "B-201" }, options.Select(o => o.ApartmentCode));
         Assert.Equal((2, "HK-1"), (options[0].HouseholdId, options[0].HouseholdNumber));
+        // Id căn hộ đi kèm để trang Điện nước chọn căn cho giá riêng
+        Assert.Equal([2, 1], options.Select(o => o.ApartmentId));
     }
 
     // ===== Hộ không phải nộp gì thì không có trong bảng kê =====
@@ -846,6 +848,7 @@ public sealed class BillingPeriodServiceTests
                 HouseholdNumber = number,
                 Apartment = new ApartmentEntity
                 {
+                    Id = id,
                     Code = apartmentCode,
                     BuildingId = 1,
                     Building = new BuildingEntity { Id = 1, Name = "Tòa " + apartmentCode[0] },
@@ -873,6 +876,11 @@ public sealed class BillingPeriodServiceTests
 
         public Task<List<HouseholdBillingBasis>> GetHouseholdBasesAsync(CancellationToken ct = default) =>
             Task.FromResult(_households.Select(ToBasis).ToList());
+
+        public Task<List<HouseholdOptionRow>> GetHouseholdOptionsAsync(CancellationToken ct = default) =>
+            Task.FromResult(_households
+                .Select(h => new HouseholdOptionRow(h.Id, h.HouseholdNumber, h.Apartment.Id, h.Apartment.Code))
+                .ToList());
 
         public Task<HouseholdBillingBasis?> GetHouseholdBasisAsync(int householdId, CancellationToken ct = default) =>
             Task.FromResult(_households.Where(h => h.Id == householdId).Select(ToBasis).FirstOrDefault());
