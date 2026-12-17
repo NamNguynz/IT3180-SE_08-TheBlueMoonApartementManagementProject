@@ -1,4 +1,5 @@
-// Trang Điện nước (/dich-vu/dien-nuoc, PBI-040): nhà cung cấp, đơn giá của khoản thu hộ, giá riêng của căn hộ, tra giá.
+// Trang Điện nước (/dich-vu/dien-nuoc, PBI-040): nhà cung cấp, đơn giá của khoản thu hộ, giá riêng của căn hộ, tra giá,
+// và nhập chỉ số công tơ điện, nước theo 3 bước (BQT và Kế toán đều nhập được).
 // Script nạp một lần ở App.razor; sự kiện gắn một lần vào document, dữ liệu nạp lại mỗi lần Blazor chuyển trang.
 // Phần chỉnh sửa chỉ có trong HTML của BQT (QuanTriHeThong); Kế toán chỉ xem và tra giá.
 // Đơn giá nằm ở khoản thu của module Billing nên trang đọc và ghi qua /api/khoan-thu.
@@ -26,7 +27,16 @@
     function freshState() {
         return {
             providers: [], fees: [], households: null,
-            editingProvider: null, feeForm: null, ownStop: null, tierRows: []
+            editingProvider: null, feeForm: null, ownStop: null, tierRows: [],
+            reading: freshReading()
+        };
+    }
+
+    // Tab Chỉ số: step đang mở, bảng của (nhà cung cấp, tháng) đang nhập, số đã gõ theo hộ, bộ lọc, hộ đang sửa
+    function freshReading() {
+        return {
+            step: 1, table: null, key: '', entries: new Map(), editingId: null,
+            query: '', pendingOnly: false, loadId: 0, saving: false
         };
     }
 
@@ -676,6 +686,380 @@
         box.hidden = false;
     };
 
+    // ===== Chỉ số công tơ (tab Chỉ số, BQT và Kế toán đều dùng) =====
+    // Ba bước: 1 chọn nhà cung cấp và tháng tiêu thụ, 2 nhập chỉ số từng hộ, 3 xem lại và lưu cả lô.
+    // Quy tắc nằm ở máy chủ (UtilityUsageService); trang chỉ kiểm sớm cho người nhập đỡ phải gửi rồi mới biết lỗi.
+
+    const MAX_READING = 99999999.99;
+    const STATUS_BADGE = {
+        ChuaNhap: ['Chưa nhập', 'badge-warn'],
+        DaNhap: ['Đã nhập', 'badge-ok'],
+        DaVaoKy: ['Đã vào kỳ', 'badge-muted']
+    };
+
+    const monthIso = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+    const nextMonth = (year, month) => (month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 });
+    const monthText = (year, month) => `${pad(month)}/${year}`;
+    const round2 = (value) => Math.round(value * 100) / 100;
+    const meteredProviders = () => state.providers.filter((p) => p.serviceType !== 'Internet');
+    const findReadingRow = (householdId) =>
+        state.reading.table?.rows.find((r) => r.householdId === Number(householdId)) ?? null;
+
+    // Số không âm, tối đa 2 chữ số thập phân, không quá MAX_READING; chấp nhận dấu phẩy thập phân. Sai thì trả null.
+    const parseReading = (text) => {
+        const clean = String(text).trim().replace(',', '.');
+        if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+        const value = Number(clean);
+        return value <= MAX_READING ? value : null;
+    };
+
+    const READING_RANGE = 'phải là số từ 0 đến 99.999.999,99, tối đa 2 chữ số thập phân.';
+
+    /** Kết quả kiểm một hàng: chưa điền chỉ số mới thì filled = false; sai thì có error; đúng thì có previous, current, consumption. */
+    const checkReading = (row, entry) => {
+        const currentText = (entry?.current ?? '').trim();
+        if (currentText === '') return { filled: false };
+        const current = parseReading(currentText);
+        if (current === null) return { filled: true, error: `Chỉ số mới ${READING_RANGE}` };
+
+        let previous;
+        if (row.previousFromHistory) {
+            previous = row.previousReading;
+        } else {
+            const previousText = (entry?.previous ?? '').trim();
+            if (previousText === '') return { filled: true, error: 'Hộ chưa có chỉ số tháng nào trước đó: hãy nhập chỉ số cũ.' };
+            previous = parseReading(previousText);
+            if (previous === null) return { filled: true, error: `Chỉ số cũ ${READING_RANGE}` };
+        }
+        if (current < previous) {
+            return { filled: true, error: `Chỉ số mới nhỏ hơn chỉ số cũ (${num(previous)}).` };
+        }
+        return { filled: true, previous, current, consumption: round2(current - previous) };
+    };
+
+    const setReadingStep = (step) => {
+        state.reading.step = step;
+        el('utReadingPickForm').hidden = step !== 1;
+        el('utReadingStep2').hidden = step !== 2;
+        el('utReadingStep3').hidden = step !== 3;
+        [1, 2, 3].forEach((n) => {
+            const mark = el(`utStepMark${n}`);
+            mark.classList.toggle('is-active', n === step);
+            mark.classList.toggle('is-done', n < step);
+            mark.setAttribute('aria-current', n === step ? 'step' : 'false');
+        });
+    };
+
+    const providerOptionText = (p) =>
+        `${p.name} (${TYPE_LABEL[p.serviceType]}, ${p.unit})${p.isActive ? '' : ' – đã ngừng'}`;
+
+    // Ô chọn nhà cung cấp chỉ có điện và nước (internet tính theo gói cố định, không có chỉ số)
+    const renderReadingProviders = () => {
+        const providers = meteredProviders();
+        el('utReadingsEmpty').hidden = providers.length > 0;
+        el('utReadingsArea').hidden = providers.length === 0;
+        const select = field(el('utReadingPickForm'), 'providerId');
+        const first = providers.find((p) => p.isActive) ?? providers[0];
+        const keep = providers.some((p) => String(p.id) === select.value) ? select.value : (first?.id ?? '');
+        fill(select, providers.map((p) => option(p.id, providerOptionText(p))), keep);
+    };
+
+    const initReadings = () => {
+        renderReadingProviders();
+        const now = new Date();
+        const month = field(el('utReadingPickForm'), 'month');
+        month.max = monthIso(now);
+        month.value = monthIso(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+        el('utReadingSearch').value = '';
+        el('utReadingPendingOnly').checked = false;
+        setReadingStep(1);
+    };
+
+    const readingsUrl = (providerId, year, month) =>
+        `${API}/chi-so?nhaCungCap=${providerId}&nam=${year}&thang=${month}`;
+
+    /** Tải bảng nhập của một nhà cung cấp và tháng. Đổi nhà cung cấp hoặc tháng thì bỏ số đã gõ; cùng bảng thì giữ. */
+    const loadReadingTable = async (providerId, year, month, reset) => {
+        const reading = state.reading;
+        const gen = generation;
+        const loadId = ++reading.loadId;
+        const result = await api(readingsUrl(providerId, year, month));
+        if (gen !== generation || !root() || loadId !== reading.loadId) return false;
+        if (!result.ok) {
+            if (result.status !== 401) failure(result, 'Không tải được bảng chỉ số.');
+            return false;
+        }
+        const key = `${providerId}|${year}|${month}`;
+        if (reset || key !== reading.key) {
+            reading.entries.clear();
+            reading.editingId = null;
+            reading.query = '';
+            reading.pendingOnly = false;
+            el('utReadingSearch').value = '';
+            el('utReadingPendingOnly').checked = false;
+        }
+        reading.key = key;
+        reading.table = result.data;
+        renderReadingStep2();
+        return true;
+    };
+
+    const submitReadingPick = async (form) => {
+        hideAlert();
+        const provider = providerById(field(form, 'providerId').value);
+        if (!provider || provider.serviceType === 'Internet') return showAlert('Hãy chọn nhà cung cấp điện hoặc nước.');
+        const picked = field(form, 'month').value;
+        const match = /^(\d{4})-(\d{2})$/.exec(picked);
+        if (!match) return showAlert('Hãy chọn tháng tiêu thụ.');
+        if (picked > monthIso(new Date())) return showAlert('Chưa nhập được chỉ số của tháng chưa đến.');
+        if (await loadReadingTable(provider.id, Number(match[1]), Number(match[2]), false)) setReadingStep(2);
+    };
+
+    // ----- Bước 2: bảng nhập -----
+
+    const readingInput = (dataKey, householdId, value, label) => {
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '0';
+        input.step = 'any';
+        input.className = 'ut-reading-input';
+        input.value = value;
+        input.dataset[dataKey] = String(householdId);
+        input.setAttribute('aria-label', label);
+        return input;
+    };
+
+    const isOpenForInput = (row) =>
+        (row.canChange && row.status === 'ChuaNhap') || state.reading.editingId === row.householdId;
+
+    /** Cập nhật lượng dùng, ghi chú và màu lỗi của một hàng mà không dựng lại hàng (để ô đang gõ giữ nguyên con trỏ). */
+    const refreshReadingRow = (tr, row) => {
+        const usageCell = tr.children[4];
+        const note = tr.children[6].querySelector('.ut-row-note');
+        if (!isOpenForInput(row)) {
+            usageCell.textContent = row.consumption === null ? '—' : num(row.consumption);
+            note.textContent = row.reason ?? '';
+            tr.classList.toggle('ut-row-error', false);
+            return;
+        }
+        const check = checkReading(row, state.reading.entries.get(row.householdId));
+        usageCell.textContent = check.consumption === undefined ? '—' : num(check.consumption);
+        note.textContent = check.error ?? '';
+        tr.classList.toggle('ut-row-error', Boolean(check.error));
+    };
+
+    const buildReadingRow = (row) => {
+        const reading = state.reading;
+        const editing = reading.editingId === row.householdId;
+        const open = isOpenForInput(row);
+        const entry = reading.entries.get(row.householdId) ?? { previous: '', current: '' };
+        const id = String(row.householdId);
+
+        const tr = document.createElement('tr');
+        tr.dataset.utReadingRow = id;
+
+        const previousCell = document.createElement('td');
+        if (open && !row.previousFromHistory) {
+            previousCell.append(readingInput('utReadingPrev', id, entry.previous, `Chỉ số cũ căn ${row.apartmentCode}`));
+        } else {
+            previousCell.textContent = row.previousReading === null ? '—' : num(row.previousReading);
+        }
+
+        const currentCell = document.createElement('td');
+        if (open) {
+            currentCell.append(readingInput('utReadingCur', id, entry.current, `Chỉ số mới căn ${row.apartmentCode}`));
+        } else {
+            currentCell.textContent = row.currentReading === null ? '—' : num(row.currentReading);
+        }
+
+        const [statusText, statusKind] = STATUS_BADGE[row.status] ?? [row.status, 'badge-muted'];
+        const noteCell = document.createElement('td');
+        const note = document.createElement('span');
+        note.className = 'ut-row-note';
+        noteCell.append(note);
+        if (editing) {
+            noteCell.append(button('Lưu', { utReadingEditSave: id }, 'btn-approve'),
+                button('Hủy', { utReadingEditCancel: id }));
+        } else if (row.canChange && row.status === 'DaNhap') {
+            noteCell.append(button('Sửa', { utReadingEdit: id }));
+        }
+
+        tr.append(cell(row.apartmentCode), cell(row.householdNumber), previousCell, currentCell, cell(''),
+            actionsCell([badge(statusText, statusKind)]), noteCell);
+        refreshReadingRow(tr, row);
+        return tr;
+    };
+
+    const matchesReadingQuery = (row, query) => !query
+        || row.apartmentCode.toLocaleLowerCase('vi').includes(query)
+        || row.householdNumber.toLocaleLowerCase('vi').includes(query);
+
+    // Hộ chuẩn bị nhập trong lô: chưa có chỉ số tháng này và còn nhập được
+    const batchItems = () => {
+        const reading = state.reading;
+        return reading.table.rows
+            .filter((row) => row.canChange && row.status === 'ChuaNhap')
+            .map((row) => ({ row, check: checkReading(row, reading.entries.get(row.householdId)) }));
+    };
+
+    const updateReadingProgress = () => {
+        if (!state.reading.table) return;
+        const items = batchItems();
+        const filled = items.filter((i) => i.check.filled);
+        const errors = filled.filter((i) => i.check.error).length;
+        el('utReadingCount').textContent = items.length === 0
+            ? 'Không có hộ nào nhập được chỉ số trong tháng này.'
+            : `Đã điền ${filled.length} / ${items.length} hộ có thể nhập${errors ? `, ${errors} hàng chưa hợp lệ` : ''}.`;
+        el('utReadingNext2').disabled = filled.length === 0 || errors > 0;
+    };
+
+    const renderReadingRows = () => {
+        const reading = state.reading;
+        const rows = reading.table.rows.filter((row) => matchesReadingQuery(row, reading.query)
+            && (!reading.pendingOnly
+                || (row.status === 'ChuaNhap' && !(reading.entries.get(row.householdId)?.current ?? '').trim())));
+        el('utReadingRows').replaceChildren(...rows.map(buildReadingRow));
+        el('utReadingEmpty').hidden = rows.length > 0;
+        updateReadingProgress();
+    };
+
+    const renderReadingStep2 = () => {
+        const table = state.reading.table;
+        const provider = providerById(table.providerId);
+        const next = nextMonth(table.year, table.month);
+        el('utReadingTitle').textContent =
+            `${table.providerName} · ${TYPE_LABEL[table.serviceType]} · tháng ${monthText(table.year, table.month)} (${table.unit})`;
+        el('utReadingHint').textContent = [
+            `Chỉ số tháng ${monthText(table.year, table.month)} vào kỳ thu hộ tháng ${monthText(next.year, next.month)}.`,
+            provider && !provider.isActive ? 'Nhà cung cấp đã ngừng sử dụng: chỉ xem, không nhập được.' : ''
+        ].filter(Boolean).join(' ');
+        renderReadingRows();
+    };
+
+    const onReadingTyped = (target) => {
+        const tr = target.closest('[data-ut-reading-row]');
+        const row = tr ? findReadingRow(tr.dataset.utReadingRow) : null;
+        if (!row) return;
+        const reading = state.reading;
+        const entry = reading.entries.get(row.householdId) ?? { previous: '', current: '' };
+        if (target.dataset.utReadingCur !== undefined) entry.current = target.value;
+        else entry.previous = target.value;
+        reading.entries.set(row.householdId, entry);
+        refreshReadingRow(tr, row);
+        updateReadingProgress();
+    };
+
+    // ----- Sửa chỉ số đã nhập (ngay trên hàng, không qua bước 3) -----
+
+    const startReadingEdit = (householdId) => {
+        const reading = state.reading;
+        const row = findReadingRow(householdId);
+        if (!row || !row.canChange || row.status !== 'DaNhap') return;
+        hideAlert();
+        if (reading.editingId !== null) reading.entries.delete(reading.editingId);
+        reading.editingId = row.householdId;
+        reading.entries.set(row.householdId, {
+            previous: row.previousFromHistory ? '' : String(row.previousReading ?? ''),
+            current: String(row.currentReading ?? '')
+        });
+        renderReadingRows();
+    };
+
+    const cancelReadingEdit = () => {
+        const reading = state.reading;
+        if (reading.editingId !== null) reading.entries.delete(reading.editingId);
+        reading.editingId = null;
+        renderReadingRows();
+    };
+
+    const saveReadingEdit = async (householdId) => {
+        const reading = state.reading;
+        const row = findReadingRow(householdId);
+        if (!row || reading.editingId !== row.householdId || reading.saving) return;
+        hideAlert();
+        const check = checkReading(row, reading.entries.get(row.householdId));
+        if (!check.filled) return showAlert(`Căn ${row.apartmentCode}: hãy nhập chỉ số mới.`);
+        if (check.error) return showAlert(`Căn ${row.apartmentCode}: ${check.error}`);
+
+        const table = reading.table;
+        // Hộ đã có lịch sử thì máy chủ tự lấy chỉ số cũ; chỉ hộ lần đầu mới gửi
+        const body = row.previousFromHistory
+            ? { currentReading: check.current }
+            : { previousReading: check.previous, currentReading: check.current };
+        reading.saving = true;
+        const gen = generation;
+        const result = await api(`${API}/chi-so/${row.usageId}`, { method: 'PUT', body });
+        reading.saving = false;
+        if (gen !== generation || !root()) return;
+        if (!result.ok) return failure(result, 'Không sửa được chỉ số.');
+        reading.editingId = null;
+        reading.entries.delete(row.householdId);
+        showAlert(`Đã sửa chỉ số của căn ${row.apartmentCode}.`, true);
+        await loadReadingTable(table.providerId, table.year, table.month, false);
+    };
+
+    // ----- Bước 3: xem lại và lưu cả lô -----
+
+    const renderReview = (items) => {
+        const table = state.reading.table;
+        const next = nextMonth(table.year, table.month);
+        const total = round2(items.reduce((sum, i) => sum + i.check.consumption, 0));
+        el('utReviewSummary').textContent =
+            `${table.providerName} · tháng ${monthText(table.year, table.month)}: ${items.length} hộ, ` +
+            `tổng lượng dùng ${num(total)} ${table.unit}. Chỉ số này vào kỳ thu hộ tháng ${monthText(next.year, next.month)}; ` +
+            'còn sửa được cho tới khi tháng này vào kỳ thu hộ.';
+        el('utReviewRows').replaceChildren(...items.map(({ row, check }) => {
+            const tr = document.createElement('tr');
+            tr.append(cell(row.apartmentCode), cell(row.householdNumber), cell(num(check.previous)),
+                cell(num(check.current)), cell(num(check.consumption)));
+            return tr;
+        }));
+    };
+
+    const goReview = () => {
+        hideAlert();
+        const items = batchItems().filter((i) => i.check.filled);
+        if (items.length === 0) return showAlert('Hãy nhập chỉ số mới của ít nhất một hộ.');
+        const bad = items.find((i) => i.check.error);
+        if (bad) return showAlert(`Căn ${bad.row.apartmentCode}: ${bad.check.error}`);
+        renderReview(items);
+        setReadingStep(3);
+    };
+
+    const saveReadings = async () => {
+        const reading = state.reading;
+        if (!reading.table || reading.saving) return;
+        hideAlert();
+        const items = batchItems().filter((i) => i.check.filled);
+        if (items.length === 0) return showAlert('Hãy nhập chỉ số mới của ít nhất một hộ.');
+        const bad = items.find((i) => i.check.error);
+        if (bad) return showAlert(`Căn ${bad.row.apartmentCode}: ${bad.check.error}`);
+
+        const table = reading.table;
+        // Chỉ gửi các hàng đã điền; chỉ số cũ chỉ gửi cho hộ lần đầu (hộ có lịch sử thì máy chủ tự lấy)
+        const readings = items.map(({ row, check }) => (row.previousFromHistory
+            ? { householdId: row.householdId, currentReading: check.current }
+            : { householdId: row.householdId, previousReading: check.previous, currentReading: check.current }));
+        const saveButton = el('utReadingSave');
+        reading.saving = true;
+        saveButton.disabled = true;
+        const gen = generation;
+        const result = await api(`${API}/chi-so`, {
+            method: 'POST',
+            body: { providerId: table.providerId, year: table.year, month: table.month, readings }
+        });
+        reading.saving = false;
+        saveButton.disabled = false;
+        if (gen !== generation || !root()) return;
+        // Lỗi cả lô: ở lại bước 3, giữ nguyên số đã gõ để sửa
+        if (!result.ok) return failure(result, 'Không lưu được chỉ số.');
+
+        const next = nextMonth(table.year, table.month);
+        reading.entries.clear();
+        showAlert(`Đã lưu chỉ số của ${items.length} hộ. Chỉ số này vào kỳ thu hộ tháng ${monthText(next.year, next.month)}.`, true);
+        if (await loadReadingTable(table.providerId, table.year, table.month, false)) setReadingStep(2);
+    };
+
     // ===== Nạp trang =====
 
     const reloadData = async () => {
@@ -689,6 +1073,7 @@
         state.fees = fees.data.filter((f) => f.feeType === 'ThuHo');
         renderProviders();
         renderRates();
+        renderReadingProviders();
     };
 
     const load = async () => {
@@ -713,8 +1098,7 @@
         field(lookup, 'date').value = todayIso();
         renderProviders();
         renderRates();
-        // Chỉ số điện nước làm ở bước nhập chỉ số
-        el('utReadingsEmpty').hidden = false;
+        initReadings();
     };
 
     // ===== Sự kiện (gắn một lần) =====
@@ -738,6 +1122,16 @@
         if (target.closest('#utTierAdd')) return addTierRow();
         if (target.closest('#utTierRemove')) return removeTierRow();
 
+        if (target.closest('#utReadingBack2')) return setReadingStep(1);
+        if (target.closest('#utReadingNext2')) return goReview();
+        if (target.closest('#utReadingBack3')) return setReadingStep(2);
+        if (target.closest('#utReadingSave')) return saveReadings();
+        const readingEdit = target.closest('[data-ut-reading-edit]');
+        if (readingEdit) return startReadingEdit(readingEdit.dataset.utReadingEdit);
+        const readingEditSave = target.closest('[data-ut-reading-edit-save]');
+        if (readingEditSave) return saveReadingEdit(readingEditSave.dataset.utReadingEditSave);
+        if (target.closest('[data-ut-reading-edit-cancel]')) return cancelReadingEdit();
+
         const stop = target.closest('[data-ut-own-stop]');
         if (stop) return openOwnStop(stop.dataset.utOwnStop);
         if (target.closest('#utOwnStopCancel')) {
@@ -754,7 +1148,8 @@
             utFeeForm: submitFee,
             utOwnRateForm: submitOwnRate,
             utOwnStopForm: submitOwnStop,
-            utLookupForm: submitLookup
+            utLookupForm: submitLookup,
+            utReadingPickForm: submitReadingPick
         }[form.id];
         if (!handler) return;
         event.preventDefault();
@@ -765,6 +1160,11 @@
         const target = event.target;
         if (!root() || !target.closest) return;
         if (target.id === 'utFeeProvider') return renderFeePanel();
+        if (target.id === 'utReadingPendingOnly') {
+            state.reading.pendingOnly = Boolean(target.checked);
+            if (state.reading.table) renderReadingRows();
+            return;
+        }
 
         const providerForm = target.closest('#utProviderForm');
         if (providerForm && target === field(providerForm, 'serviceType')) return suggestUnit(providerForm);
@@ -773,9 +1173,16 @@
         if (feeForm && target === field(feeForm, 'mode')) return applyMode();
     });
 
-    // Gõ mức "đến" của một bậc thì nhãn "Từ" của bậc kế tiếp đổi theo
+    // Gõ mức "đến" của một bậc thì nhãn "Từ" của bậc kế tiếp đổi theo; gõ chỉ số thì kiểm hàng đó; gõ ô tìm thì lọc bảng nhập
     document.addEventListener('input', (event) => {
-        if (root() && event.target.dataset?.utTierTo !== undefined) updateTierLabels();
+        const target = event.target;
+        if (!root() || !target) return;
+        if (target.dataset?.utTierTo !== undefined) return updateTierLabels();
+        if (target.dataset?.utReadingCur !== undefined || target.dataset?.utReadingPrev !== undefined) return onReadingTyped(target);
+        if (target.id === 'utReadingSearch') {
+            state.reading.query = target.value.trim().toLocaleLowerCase('vi');
+            if (state.reading.table) renderReadingRows();
+        }
     });
 
     load();

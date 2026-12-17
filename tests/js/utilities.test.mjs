@@ -62,13 +62,38 @@ function buildPage({ admin = true } = {}) {
     ratesArea.append(feeProvider, feeNone, feeView);
     panels.Rates.append(ratesEmpty, ratesArea);
 
+    // Tab Chỉ số: thanh bước, form chọn (bước 1), bảng nhập (bước 2), xem lại và lưu (bước 3)
     const readingsEmpty = el('div', 'utReadingsEmpty', { hidden: true });
-    panels.Readings.append(readingsEmpty);
+    const readingsArea = el('div', 'utReadingsArea');
+    const stepMarks = [1, 2, 3].map((n) => el('li', `utStepMark${n}`, { className: n === 1 ? 'ut-step is-active' : 'ut-step' }));
+    const pickFields = { providerId: fakeSelect({}), month: input() };
+    const pickForm = add(fakeForm('utReadingPickForm', pickFields));
+    const step2 = el('div', 'utReadingStep2', { hidden: true });
+    const readingTitle = el('h2', 'utReadingTitle');
+    const readingHint = el('p', 'utReadingHint');
+    const readingSearch = el('input', 'utReadingSearch');
+    const readingPendingOnly = el('input', 'utReadingPendingOnly', { checked: false });
+    const readingRows = el('tbody', 'utReadingRows');
+    const readingEmpty = el('p', 'utReadingEmpty', { hidden: true });
+    const readingCount = el('p', 'utReadingCount');
+    const back2 = el('button', 'utReadingBack2');
+    const next2 = el('button', 'utReadingNext2');
+    const step3 = el('div', 'utReadingStep3', { hidden: true });
+    const reviewSummary = el('p', 'utReviewSummary');
+    const reviewRows = el('tbody', 'utReviewRows');
+    const back3 = el('button', 'utReadingBack3');
+    const saveButton = el('button', 'utReadingSave');
+    step2.append(readingTitle, readingHint, readingSearch, readingPendingOnly, readingRows, readingEmpty, readingCount, back2, next2);
+    step3.append(reviewSummary, reviewRows, back3, saveButton);
+    readingsArea.append(...stepMarks, pickForm, step2, step3);
+    panels.Readings.append(readingsEmpty, readingsArea);
 
     const page = {
         elements, root, alertBox, buttons, panels, providersEmpty, providerRows, ratesEmpty, ratesArea, feeProvider,
         feeNone, feeNoneText, feeView, feeTitle, feePrices, historyRows, ownRatesEmpty, ownRateRows,
-        lookupForm, lookupFields, lookupResult, readingsEmpty
+        lookupForm, lookupFields, lookupResult, readingsEmpty,
+        readingsArea, stepMarks, pickForm, pickFields, step2, readingTitle, readingHint, readingSearch, readingPendingOnly,
+        readingRows, readingEmpty, readingCount, back2, next2, step3, reviewSummary, reviewRows, back3, saveButton
     };
     if (!admin) return page;
 
@@ -134,6 +159,15 @@ function buildPage({ admin = true } = {}) {
 const tier = (fromQty, toQty, rate, effectiveFrom, effectiveTo = null) =>
     ({ id: 1, fromQty, toQty, rate, effectiveFrom, effectiveTo });
 
+/** Một hàng của GET /api/dien-nuoc/chi-so. */
+function readingRow(householdId, apartmentCode, over = {}) {
+    return {
+        householdId, householdNumber: `HK-${pad(householdId)}`, apartmentCode, usageId: null,
+        previousReading: null, previousFromHistory: false, currentReading: null, consumption: null,
+        status: 'ChuaNhap', canChange: true, reason: null, ...over
+    };
+}
+
 function sampleData() {
     return {
         providers: [
@@ -171,6 +205,28 @@ function sampleData() {
                 typeRates: [], tierRates: [], apartmentRates: []
             }
         ],
+        readings: [
+            // Có lịch sử: chỉ số cũ lấy từ tháng trước, không nhập tay
+            readingRow(5, 'A-101', { previousReading: 130, previousFromHistory: true }),
+            // Lần đầu của hộ: phải nhập chỉ số cũ
+            readingRow(6, 'B-202', { previousReading: null, previousFromHistory: false }),
+            // Đã nhập, còn sửa được (có lịch sử), và đã nhập lần đầu (sửa được cả chỉ số cũ)
+            readingRow(7, 'C-303', {
+                usageId: 21, previousReading: 100, previousFromHistory: true, currentReading: 130, consumption: 30, status: 'DaNhap'
+            }),
+            readingRow(8, 'D-404', {
+                usageId: 22, previousReading: 10, previousFromHistory: false, currentReading: 40, consumption: 30, status: 'DaNhap'
+            }),
+            // Đã vào kỳ thu hộ, hoặc đã có chỉ số tháng sau: khóa, kèm lý do
+            readingRow(9, 'E-505', {
+                usageId: 23, previousReading: 0, previousFromHistory: false, currentReading: 20, consumption: 20,
+                status: 'DaVaoKy', canChange: false, reason: 'Đã vào kỳ thu hộ tháng 01/2027.'
+            }),
+            readingRow(10, 'F-606', {
+                previousReading: 50, previousFromHistory: true, canChange: false,
+                reason: 'Hộ đã có chỉ số của tháng sau, không nhập bù được.'
+            })
+        ],
         households: [
             { householdId: 5, householdNumber: 'HK-05', apartmentCode: 'A-101', apartmentId: 101 },
             { householdId: 6, householdNumber: 'HK-06', apartmentCode: 'B-202', apartmentId: 202 }
@@ -193,6 +249,14 @@ function fakeApi(data, override = () => undefined) {
 
         if (method === 'GET') {
             if (path === '/api/dien-nuoc') return jsonResponse(200, data.providers);
+            if (path === '/api/dien-nuoc/chi-so') {
+                const query = new URLSearchParams(url.split('?')[1]);
+                const provider = data.providers.find((p) => p.id === Number(query.get('nhaCungCap')));
+                return jsonResponse(200, {
+                    providerId: provider.id, providerName: provider.name, serviceType: provider.serviceType, unit: provider.unit,
+                    year: Number(query.get('nam')), month: Number(query.get('thang')), rows: data.readings
+                });
+            }
             if (path === '/api/khoan-thu') return jsonResponse(200, data.fees);
             if (path === '/api/ky-thu/ho-gia-dinh') return jsonResponse(200, data.households);
             if (path.endsWith('/gia-ap-dung')) return jsonResponse(200, data.applied);
@@ -781,4 +845,537 @@ test('API trả 401: về trang đăng nhập và quay lại đúng trang này',
     assert.ok(location.assigned.length >= 1);
     assert.ok(location.assigned.every((url) => url === '/login?ReturnUrl=%2Fdich-vu%2Fdien-nuoc'));
     assert.equal(page.alertBox.hidden, true);
+});
+
+// ===== Tab Chỉ số: nhập chỉ số công tơ theo 3 bước =====
+
+const monthIso = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+const monthsFromNow = (offset) => {
+    const now = new Date();
+    return monthIso(new Date(now.getFullYear(), now.getMonth() + offset, 1));
+};
+const previousMonthIso = () => monthsFromNow(-1);
+/** "2026-11" → "11/2026" */
+const monthLabel = (iso) => iso.split('-').reverse().join('/');
+const readingsUrl = (providerId, month) => {
+    const [year, mm] = month.split('-').map(Number);
+    return `/api/dien-nuoc/chi-so?nhaCungCap=${providerId}&nam=${year}&thang=${mm}`;
+};
+/** Kỳ thu hộ lấy chỉ số của tháng này vào tháng sau. */
+const nextMonthLabel = (iso) => monthLabel(monthsFromNowOf(iso, 1));
+const monthsFromNowOf = (iso, offset) => {
+    const [year, month] = iso.split('-').map(Number);
+    return monthIso(new Date(year, month - 1 + offset, 1));
+};
+
+const rowOf = (page, code) => page.readingRows.children.find((tr) => tr.children[0].textContent === code);
+const prevInput = (tr) => tr.children[2].children[0];
+const curInput = (tr) => tr.children[3].children[0];
+const usageText = (tr) => tr.children[4].textContent;
+const statusText = (tr) => tr.children[5].children[0].textContent;
+const noteText = (tr) => tr.children[6].children[0].textContent;
+const noteButtons = (tr) => tr.children[6].children.slice(1);
+const hasError = (tr) => tr.classList.contains('ut-row-error');
+
+/** Gõ vào một ô và phát sự kiện input như trình duyệt. */
+async function typeInto(ctx, input, value) {
+    input.value = value;
+    await ctx.dispatch('input', input);
+}
+
+/** Bước 1 → 2: chọn nhà cung cấp và tháng rồi bấm Tiếp. */
+async function goToStep2(ctx, { providerId = '1', month = previousMonthIso() } = {}) {
+    ctx.page.pickFields.providerId.value = providerId;
+    ctx.page.pickFields.month.value = month;
+    await ctx.dispatch('submit', ctx.page.pickForm);
+}
+
+const fillReadings = async (ctx) => {
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'A-101')), '160.5');
+    await typeInto(ctx, prevInput(rowOf(ctx.page, 'B-202')), '50');
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'B-202')), '80');
+};
+
+test('tab Chỉ số, bước 1: chỉ có nhà cung cấp điện và nước, tháng mặc định là tháng trước và tối đa tháng này', async () => {
+    const { page } = await open();
+
+    const options = page.pickFields.providerId.children;
+    assert.deepEqual(options.map((o) => o.value), ['1', '2', '4', '5']);
+    assert.ok(options.every((o) => !o.textContent.includes('Internet')));
+    assert.ok(options[0].textContent.includes('Điện lực') && options[0].textContent.includes('kWh'));
+    assert.ok(options[2].textContent.includes('đã ngừng'));
+    assert.equal(page.pickFields.providerId.value, '1');
+    assert.equal(page.pickFields.month.value, previousMonthIso());
+    assert.equal(page.pickFields.month.max, monthsFromNow(0));
+    assert.deepEqual([page.pickForm.hidden, page.step2.hidden, page.step3.hidden], [false, true, true]);
+    assert.deepEqual(page.stepMarks.map((m) => m.classList.contains('is-active')), [true, false, false]);
+    assert.equal(page.readingsEmpty.hidden, true);
+    assert.equal(page.readingsArea.hidden, false);
+});
+
+test('chỉ có nhà cung cấp internet: hiện trạng thái rỗng và ẩn khu nhập chỉ số', async () => {
+    const data = { ...sampleData(), providers: sampleData().providers.filter((p) => p.serviceType === 'Internet') };
+    const { page } = await open({ data });
+
+    assert.equal(page.readingsEmpty.hidden, false);
+    assert.equal(page.readingsArea.hidden, true);
+});
+
+test('bước 1 → 2: gọi đúng đường dẫn, hiện tiêu đề, gợi ý kỳ thu hộ tháng sau và đủ hàng với từng trạng thái', async () => {
+    const ctx = await open();
+    const month = previousMonthIso();
+
+    await goToStep2(ctx);
+
+    assert.equal(ctx.lastUrl(), readingsUrl(1, month));
+    assert.deepEqual([ctx.page.pickForm.hidden, ctx.page.step2.hidden, ctx.page.step3.hidden], [true, false, true]);
+    assert.deepEqual(ctx.page.stepMarks.map((m) => m.classList.contains('is-active')), [false, true, false]);
+    assert.equal(ctx.page.stepMarks[0].classList.contains('is-done'), true);
+    assert.equal(ctx.page.readingTitle.textContent, `Điện lực · Điện · tháng ${monthLabel(month)} (kWh)`);
+    assert.ok(ctx.page.readingHint.textContent.includes(`kỳ thu hộ tháng ${nextMonthLabel(month)}`));
+    assert.equal(ctx.page.readingRows.children.length, 6);
+
+    // Hộ có lịch sử: chỉ số cũ là chữ, không nhập tay
+    const withHistory = rowOf(ctx.page, 'A-101');
+    assert.equal(withHistory.children[2].textContent, '130');
+    assert.equal(prevInput(withHistory), undefined);
+    assert.ok(curInput(withHistory));
+    assert.equal(statusText(withHistory), 'Chưa nhập');
+    // Hộ lần đầu: phải nhập cả chỉ số cũ
+    const firstTime = rowOf(ctx.page, 'B-202');
+    assert.ok(prevInput(firstTime) && curInput(firstTime));
+    // Đã nhập: chữ, có nút Sửa
+    const entered = rowOf(ctx.page, 'C-303');
+    assert.deepEqual([entered.children[3].textContent, usageText(entered), statusText(entered)], ['130', '30', 'Đã nhập']);
+    assert.deepEqual(noteButtons(entered).map((b) => b.textContent), ['Sửa']);
+    // Đã vào kỳ hoặc đã có tháng sau: khóa, không ô nhập, không nút, có lý do
+    for (const [code, status, reason] of [['E-505', 'Đã vào kỳ', 'Đã vào kỳ thu hộ tháng 01/2027.'],
+        ['F-606', 'Chưa nhập', 'Hộ đã có chỉ số của tháng sau, không nhập bù được.']]) {
+        const locked = rowOf(ctx.page, code);
+        assert.equal(statusText(locked), status);
+        assert.equal(noteText(locked), reason);
+        assert.equal(curInput(locked), undefined);
+        assert.equal(noteButtons(locked).length, 0);
+    }
+    assert.equal(ctx.page.alertBox.hidden, true);
+});
+
+test('bước 1: chưa chọn tháng hoặc chọn tháng chưa đến thì báo trên trang, không gọi máy chủ', async () => {
+    const ctx = await open();
+    const before = ctx.requests.length;
+
+    await goToStep2(ctx, { month: '' });
+    assert.equal(ctx.page.alertBox.textContent, 'Hãy chọn tháng tiêu thụ.');
+    await goToStep2(ctx, { month: monthsFromNow(1) });
+    assert.ok(ctx.page.alertBox.textContent.includes('chưa đến'));
+
+    assert.equal(ctx.requests.length, before);
+    assert.equal(ctx.page.pickForm.hidden, false);
+});
+
+test('bước 1: máy chủ từ chối tải bảng thì hiện thông báo và ở lại bước 1', async () => {
+    const ctx = await open({
+        override: (method, path) => (path === '/api/dien-nuoc/chi-so'
+            ? jsonResponse(400, { code: 'INVALID', message: 'Internet tính theo gói cố định mỗi tháng, không có chỉ số.' })
+            : undefined)
+    });
+
+    await goToStep2(ctx);
+
+    assert.equal(ctx.page.alertBox.textContent, 'Internet tính theo gói cố định mỗi tháng, không có chỉ số.');
+    assert.deepEqual([ctx.page.pickForm.hidden, ctx.page.step2.hidden], [false, true]);
+});
+
+test('gõ chỉ số: lượng dùng tự tính, hàng sai tô đỏ kèm lý do và khóa nút Tiếp, sửa lại thì hết lỗi', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+    const a = rowOf(ctx.page, 'A-101');
+    const b = rowOf(ctx.page, 'B-202');
+    assert.equal(ctx.page.next2.disabled, true);
+
+    await typeInto(ctx, curInput(a), '160.5');
+    assert.equal(usageText(a), '30,5');
+    assert.equal(hasError(a), false);
+    assert.equal(ctx.page.next2.disabled, false);
+    assert.equal(ctx.page.readingCount.textContent, 'Đã điền 1 / 2 hộ có thể nhập.');
+
+    // Hộ lần đầu: chỉ số mới nhỏ hơn chỉ số cũ
+    await typeInto(ctx, prevInput(b), '50');
+    await typeInto(ctx, curInput(b), '40');
+    assert.equal(hasError(b), true);
+    assert.equal(noteText(b), 'Chỉ số mới nhỏ hơn chỉ số cũ (50).');
+    assert.equal(usageText(b), '—');
+    assert.equal(ctx.page.next2.disabled, true);
+    assert.equal(ctx.page.readingCount.textContent, 'Đã điền 2 / 2 hộ có thể nhập, 1 hàng chưa hợp lệ.');
+
+    await typeInto(ctx, curInput(b), '70');
+    assert.equal(hasError(b), false);
+    assert.equal(noteText(b), '');
+    assert.equal(usageText(b), '20');
+    assert.equal(ctx.page.next2.disabled, false);
+});
+
+test('gõ chỉ số sai định dạng hoặc thiếu chỉ số cũ của hộ lần đầu: báo đúng lý do', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+    const a = rowOf(ctx.page, 'A-101');
+    const b = rowOf(ctx.page, 'B-202');
+
+    for (const bad of ['1.234', '-5', '100000000', 'abc', '1e3']) {
+        await typeInto(ctx, curInput(a), bad);
+        assert.equal(hasError(a), true, bad);
+        assert.ok(noteText(a).startsWith('Chỉ số mới phải là số từ 0 đến 99.999.999,99'), bad);
+    }
+    // Định dạng đúng (kể cả dấu phẩy thập phân và mức tối đa) thì không lỗi; A-101 có chỉ số cũ 130
+    for (const good of ['130', '130,5', '131.25', '99999999.99']) {
+        await typeInto(ctx, curInput(a), good);
+        assert.equal(hasError(a), false, good);
+    }
+    // Đúng định dạng nhưng nhỏ hơn chỉ số cũ thì lỗi riêng
+    await typeInto(ctx, curInput(a), '0');
+    assert.equal(noteText(a), 'Chỉ số mới nhỏ hơn chỉ số cũ (130).');
+
+    await typeInto(ctx, curInput(b), '5');
+    assert.equal(noteText(b), 'Hộ chưa có chỉ số tháng nào trước đó: hãy nhập chỉ số cũ.');
+    await typeInto(ctx, prevInput(b), '-1');
+    assert.ok(noteText(b).startsWith('Chỉ số cũ phải là số'));
+});
+
+test('ô tìm và ô "chỉ hiện hộ chưa nhập" lọc bảng, số đã gõ vẫn giữ', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'A-101')), '150');
+
+    await typeInto(ctx, ctx.page.readingSearch, 'b-2');
+    assert.deepEqual(ctx.page.readingRows.children.map((tr) => tr.children[0].textContent), ['B-202']);
+    await typeInto(ctx, ctx.page.readingSearch, 'hk-09');
+    assert.deepEqual(ctx.page.readingRows.children.map((tr) => tr.children[0].textContent), ['E-505']);
+    await typeInto(ctx, ctx.page.readingSearch, 'không có');
+    assert.equal(ctx.page.readingRows.children.length, 0);
+    assert.equal(ctx.page.readingEmpty.hidden, false);
+
+    await typeInto(ctx, ctx.page.readingSearch, '');
+    assert.equal(ctx.page.readingRows.children.length, 6);
+    assert.equal(ctx.page.readingEmpty.hidden, true);
+    ctx.page.readingPendingOnly.checked = true;
+    await ctx.dispatch('change', ctx.page.readingPendingOnly);
+    // Chưa nhập và chưa gõ: còn B-202 (A-101 đã gõ, F-606 bị khóa nên không tính là hộ cần nhập)
+    assert.ok(ctx.page.readingRows.children.map((tr) => tr.children[0].textContent).includes('B-202'));
+    assert.ok(!ctx.page.readingRows.children.map((tr) => tr.children[0].textContent).includes('A-101'));
+    ctx.page.readingPendingOnly.checked = false;
+    await ctx.dispatch('change', ctx.page.readingPendingOnly);
+    assert.equal(curInput(rowOf(ctx.page, 'A-101')).value, '150');
+});
+
+test('bước 2 → 3: tóm tắt đúng số hộ, tổng lượng dùng và kỳ thu hộ; Trước quay về bước 2 giữ nguyên số đã gõ', async () => {
+    const ctx = await open();
+    const month = previousMonthIso();
+    await goToStep2(ctx);
+    await fillReadings(ctx);
+
+    await ctx.dispatch('click', ctx.page.next2);
+
+    assert.deepEqual([ctx.page.step2.hidden, ctx.page.step3.hidden], [true, false]);
+    assert.deepEqual(ctx.page.stepMarks.map((m) => m.classList.contains('is-active')), [false, false, true]);
+    assert.ok(ctx.page.reviewSummary.textContent.includes('2 hộ, tổng lượng dùng 60,5 kWh'));
+    assert.ok(ctx.page.reviewSummary.textContent.includes(`kỳ thu hộ tháng ${nextMonthLabel(month)}`));
+    assert.deepEqual(ctx.page.reviewRows.children.map((tr) => tr.children.map((td) => td.textContent)), [
+        ['A-101', 'HK-05', '130', '160,5', '30,5'],
+        ['B-202', 'HK-06', '50', '80', '30']
+    ]);
+
+    await ctx.dispatch('click', ctx.page.back3);
+    assert.deepEqual([ctx.page.step2.hidden, ctx.page.step3.hidden], [false, true]);
+    assert.equal(curInput(rowOf(ctx.page, 'A-101')).value, '160.5');
+    assert.equal(prevInput(rowOf(ctx.page, 'B-202')).value, '50');
+});
+
+test('Tiếp khi chưa điền hộ nào hoặc còn hàng lỗi: báo trên trang và ở lại bước 2', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+
+    await ctx.dispatch('click', ctx.page.next2);
+    assert.equal(ctx.page.alertBox.textContent, 'Hãy nhập chỉ số mới của ít nhất một hộ.');
+
+    await typeInto(ctx, prevInput(rowOf(ctx.page, 'B-202')), '50');
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'B-202')), '40');
+    await ctx.dispatch('click', ctx.page.next2);
+    assert.ok(ctx.page.alertBox.textContent.startsWith('Căn B-202: Chỉ số mới nhỏ hơn chỉ số cũ'));
+    assert.deepEqual([ctx.page.step2.hidden, ctx.page.step3.hidden], [false, true]);
+});
+
+test('Lưu: chỉ gửi các hàng đã điền, chỉ số cũ chỉ gửi cho hộ lần đầu; xong thì thông báo, xóa số đã gõ và tải lại bảng', async () => {
+    const ctx = await open();
+    const month = previousMonthIso();
+    await goToStep2(ctx);
+    await fillReadings(ctx);
+    await ctx.dispatch('click', ctx.page.next2);
+
+    await ctx.dispatch('click', ctx.page.saveButton);
+
+    const [write] = writes(ctx.requests);
+    const [year, mm] = month.split('-').map(Number);
+    assert.equal(write.url, '/api/dien-nuoc/chi-so');
+    assert.equal(write.init.method, 'POST');
+    assert.deepEqual(bodyOf(write), {
+        providerId: 1, year, month: mm,
+        readings: [
+            { householdId: 5, currentReading: 160.5 },
+            { householdId: 6, previousReading: 50, currentReading: 80 }
+        ]
+    });
+    assert.equal(ctx.page.alertBox.className, 'alert alert-success');
+    assert.ok(ctx.page.alertBox.textContent.startsWith('Đã lưu chỉ số của 2 hộ.'));
+    assert.ok(ctx.page.alertBox.textContent.includes(`kỳ thu hộ tháng ${nextMonthLabel(month)}`));
+    assert.equal(ctx.lastUrl(), readingsUrl(1, month));
+    assert.deepEqual([ctx.page.step2.hidden, ctx.page.step3.hidden], [false, true]);
+    assert.equal(curInput(rowOf(ctx.page, 'A-101')).value, '');
+    assert.equal(ctx.page.saveButton.disabled, false);
+});
+
+test('Lưu bị máy chủ từ chối: hiện nguyên văn, ở lại bước 3, giữ số đã gõ, không tải lại bảng', async () => {
+    const message = 'Căn B-202: đã có chỉ số tháng 11/2026. Chưa lưu dòng nào.';
+    const ctx = await open({
+        override: (method, path) => (method === 'POST' && path === '/api/dien-nuoc/chi-so'
+            ? jsonResponse(409, { code: 'CONFLICT', message })
+            : undefined)
+    });
+    await goToStep2(ctx);
+    await fillReadings(ctx);
+    await ctx.dispatch('click', ctx.page.next2);
+    const before = ctx.requests.length;
+
+    await ctx.dispatch('click', ctx.page.saveButton);
+
+    assert.equal(ctx.page.alertBox.textContent, message);
+    assert.equal(ctx.page.alertBox.className, 'alert');
+    assert.deepEqual([ctx.page.step2.hidden, ctx.page.step3.hidden], [true, false]);
+    assert.equal(ctx.requests.length, before + 1);
+    assert.equal(ctx.page.saveButton.disabled, false);
+    await ctx.dispatch('click', ctx.page.back3);
+    assert.equal(curInput(rowOf(ctx.page, 'B-202')).value, '80');
+});
+
+test('Lưu khi chỉ điền một hộ: chỉ gửi hộ đó, hộ để trống không vào lô', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'A-101')), '131');
+    await ctx.dispatch('click', ctx.page.next2);
+    assert.equal(ctx.page.reviewRows.children.length, 1);
+
+    await ctx.dispatch('click', ctx.page.saveButton);
+
+    assert.deepEqual(bodyOf(writes(ctx.requests)[0]).readings, [{ householdId: 5, currentReading: 131 }]);
+    assert.ok(ctx.page.alertBox.textContent.startsWith('Đã lưu chỉ số của 1 hộ.'));
+});
+
+test('bấm Lưu hai lần khi đang gửi: chỉ gửi một lần và nút bị khóa trong lúc chờ', async () => {
+    const releases = [];
+    const ctx = await open({
+        override: (method, path) => (method === 'POST' && path === '/api/dien-nuoc/chi-so'
+            ? new Promise((resolve) => { releases.push(() => resolve(jsonResponse(200, []))); })
+            : undefined)
+    });
+    await goToStep2(ctx);
+    await fillReadings(ctx);
+    await ctx.dispatch('click', ctx.page.next2);
+
+    const first = ctx.dispatch('click', ctx.page.saveButton);
+    await flush();
+    assert.equal(ctx.page.saveButton.disabled, true);
+    const second = ctx.dispatch('click', ctx.page.saveButton);
+    await flush();
+    releases.forEach((release) => release());
+    await Promise.all([first, second]);
+
+    assert.equal(writes(ctx.requests).length, 1);
+    assert.equal(ctx.page.saveButton.disabled, false);
+});
+
+test('sửa chỉ số đã nhập của hộ có lịch sử: hàng thành ô nhập, Lưu gửi PUT chỉ có chỉ số mới, rồi tải lại bảng', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'C-303'))[0]);
+    let row = rowOf(ctx.page, 'C-303');
+    assert.equal(prevInput(row), undefined);
+    assert.equal(curInput(row).value, '130');
+    assert.deepEqual(noteButtons(row).map((b) => b.textContent), ['Lưu', 'Hủy']);
+
+    await typeInto(ctx, curInput(row), '140');
+    assert.equal(usageText(rowOf(ctx.page, 'C-303')), '40');
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'C-303'))[0]);
+
+    const [write] = writes(ctx.requests);
+    assert.equal(write.url, '/api/dien-nuoc/chi-so/21');
+    assert.equal(write.init.method, 'PUT');
+    assert.deepEqual(bodyOf(write), { currentReading: 140 });
+    assert.equal(ctx.page.alertBox.textContent, 'Đã sửa chỉ số của căn C-303.');
+    assert.equal(ctx.lastUrl(), readingsUrl(1, previousMonthIso()));
+    row = rowOf(ctx.page, 'C-303');
+    assert.deepEqual(noteButtons(row).map((b) => b.textContent), ['Sửa']);
+});
+
+test('sửa chỉ số đã nhập lần đầu của hộ: gửi cả chỉ số cũ; chỉ số sai thì báo và không gửi; Hủy trả hàng về dạng chữ', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'D-404'))[0]);
+    let row = rowOf(ctx.page, 'D-404');
+    assert.equal(prevInput(row).value, '10');
+    assert.equal(curInput(row).value, '40');
+
+    await typeInto(ctx, curInput(row), '5');
+    assert.equal(hasError(rowOf(ctx.page, 'D-404')), true);
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'D-404'))[0]);
+    assert.ok(ctx.page.alertBox.textContent.startsWith('Căn D-404: Chỉ số mới nhỏ hơn chỉ số cũ'));
+    assert.equal(writes(ctx.requests).length, 0);
+
+    await typeInto(ctx, prevInput(rowOf(ctx.page, 'D-404')), '12');
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'D-404')), '50');
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'D-404'))[0]);
+    assert.deepEqual(bodyOf(writes(ctx.requests)[0]), { previousReading: 12, currentReading: 50 });
+
+    // Mở sửa rồi Hủy: về dạng chữ, bỏ số đã sửa
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'C-303'))[0]);
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'C-303')), '999');
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'C-303'))[1]);
+    row = rowOf(ctx.page, 'C-303');
+    assert.equal(curInput(row), undefined);
+    assert.equal(row.children[3].textContent, '130');
+});
+
+test('chỉ sửa một hàng một lúc: mở hàng khác thì hàng đang sửa trở về dạng chữ', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'C-303'))[0]);
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'D-404'))[0]);
+
+    assert.equal(curInput(rowOf(ctx.page, 'C-303')), undefined);
+    assert.ok(curInput(rowOf(ctx.page, 'D-404')));
+});
+
+test('máy chủ từ chối việc sửa (409): hiện thông báo, giữ hàng đang sửa để người dùng quyết định', async () => {
+    const message = 'Căn C-303: chỉ số tháng 11/2026 đã vào kỳ thu hộ tháng 12/2026, không sửa được.';
+    const ctx = await open({
+        override: (method) => (method === 'PUT' ? jsonResponse(409, { code: 'CONFLICT', message }) : undefined)
+    });
+    await goToStep2(ctx);
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'C-303'))[0]);
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'C-303')), '140');
+
+    await ctx.dispatch('click', noteButtons(rowOf(ctx.page, 'C-303'))[0]);
+
+    assert.equal(ctx.page.alertBox.textContent, message);
+    assert.equal(curInput(rowOf(ctx.page, 'C-303')).value, '140');
+});
+
+test('nhà cung cấp đã ngừng: gợi ý ghi chỉ xem, không hộ nào nhập được, nút Tiếp bị khóa', async () => {
+    const data = sampleData();
+    data.readings = data.readings.map((r) => ({ ...r, canChange: false, reason: 'Nhà cung cấp đã ngừng sử dụng.' }));
+    const ctx = await open({ data });
+
+    await goToStep2(ctx, { providerId: '4' });
+
+    assert.ok(ctx.page.readingHint.textContent.includes('chỉ xem'));
+    assert.equal(ctx.page.readingCount.textContent, 'Không có hộ nào nhập được chỉ số trong tháng này.');
+    assert.equal(ctx.page.next2.disabled, true);
+    assert.equal(curInput(rowOf(ctx.page, 'A-101')), undefined);
+});
+
+test('quay lại bước 1 rồi chọn lại đúng bảng thì giữ số đã gõ; đổi tháng thì bỏ', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'A-101')), '150');
+
+    await ctx.dispatch('click', ctx.page.back2);
+    assert.equal(ctx.page.pickForm.hidden, false);
+    await goToStep2(ctx);
+    assert.equal(curInput(rowOf(ctx.page, 'A-101')).value, '150');
+
+    await ctx.dispatch('click', ctx.page.back2);
+    await goToStep2(ctx, { month: monthsFromNow(-2) });
+    assert.equal(curInput(rowOf(ctx.page, 'A-101')).value, '');
+});
+
+test('bảng của lần chọn cũ về sau lần chọn mới: bị bỏ qua, không đè lên bảng mới', async () => {
+    const pending = [];
+    const respond = fakeApi(sampleData());
+    const ctx = await open({
+        override: (method, path, body, url) => (path === '/api/dien-nuoc/chi-so'
+            ? new Promise((resolve) => pending.push(() => resolve(respond(url, {}))))
+            : undefined)
+    });
+    const older = monthsFromNow(-3);
+    const newer = monthsFromNow(-2);
+
+    ctx.page.pickFields.month.value = older;
+    const first = ctx.dispatch('submit', ctx.page.pickForm);
+    await flush();
+    ctx.page.pickFields.month.value = newer;
+    const second = ctx.dispatch('submit', ctx.page.pickForm);
+    await flush();
+    pending[1]();
+    await flush();
+    pending[0]();
+    await Promise.all([first, second]);
+
+    assert.ok(ctx.page.readingTitle.textContent.includes(monthLabel(newer)));
+    assert.deepEqual([ctx.page.step2.hidden, ctx.page.pickForm.hidden], [false, true]);
+});
+
+test('Kế toán (không có form nhà cung cấp) vẫn nhập và lưu được chỉ số', async () => {
+    const ctx = await open({ admin: false });
+    await goToStep2(ctx);
+    await fillReadings(ctx);
+    await ctx.dispatch('click', ctx.page.next2);
+
+    await ctx.dispatch('click', ctx.page.saveButton);
+
+    assert.equal(writes(ctx.requests).length, 1);
+    assert.equal(writes(ctx.requests)[0].url, '/api/dien-nuoc/chi-so');
+    assert.ok(ctx.page.alertBox.textContent.startsWith('Đã lưu chỉ số của 2 hộ.'));
+});
+
+test('Blazor chuyển lại trang Điện nước (enhancedload): tab Chỉ số về bước 1 trên DOM mới, bấm nút chạy, không gắn trùng sự kiện', async () => {
+    const ctx = await open();
+    await goToStep2(ctx);
+    await typeInto(ctx, curInput(rowOf(ctx.page, 'A-101')), '150');
+    const second = buildPage();
+
+    await ctx.emitEnhancedLoad({ elements: second.elements });
+
+    assert.deepEqual([second.pickForm.hidden, second.step2.hidden, second.step3.hidden], [false, true, true]);
+    assert.equal(second.pickFields.providerId.children.length, 4);
+    assert.equal(second.pickFields.month.value, previousMonthIso());
+    await goToStep2({ ...ctx, page: second });
+    assert.equal(second.readingRows.children.length, 6);
+    assert.equal(curInput(rowOf(second, 'A-101')).value, '');
+    await typeInto({ ...ctx, page: second }, curInput(rowOf(second, 'A-101')), '150');
+    await ctx.dispatch('click', second.next2);
+    assert.deepEqual([second.step2.hidden, second.step3.hidden], [true, false]);
+    for (const type of ['click', 'submit', 'change', 'input']) assert.equal(ctx.listenerCount(type), 1, type);
+    assert.equal(ctx.blazorListenerCount('enhancedload'), 1);
+});
+
+test('đang tải bảng chỉ số mà người dùng đã sang trang khác: không lỗi, không ghi vào trang mới', async () => {
+    let release;
+    const respond = fakeApi(sampleData());
+    const ctx = await open({
+        override: (method, path, body, url) => (path === '/api/dien-nuoc/chi-so'
+            ? new Promise((resolve) => { release = () => resolve(respond(url, {})); })
+            : undefined)
+    });
+    const pending = ctx.dispatch('submit', ctx.page.pickForm);
+    await flush();
+    const other = new FakeElement('section', { id: 'otherPage' });
+
+    await ctx.emitEnhancedLoad({ elements: [other] });
+    release();
+    await pending;
+
+    assert.equal(other.children.length, 0);
+    assert.equal(ctx.page.step2.hidden, true);
+    assert.equal(ctx.page.readingRows.children.length, 0);
 });
