@@ -182,7 +182,8 @@ public sealed class BillingPeriodService(
                     HouseholdId = household.HouseholdId,
                     Quantity = quantity,
                     Rate = effective.Rate,
-                    Amount = amount
+                    Amount = amount,
+                    RateSource = selected.Mode == RateMode.TheoLoai ? RateSource.TheoLoai : RateSource.Chung
                 });
             }
             newItems.Add(item);
@@ -327,6 +328,12 @@ public sealed class BillingPeriodService(
                 error = $"Khoản thu {feeItem.Code} có nhiều hơn một lựa chọn đơn giá.";
                 return modes;
             }
+            // Bậc thang là cách đặt giá của khoản thu hộ, không chọn ở kỳ thu phí chung cư
+            if (choice.Mode is not (RateMode.Chung or RateMode.TheoLoai))
+            {
+                error = $"Khoản thu {feeItem.Code}: kỳ thu chỉ dùng đơn giá chung hoặc theo loại căn hộ.";
+                return modes;
+            }
             if (choice.Mode == RateMode.TheoLoai && feeItem.CalculationBasis != CalculationBasis.DienTich)
             {
                 error = $"Khoản thu {feeItem.Code} không tính theo diện tích, không thể dùng đơn giá theo loại căn hộ.";
@@ -349,6 +356,8 @@ public sealed class BillingPeriodService(
         var error = ValidateFeeItem(feeItem);
         if (error is not null)
             return (null, error);
+        if (mode is not (RateMode.Chung or RateMode.TheoLoai))
+            return (null, "Kỳ thu chỉ dùng đơn giá chung hoặc theo loại căn hộ.");
 
         if (mode == RateMode.TheoLoai)
         {
@@ -385,6 +394,8 @@ public sealed class BillingPeriodService(
             $"Khoản thu {feeItem.Code} là đóng góp tự nguyện, thu theo đợt riêng, không đưa vào kỳ thu.",
         { FeeType: FeeType.BaoTriRieng } =>
             $"Khoản thu {feeItem.Code} (bảo trì riêng) chưa khả dụng.",
+        { FeeType: FeeType.ThuHo } =>
+            $"Khoản thu {feeItem.Code} là khoản thu hộ, chưa lập được vào kỳ thu ở phiên bản này.",
         _ => null
     };
 

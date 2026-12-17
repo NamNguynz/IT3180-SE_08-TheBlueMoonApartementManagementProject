@@ -27,6 +27,14 @@ public sealed record EffectiveRate(
     ApartmentType? ApartmentType,
     int SourceId);
 
+/// <summary>Một bậc của đơn giá bậc thang: phần lượng dùng trong (FromQty, ToQty] tính theo Rate; bậc cuối không có ToQty.</summary>
+public sealed record TierPrice(decimal FromQty, decimal? ToQty, decimal Rate);
+
+/// <summary>
+/// Đơn giá áp dụng cho một căn hộ vào một ngày, kèm nguồn. Bậc thang thì Rate trống và Tiers có đủ các bậc.
+/// </summary>
+public sealed record AppliedPrice(RateSource Source, decimal? Rate, IReadOnlyList<TierPrice>? Tiers, DateOnly EffectiveFrom);
+
 public static class FeeCalculator
 {
     /// <summary>Bước 1: đơn giá có hiệu lực vào ngày <paramref name="day"/>, hoặc null nếu không có.</summary>
@@ -65,6 +73,68 @@ public static class FeeCalculator
             ? null
             : new EffectiveRate(typed.Rate, typed.EffectiveFrom, RateMode.TheoLoai, typed.ApartmentType, typed.Id);
     }
+
+    /// <summary>
+    /// Đơn giá của khoản thu hộ cho một căn hộ vào một ngày (G6-13, G6-17): giá riêng của căn nếu có, không thì
+    /// cách tính của khoản có hiệu lực ngày đó (bậc thang, theo loại căn hộ, hoặc chung). Khoản thu hộ đổi cách tính
+    /// thì đóng giá của cách cũ, nên mỗi ngày chỉ có một cách; nếu dữ liệu lệch thì lấy cách bắt đầu sau cùng.
+    /// Không có giá nào hiệu lực thì trả null.
+    /// </summary>
+    public static AppliedPrice? PriceOn(FeeItemEntity feeItem, int apartmentId, ApartmentType apartmentType, DateOnly day)
+    {
+        var own = feeItem.ApartmentRates
+            .Where(r => r.ApartmentId == apartmentId && r.EffectiveFrom <= day && (r.EffectiveTo is null || r.EffectiveTo > day))
+            .OrderByDescending(r => r.EffectiveFrom)
+            .FirstOrDefault();
+        if (own is not null)
+            return new AppliedPrice(RateSource.GiaRieng, own.Rate, null, own.EffectiveFrom);
+
+        var candidates = new List<AppliedPrice>();
+        var tiers = feeItem.TierRates
+            .Where(r => r.EffectiveFrom <= day && (r.EffectiveTo is null || r.EffectiveTo > day))
+            .ToList();
+        if (tiers.Count > 0)
+        {
+            var start = tiers.Max(r => r.EffectiveFrom);
+            candidates.Add(new AppliedPrice(RateSource.BacThang, null,
+                tiers.Where(r => r.EffectiveFrom == start).OrderBy(r => r.FromQty)
+                    .Select(r => new TierPrice(r.FromQty, r.ToQty, r.Rate)).ToList(), start));
+        }
+
+        var typed = RateOn(feeItem.Rates, feeItem.TypeRates, day, apartmentType, RateMode.TheoLoai);
+        if (typed is not null)
+            candidates.Add(new AppliedPrice(RateSource.TheoLoai, typed.Rate, null, typed.EffectiveFrom));
+
+        var common = RateOn(feeItem.Rates, day);
+        if (common is not null)
+            candidates.Add(new AppliedPrice(RateSource.Chung, common.Rate, null, common.EffectiveFrom));
+
+        return candidates.OrderByDescending(c => c.EffectiveFrom).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Tiền theo bậc thang: mỗi bậc tính phần lượng dùng nằm trong (từ, đến] nhân giá của bậc, cộng lại rồi làm tròn
+    /// đến đồng một lần ở cuối. Ví dụ bậc 0–50 giá 2.000, 50–100 giá 2.500, trên 100 giá 3.000, dùng 120:
+    /// 50 × 2.000 + 50 × 2.500 + 20 × 3.000 = 285.000 đ.
+    /// </summary>
+    public static decimal TieredAmount(decimal quantity, IReadOnlyList<TierPrice> tiers)
+    {
+        var total = 0m;
+        foreach (var tier in tiers.OrderBy(t => t.FromQty))
+        {
+            var upper = tier.ToQty is { } to ? Math.Min(quantity, to) : quantity;
+            var used = upper - tier.FromQty;
+            if (used > 0)
+                total += used * tier.Rate;
+        }
+        return Math.Round(total, 0, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>Số tiền theo đơn giá đã chọn: bậc thang thì cộng các bậc, còn lại là giá phẳng nhân lượng dùng.</summary>
+    public static decimal AmountFor(AppliedPrice price, decimal quantity) =>
+        price.Source == RateSource.BacThang
+            ? TieredAmount(quantity, price.Tiers!)
+            : AmountFor(price.Rate!.Value, quantity);
 
     /// <summary>Bước 2: cơ sở tính của hộ cho loại cơ sở tính của khoản thu.</summary>
     public static decimal QuantityFor(CalculationBasis basis, HouseholdBillingBasis household) => basis switch

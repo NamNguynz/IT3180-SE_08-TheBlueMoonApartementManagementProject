@@ -54,6 +54,9 @@ public class BillingPeriodItemEntity
 
     /// <summary>Ba giá theo loại căn hộ đã chụp; chỉ có dòng khi dùng chế độ TheoLoai.</summary>
     public List<BillingPeriodItemTypeRateEntity> TypeRates { get; set; } = [];
+
+    /// <summary>Các bậc đã chụp khi giá của khoản là bậc thang (khoản thu hộ, kỳ thu hộ).</summary>
+    public List<BillingPeriodItemTierEntity> Tiers { get; set; } = [];
     public List<ReceivableEntity> Receivables { get; set; } = [];
 }
 
@@ -73,6 +76,19 @@ public class BillingPeriodItemTypeRateEntity
     public DateOnly EffectiveFrom { get; set; }
 }
 
+/// <summary>Một bậc đơn giá đã chụp lại trong một khoản thu của kỳ, để giải thích được số tiền dù bảng giá có đổi sau này.</summary>
+public class BillingPeriodItemTierEntity
+{
+    public int Id { get; set; }
+    public int BillingPeriodItemId { get; set; }
+    public BillingPeriodItemEntity BillingPeriodItem { get; set; } = null!;
+    public decimal FromQty { get; set; }
+    public decimal? ToQty { get; set; }
+    public decimal Rate { get; set; }
+    public int FeeTierRateId { get; set; }
+    public FeeTierRateEntity FeeTierRate { get; set; } = null!;
+}
+
 /// <summary>
 /// Số tiền một hộ phải nộp cho một khoản thu trong kỳ: Amount = Rate × Quantity, làm tròn đến đồng.
 /// Quantity là cơ sở tính chụp lúc lập kỳ (diện tích căn hộ, số nhân khẩu, hoặc 1 với khoản theo hộ, cố định).
@@ -88,4 +104,7 @@ public class ReceivableEntity
     public decimal Quantity { get; set; }
     public decimal Rate { get; set; }
     public decimal Amount { get; set; }
+
+    /// <summary>Nguồn của Rate. Với bậc thang, Amount là số có thẩm quyền (tổng các bậc) và Rate là bình quân.</summary>
+    public RateSource RateSource { get; set; } = RateSource.Chung;
 }
