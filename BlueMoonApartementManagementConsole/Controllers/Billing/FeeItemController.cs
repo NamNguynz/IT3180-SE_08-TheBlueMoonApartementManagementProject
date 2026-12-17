@@ -71,6 +71,47 @@ public sealed class FeeItemController(IFeeItemService service) : ControllerBase
             : ToError(result.Status, result.Message);
     }
 
+    /// <summary>Đặt giá riêng cho một căn hộ của khoản thu hộ (G6-3). Chỉ BQT.</summary>
+    [HttpPost("{id:int}/gia-rieng")]
+    [Authorize(Policy = "QuanTriHeThong")]
+    public async Task<IActionResult> SetApartmentRate(
+        int id, [FromBody] SetApartmentRateRequest request, CancellationToken ct)
+    {
+        var result = await service.SetApartmentRateAsync(ActorId, ActorName, id, request, ct);
+        return result.Status == FeeItemStatus.Success
+            ? Ok(result.Data)
+            : ToError(result.Status, result.Message);
+    }
+
+    /// <summary>Ngừng giá riêng của căn hộ từ một ngày: căn quay về cách tính chung của khoản. Chỉ BQT.</summary>
+    [HttpPost("{id:int}/gia-rieng/{apartmentId:int}/ngung")]
+    [Authorize(Policy = "QuanTriHeThong")]
+    public async Task<IActionResult> StopApartmentRate(
+        int id, int apartmentId, [FromBody] StopApartmentRateRequest request, CancellationToken ct)
+    {
+        var result = await service.StopApartmentRateAsync(ActorId, ActorName, id, apartmentId, request, ct);
+        return result.Status == FeeItemStatus.Success
+            ? Ok(result.Data)
+            : ToError(result.Status, result.Message);
+    }
+
+    /// <summary>Đơn giá một căn hộ được áp dụng vào một ngày: giá riêng > bậc thang hoặc theo loại > chung (G6-13).</summary>
+    [HttpGet("{id:int}/gia-ap-dung")]
+    public async Task<IActionResult> GetAppliedPrice(
+        int id,
+        [FromQuery(Name = "canHo")] int? apartmentId,
+        [FromQuery(Name = "ngay")] DateOnly? date,
+        CancellationToken ct)
+    {
+        if (apartmentId is null)
+            return BadRequest(new ApiError("INVALID", "Hãy chọn căn hộ (canHo) cần tra giá."));
+
+        var result = await service.GetAppliedPriceAsync(id, apartmentId.Value, date, ct);
+        return result.Status == FeeItemStatus.Success
+            ? Ok(result.Data)
+            : ToError(result.Status, result.Message);
+    }
+
     private IActionResult ToError(FeeItemStatus status, string? message) => status switch
     {
         FeeItemStatus.NotFound => NotFound(new ApiError("NOT_FOUND", message ?? "Không tìm thấy khoản thu.")),

@@ -612,6 +612,75 @@ public sealed class BillingPeriodServiceTests
         Assert.Equal(0m, without.Data.Amount);
     }
 
+    // ===== Khoản thu hộ chưa lập được vào kỳ (PBI-040) và nguồn đơn giá =====
+
+    [Fact]
+    public async Task Create_WithUtilityFee_IsRejectedWithAClearMessage_AndStoresNothing()
+    {
+        var electricity = _repo.SeedFeeItem("DIEN", CalculationBasis.ChiSo, "kWh", 2_000m, FeeType.ThuHo);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+
+        var result = await CreateAsync(electricity.Id);
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+        Assert.Contains("DIEN", result.Message);
+        Assert.Contains("thu hộ", result.Message);
+        Assert.Empty(_repo.Periods);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task Calculate_WithUtilityFee_IsRejected()
+    {
+        var internet = _repo.SeedFeeItem("NET", CalculationBasis.Ho, "gói", 200_000m, FeeType.ThuHo);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+
+        var result = await _service.CalculateAsync(internet.Id, 1, Today, RateMode.Chung);
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+        Assert.Contains("thu hộ", result.Message);
+    }
+
+    [Theory]
+    [InlineData(RateMode.BacThang)]
+    [InlineData((RateMode)7)]
+    public async Task Create_WithARateChoiceThatIsNotCommonOrTyped_IsRejected(RateMode mode)
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+
+        var result = await _service.CreateAsync(1, "ketoan", Request(area.Id) with
+        {
+            RateChoices = [new FeeRateChoiceRequest { FeeItemId = area.Id, Mode = mode }]
+        });
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+        Assert.Empty(_repo.Periods);
+    }
+
+    [Fact]
+    public async Task Calculate_WithTieredMode_IsRejected()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+
+        var result = await _service.CalculateAsync(area.Id, 1, Today, RateMode.BacThang);
+
+        Assert.Equal(FeeItemStatus.Invalid, result.Status);
+    }
+
+    [Fact]
+    public async Task Create_RecordsTheRateSourceOnEveryReceivable()
+    {
+        var area = _repo.SeedFeeItem("PHI_DV", CalculationBasis.DienTich, "m²", 7_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 50m, residents: 2);
+
+        await CreateAsync(area.Id);
+
+        var receivable = Assert.Single(_repo.Periods.Single().Items.Single().Receivables);
+        Assert.Equal(RateSource.Chung, receivable.RateSource);
+    }
+
     // ===== Tắt cờ ServicesV2 (AC-013) =====
 
     private BillingPeriodService ServicesTurnedOff() => new(

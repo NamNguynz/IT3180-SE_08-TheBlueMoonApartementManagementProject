@@ -8,5 +8,8 @@ namespace BlueMoonApartementManagementConsole.Services;
 /// </summary>
 public static class ServicesV2Fees
 {
-    public static bool Requires(FeeItemEntity feeItem) => feeItem.CalculationBasis == CalculationBasis.PhuongTien;
+    public static bool Requires(FeeItemEntity feeItem) => Requires(feeItem.FeeType, feeItem.CalculationBasis);
+
+    public static bool Requires(FeeType feeType, CalculationBasis? basis) =>
+        feeType == FeeType.ThuHo || basis is CalculationBasis.PhuongTien or CalculationBasis.ChiSo;
 }
