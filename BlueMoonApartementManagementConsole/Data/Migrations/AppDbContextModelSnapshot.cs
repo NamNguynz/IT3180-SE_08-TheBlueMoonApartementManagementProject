@@ -503,6 +503,122 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.ToTable("complaints", (string)null);
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ContributionCampaignEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("TargetAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("contribution_campaigns", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_contribution_campaigns_dates", "\"EndDate\" >= \"StartDate\"");
+
+                            t.HasCheckConstraint("ck_contribution_campaigns_target", "\"TargetAmount\" IS NULL OR \"TargetAmount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ContributionEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("CampaignId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ContributedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ContributorName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ProofImagePath")
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RecordedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId");
+
+                    b.HasIndex("RecordedAt");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("CampaignId", "HouseholdId");
+
+                    b.ToTable("contributions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_contributions_amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("ck_contributions_method", "\"Method\" IN ('TienMat','ChuyenKhoan')");
+
+                            t.HasCheckConstraint("ck_contributions_transfer_reference", "\"Method\" <> 'ChuyenKhoan' OR \"Reference\" IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.DebtReminderEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -1878,6 +1994,44 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Navigation("Household");
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ContributionCampaignEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ContributionEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ContributionCampaignEntity", "Campaign")
+                        .WithMany("Contributions")
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.HouseholdEntity", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Campaign");
+
+                    b.Navigation("Household");
+
+                    b.Navigation("RecordedBy");
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.DebtReminderEntity", b =>
                 {
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodEntity", "BillingPeriod")
@@ -2294,6 +2448,11 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.BuildingEntity", b =>
                 {
                     b.Navigation("Apartments");
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ContributionCampaignEntity", b =>
+                {
+                    b.Navigation("Contributions");
                 });
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FacilityItemEntity", b =>

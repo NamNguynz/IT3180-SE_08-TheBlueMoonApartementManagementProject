@@ -42,6 +42,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<BallotEntity> Ballots => Set<BallotEntity>();
     public DbSet<FacilityItemEntity> FacilityItems => Set<FacilityItemEntity>();
     public DbSet<MaintenanceTaskEntity> MaintenanceTasks => Set<MaintenanceTaskEntity>();
+    public DbSet<ContributionCampaignEntity> ContributionCampaigns => Set<ContributionCampaignEntity>();
+    public DbSet<ContributionEntity> Contributions => Set<ContributionEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -608,6 +610,56 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
              .OnDelete(DeleteBehavior.Restrict);
             e.HasOne(p => p.RecordedBy).WithMany()
              .HasForeignKey(p => p.RecordedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-012: đợt đóng góp tự nguyện, không sinh khoản phải thu; tạo xong không sửa, không xóa
+        modelBuilder.Entity<ContributionCampaignEntity>(e =>
+        {
+            e.ToTable("contribution_campaigns", t =>
+            {
+                t.HasCheckConstraint("ck_contribution_campaigns_dates", "\"EndDate\" >= \"StartDate\"");
+                t.HasCheckConstraint("ck_contribution_campaigns_target",
+                    "\"TargetAmount\" IS NULL OR \"TargetAmount\" > 0");
+            });
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Name).HasMaxLength(200).IsRequired();
+            e.Property(c => c.Description).HasMaxLength(1000);
+            e.Property(c => c.TargetAmount).HasPrecision(18, 2);
+            e.HasIndex(c => c.Name).IsUnique();
+            e.HasOne(c => c.CreatedBy).WithMany()
+             .HasForeignKey(c => c.CreatedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-012: từng lần hộ đóng góp, chỉ thêm, không sửa, không xóa (như lần nộp tiền)
+        modelBuilder.Entity<ContributionEntity>(e =>
+        {
+            e.ToTable("contributions", t =>
+            {
+                t.HasCheckConstraint("ck_contributions_amount", "\"Amount\" > 0");
+                t.HasCheckConstraint("ck_contributions_method", "\"Method\" IN ('TienMat','ChuyenKhoan')");
+                t.HasCheckConstraint("ck_contributions_transfer_reference",
+                    "\"Method\" <> 'ChuyenKhoan' OR \"Reference\" IS NOT NULL");
+            });
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Amount).HasPrecision(18, 2);
+            e.Property(c => c.Method).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.Reference).HasMaxLength(200);
+            e.Property(c => c.ContributorName).HasMaxLength(100);
+            e.Property(c => c.Note).HasMaxLength(500);
+            e.Property(c => c.ProofImagePath).HasMaxLength(260);
+            e.HasIndex(c => new { c.CampaignId, c.HouseholdId });
+            // Báo cáo thu chi lọc theo ngày ghi nhận
+            e.HasIndex(c => c.RecordedAt);
+            e.HasOne(c => c.Campaign).WithMany(c => c.Contributions)
+             .HasForeignKey(c => c.CampaignId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.Household).WithMany()
+             .HasForeignKey(c => c.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.RecordedBy).WithMany()
+             .HasForeignKey(c => c.RecordedById)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
