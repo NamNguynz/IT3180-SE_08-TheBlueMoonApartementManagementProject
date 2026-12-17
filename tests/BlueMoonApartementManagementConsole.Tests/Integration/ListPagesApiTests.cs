@@ -3,8 +3,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BlueMoonApartementManagementConsole.Data;
+using BlueMoonApartementManagementConsole.Models;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
+using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -237,4 +239,87 @@ public class ListPagesApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueM
             Assert.Equal(1, sized.Page);
         }
     }
+
+    [SkippableFact]
+    [Trait("TestId", "L3")]
+    public async Task ResidentExport_AddsHouseholdColumns_MasksCccd_AndSkipsMovedOutResidents()
+    {
+        SkipIfNoDatabase();
+        var admin = await AdminClientAsync();
+
+        // Tên chứa tiền tố riêng của test để lọc đúng 3 người tạo ở đây.
+        var marker = _prefix.TrimEnd('-');
+        var cccdHead = NewCccd();
+        var cccdChild = NewCccd();
+        var cccdMoved = NewCccd();
+        var dob = new DateOnly(1985, 3, 9);
+        var apartment = await CreateApartmentAsync(admin, "X", 4, 70m, ApartmentStatus.DaChoThue);
+        var household = await CreateHouseholdAsync(admin, apartment, "X",
+            Resident($"Chủ {marker}", cccdHead, dob, "Nam", "Kinh", "Không", "Hà Nội", "Hà Nội", "Công ty A"),
+            Resident($"Con {marker}", cccdChild, dob, "Nữ", "Tày", "Phật giáo", "Huế", "Huế", "Trường B")
+                with { Relationship = ResidentRelationship.Con },
+            Resident($"Đi {marker}", cccdMoved, dob, "Nam", "Kinh", "Không", "Hà Nội", "Hà Nội", "Công ty C"));
+        var head = household.Residents.Single(r => r.IdentityNumber == cccdHead);
+        var movedOut = household.Residents.Single(r => r.IdentityNumber == cccdMoved);
+
+        var change = await admin.PostAsJsonAsync($"/api/ho-gia-dinh/{household.Id}/bien-dong",
+            new RecordResidentChangeRequest
+            {
+                Type = ResidentChangeType.ChuyenDi,
+                ResidentId = movedOut.Id,
+                FromDate = DateOnly.FromDateTime(DateTime.Now),
+                Place = "TP. Hồ Chí Minh"
+            }, Json);
+        Assert.Equal(HttpStatusCode.Created, change.StatusCode);
+
+        using (var workbook = await ExportAsync(admin, $"fullName={marker}"))
+        {
+            var sheet = workbook.Worksheet("Nhan khau");
+            var rows = DataRows(sheet);
+
+            // Người đã chuyển đi không có trong file.
+            Assert.Equal(2, rows.Count);
+            Assert.DoesNotContain(rows, r => sheet.Cell(r, 4).GetString() == $"Đi {marker}");
+
+            var headRow = Assert.Single(rows, r => sheet.Cell(r, 4).GetString() == $"Chủ {marker}");
+            Assert.Equal(_prefix + "X", sheet.Cell(headRow, 2).GetString());
+            Assert.Equal(_prefix + "X", sheet.Cell(headRow, 3).GetString());
+            Assert.Equal("Là chủ hộ", sheet.Cell(headRow, 5).GetString());
+            Assert.Equal(ResidentChangeLabels.Statuses.Single(s => s.Status == head.ResidenceStatus).Label,
+                sheet.Cell(headRow, 6).GetString());
+            Assert.Equal(new string('*', cccdHead.Length - 4) + cccdHead[^4..], sheet.Cell(headRow, 14).GetString());
+
+            var childRow = Assert.Single(rows, r => sheet.Cell(r, 4).GetString() == $"Con {marker}");
+            Assert.Equal("Con", sheet.Cell(childRow, 5).GetString());
+
+            // Không ô nào chứa nguyên số CCCD.
+            foreach (var cell in sheet.CellsUsed())
+            {
+                var text = cell.GetString();
+                Assert.DoesNotContain(cccdHead, text);
+                Assert.DoesNotContain(cccdChild, text);
+                Assert.DoesNotContain(cccdMoved, text);
+            }
+        }
+
+        // Lọc Dân tộc (cột mã hóa, lọc sau khi giải mã) vẫn đúng với file xuất.
+        using (var workbook = await ExportAsync(admin, $"fullName={marker}&ethnicity=tày"))
+        {
+            var sheet = workbook.Worksheet("Nhan khau");
+            var row = Assert.Single(DataRows(sheet));
+            Assert.Equal($"Con {marker}", sheet.Cell(row, 4).GetString());
+            Assert.Equal("Tày", sheet.Cell(row, 11).GetString());
+        }
+    }
+
+    private static async Task<XLWorkbook> ExportAsync(HttpClient admin, string queryString)
+    {
+        var response = await admin.GetAsync("/api/nhan-khau/xuat?" + queryString);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return new XLWorkbook(new MemoryStream(await response.Content.ReadAsByteArrayAsync()));
+    }
+
+    /// <summary>Số dòng dữ liệu (bỏ dòng tiêu đề) của sheet xuất.</summary>
+    private static List<int> DataRows(IXLWorksheet sheet) =>
+        Enumerable.Range(2, sheet.LastRowUsed()!.RowNumber() - 1).ToList();
 }

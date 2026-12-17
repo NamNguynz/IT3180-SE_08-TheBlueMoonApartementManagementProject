@@ -57,6 +57,25 @@ public sealed record ResidentListRow(
     string? Workplace,
     string? IdentityNumber);
 
+/// <summary>
+/// Dòng của file xuất nhân khẩu (PBI-008): thêm căn hộ, hộ khẩu, quan hệ và tình trạng cư trú
+/// để biết mỗi người thuộc hộ nào. Số CCCD ở đây là số đầy đủ; service che trước khi ghi ra file.
+/// </summary>
+public sealed record ResidentExportRow(
+    string ApartmentCode,
+    string HouseholdNumber,
+    string FullName,
+    ResidentRelationship Relationship,
+    ResidenceStatus ResidenceStatus,
+    DateTimeOffset DateOfBirth,
+    string Gender,
+    string? PlaceOfBirth,
+    string? Hometown,
+    string? Ethnicity,
+    string? Religion,
+    string? Workplace,
+    string? IdentityNumber);
+
 /// <summary>Chuẩn hóa kích thước trang cho phép: 5 / 10 / 15 / 20.</summary>
 public static class ListPageSize
 {
