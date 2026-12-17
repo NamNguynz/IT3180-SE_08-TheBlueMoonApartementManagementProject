@@ -58,9 +58,25 @@ public class AuthorizationMetadataTests
     /// <summary>
     /// G6-4: BQT sửa cấu hình dịch vụ, Kế toán chỉ xem và ghi nhận phí. Controller dịch vụ gắn TaiChinh ở cấp lớp
     /// (BQT và Kế toán), nên mọi API ghi (không phải GET) phải gắn thêm QuanTriHeThong; hai policy cùng thỏa thì chỉ BQT gọi được.
-    /// Ngoại lệ là API "ghi nhận phí" Kế toán được làm, liệt kê ở đây (hiện chưa có; thêm khi làm nhập chỉ số).
+    /// Ngoại lệ là API "ghi nhận phí" Kế toán được làm, liệt kê ở đây: nhập và sửa chỉ số công tơ điện, nước.
     /// </summary>
-    private static readonly string[] AccountantWriteActions = [];
+    private static readonly string[] AccountantWriteActions =
+    [
+        $"{nameof(UtilityController)}.{nameof(UtilityController.RecordUsage)}",
+        $"{nameof(UtilityController)}.{nameof(UtilityController.UpdateUsage)}"
+    ];
+
+    [Fact]
+    [Trait("TestId", "R16")]
+    public void AccountantWriteActions_AreFinanceOnly_NotAdminOnly()
+    {
+        foreach (var name in AccountantWriteActions)
+        {
+            var method = typeof(UtilityController).GetMethod(name[(name.IndexOf('.') + 1)..])!;
+            var policies = method.GetCustomAttributes<AuthorizeAttribute>().Select(a => a.Policy).ToList();
+            Assert.DoesNotContain(AdminPolicy, policies);
+        }
+    }
 
     [Theory]
     [Trait("TestId", "R16")]

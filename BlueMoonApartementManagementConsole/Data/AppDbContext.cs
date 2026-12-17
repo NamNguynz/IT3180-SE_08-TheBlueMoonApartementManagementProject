@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<FeeTierRateEntity> FeeTierRates => Set<FeeTierRateEntity>();
     public DbSet<FeeApartmentRateEntity> FeeApartmentRates => Set<FeeApartmentRateEntity>();
     public DbSet<ServiceProviderEntity> ServiceProviders => Set<ServiceProviderEntity>();
+    public DbSet<UtilityUsageEntity> UtilityUsages => Set<UtilityUsageEntity>();
     public DbSet<BillingPeriodEntity> BillingPeriods => Set<BillingPeriodEntity>();
     public DbSet<BillingPeriodItemEntity> BillingPeriodItems => Set<BillingPeriodItemEntity>();
     public DbSet<BillingPeriodItemTypeRateEntity> BillingPeriodItemTypeRates => Set<BillingPeriodItemTypeRateEntity>();
@@ -355,6 +356,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.Property(p => p.BankAccount).HasColumnType("text").HasConversion(encrypted);
             e.Property(p => p.Unit).HasMaxLength(20).IsRequired();
             e.HasIndex(p => new { p.ServiceType, p.Name }).IsUnique();
+        });
+
+        // PBI-040: chỉ số công tơ theo tháng tiêu thụ. Mỗi (hộ, nhà cung cấp, tháng) một bản ghi.
+        modelBuilder.Entity<UtilityUsageEntity>(e =>
+        {
+            e.ToTable("utility_usages", t =>
+            {
+                t.HasCheckConstraint("ck_utility_usages_month", "\"Month\" BETWEEN 1 AND 12");
+                t.HasCheckConstraint("ck_utility_usages_reading",
+                    "\"PreviousReading\" >= 0 AND \"CurrentReading\" >= \"PreviousReading\"");
+            });
+            e.HasKey(u => u.Id);
+            e.Ignore(u => u.Consumption);
+            // Vừa khớp cột Quantity của dòng phải thu (10, 2), nên lượng dùng không bao giờ tràn
+            e.Property(u => u.PreviousReading).HasPrecision(10, 2);
+            e.Property(u => u.CurrentReading).HasPrecision(10, 2);
+            e.HasIndex(u => new { u.HouseholdId, u.ServiceProviderId, u.Year, u.Month }).IsUnique();
+            e.HasIndex(u => new { u.ServiceProviderId, u.Year, u.Month });
+            e.HasOne(u => u.Household).WithMany()
+             .HasForeignKey(u => u.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(u => u.ServiceProvider).WithMany()
+             .HasForeignKey(u => u.ServiceProviderId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(u => u.RecordedBy).WithMany()
+             .HasForeignKey(u => u.RecordedById)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<FeeTierRateEntity>(e =>

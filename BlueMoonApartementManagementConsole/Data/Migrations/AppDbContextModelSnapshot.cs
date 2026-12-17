@@ -1524,6 +1524,57 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.ToTable("user_roles", (string)null);
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.UtilityUsageEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("CurrentReading")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PreviousReading")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RecordedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ServiceProviderId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("ServiceProviderId", "Year", "Month");
+
+                    b.HasIndex("HouseholdId", "ServiceProviderId", "Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("utility_usages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_utility_usages_month", "\"Month\" BETWEEN 1 AND 12");
+
+                            t.HasCheckConstraint("ck_utility_usages_reading", "\"PreviousReading\" >= 0 AND \"CurrentReading\" >= \"PreviousReading\"");
+                        });
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.VehicleEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -2132,6 +2183,33 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.UtilityUsageEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.HouseholdEntity", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ServiceProviderEntity", "ServiceProvider")
+                        .WithMany()
+                        .HasForeignKey("ServiceProviderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Household");
+
+                    b.Navigation("RecordedBy");
+
+                    b.Navigation("ServiceProvider");
                 });
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.VehicleEntity", b =>

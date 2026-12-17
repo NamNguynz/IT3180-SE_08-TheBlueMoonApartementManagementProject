@@ -53,6 +53,8 @@ public static class AuditActionLabels
         (AuditAction.UpdateServiceProvider, "Cập nhật nhà cung cấp dịch vụ"),
         (AuditAction.SetApartmentRate, "Đặt giá riêng cho căn hộ"),
         (AuditAction.StopApartmentRate, "Ngừng giá riêng của căn hộ"),
+        (AuditAction.RecordUtilityUsage, "Ghi nhận chỉ số điện nước"),
+        (AuditAction.UpdateUtilityUsage, "Sửa chỉ số điện nước"),
         (AuditAction.ExportReport, "Xuất báo cáo")
     ];
 }
