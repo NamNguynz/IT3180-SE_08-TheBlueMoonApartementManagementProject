@@ -18,9 +18,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<FeeItemEntity> FeeItems => Set<FeeItemEntity>();
     public DbSet<FeeRateEntity> FeeRates => Set<FeeRateEntity>();
     public DbSet<FeeTypeRateEntity> FeeTypeRates => Set<FeeTypeRateEntity>();
+    public DbSet<FeeTierRateEntity> FeeTierRates => Set<FeeTierRateEntity>();
+    public DbSet<FeeApartmentRateEntity> FeeApartmentRates => Set<FeeApartmentRateEntity>();
+    public DbSet<ServiceProviderEntity> ServiceProviders => Set<ServiceProviderEntity>();
     public DbSet<BillingPeriodEntity> BillingPeriods => Set<BillingPeriodEntity>();
     public DbSet<BillingPeriodItemEntity> BillingPeriodItems => Set<BillingPeriodItemEntity>();
     public DbSet<BillingPeriodItemTypeRateEntity> BillingPeriodItemTypeRates => Set<BillingPeriodItemTypeRateEntity>();
+    public DbSet<BillingPeriodItemTierEntity> BillingPeriodItemTiers => Set<BillingPeriodItemTierEntity>();
     public DbSet<ReceivableEntity> Receivables => Set<ReceivableEntity>();
     public DbSet<PaymentEntity> Payments => Set<PaymentEntity>();
     public DbSet<DebtReminderEntity> DebtReminders => Set<DebtReminderEntity>();
@@ -288,16 +292,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
         {
             e.ToTable("fee_items", t =>
             {
-                t.HasCheckConstraint("ck_fee_items_fee_type", "\"FeeType\" IN ('BatBuoc','TuNguyen','BaoTriRieng')");
+                t.HasCheckConstraint("ck_fee_items_fee_type", "\"FeeType\" IN ('BatBuoc','TuNguyen','BaoTriRieng','ThuHo')");
                 t.HasCheckConstraint("ck_fee_items_fee_scope", "\"FeeScope\" IN ('Chung','ChiDinh')");
                 t.HasCheckConstraint("ck_fee_items_fee_cycle", "\"FeeCycle\" IN ('MotLan','Thang','Nam')");
-                t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh','PhuongTien')");
+                t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh','PhuongTien','ChiSo')");
                 // IS NOT DISTINCT FROM: dòng có CalculationBasis NULL cũng không được gắn loại xe
                 t.HasCheckConstraint("ck_fee_items_vehicle_type",
                     "(\"CalculationBasis\" IS NOT DISTINCT FROM 'PhuongTien') = (\"VehicleTypeId\" IS NOT NULL)");
                 t.HasCheckConstraint("ck_fee_items_vehicle_fee",
                     "\"VehicleTypeId\" IS NULL OR (\"FeeType\" = 'BatBuoc' AND \"FeeScope\" = 'Chung' AND \"FeeCycle\" = 'Thang' AND \"RateMode\" = 'Chung')");
-                t.HasCheckConstraint("ck_fee_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai')");
+                t.HasCheckConstraint("ck_fee_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai','BacThang')");
+                // Khoản thu hộ (PBI-040): gắn đúng một nhà cung cấp, toàn chung cư, hàng tháng, tính theo chỉ số hoặc theo hộ
+                t.HasCheckConstraint("ck_fee_items_service_provider",
+                    "(\"FeeType\" = 'ThuHo') = (\"ServiceProviderId\" IS NOT NULL)");
+                t.HasCheckConstraint("ck_fee_items_utility_fee",
+                    "\"FeeType\" <> 'ThuHo' OR (\"FeeScope\" = 'Chung' AND \"FeeCycle\" = 'Thang' " +
+                    "AND \"CalculationBasis\" IS NOT NULL AND \"CalculationBasis\" IN ('ChiSo','Ho'))");
+                t.HasCheckConstraint("ck_fee_items_meter_basis",
+                    "\"CalculationBasis\" IS DISTINCT FROM 'ChiSo' OR \"FeeType\" = 'ThuHo'");
+                t.HasCheckConstraint("ck_fee_items_tier_mode",
+                    "\"RateMode\" <> 'BacThang' OR \"CalculationBasis\" IS NOT DISTINCT FROM 'ChiSo'");
+                t.HasCheckConstraint("ck_fee_items_type_mode",
+                    "\"RateMode\" <> 'TheoLoai' OR \"CalculationBasis\" IS NOT DISTINCT FROM 'DienTich' OR \"FeeType\" = 'ThuHo'");
             });
             e.HasKey(f => f.Id);
             e.Property(f => f.Code).HasMaxLength(30).IsRequired();
@@ -319,6 +335,67 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.HasIndex(f => f.VehicleTypeId).IsUnique().HasFilter("\"VehicleTypeId\" IS NOT NULL");
             e.HasOne(f => f.VehicleType).WithMany()
              .HasForeignKey(f => f.VehicleTypeId)
+             .OnDelete(DeleteBehavior.Restrict);
+            // Mỗi nhà cung cấp một khoản thu hộ
+            e.HasIndex(f => f.ServiceProviderId).IsUnique().HasFilter("\"ServiceProviderId\" IS NOT NULL");
+            e.HasOne(f => f.ServiceProvider).WithMany()
+             .HasForeignKey(f => f.ServiceProviderId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-040: nhà cung cấp điện, nước, internet. Số tài khoản lưu bản mã (G6-7), không có cột băm.
+        modelBuilder.Entity<ServiceProviderEntity>(e =>
+        {
+            e.ToTable("service_providers", t =>
+                t.HasCheckConstraint("ck_service_providers_type", "\"ServiceType\" IN ('Dien','Nuoc','Internet')"));
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Name).HasMaxLength(100).IsRequired();
+            e.Property(p => p.ServiceType).HasConversion<string>().HasMaxLength(20);
+            e.Property(p => p.Phone).HasMaxLength(20);
+            e.Property(p => p.BankAccount).HasColumnType("text").HasConversion(encrypted);
+            e.Property(p => p.Unit).HasMaxLength(20).IsRequired();
+            e.HasIndex(p => new { p.ServiceType, p.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<FeeTierRateEntity>(e =>
+        {
+            e.ToTable("fee_tier_rates", t =>
+            {
+                t.HasCheckConstraint("ck_fee_tier_rates_rate", "\"Rate\" >= 0");
+                t.HasCheckConstraint("ck_fee_tier_rates_range",
+                    "\"FromQty\" >= 0 AND (\"ToQty\" IS NULL OR \"ToQty\" > \"FromQty\")");
+                t.HasCheckConstraint("ck_fee_tier_rates_period", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" > \"EffectiveFrom\"");
+            });
+            e.HasKey(r => r.Id);
+            e.Property(r => r.FromQty).HasPrecision(18, 2);
+            e.Property(r => r.ToQty).HasPrecision(18, 2);
+            e.Property(r => r.Rate).HasPrecision(18, 2);
+            e.Property(r => r.EffectiveFrom).HasColumnType("date").IsRequired();
+            e.Property(r => r.EffectiveTo).HasColumnType("date");
+            // Một bảng bậc là các dòng cùng ngày hiệu lực, mỗi bậc bắt đầu ở một mức khác nhau
+            e.HasIndex(r => new { r.FeeItemId, r.EffectiveFrom, r.FromQty }).IsUnique();
+            e.HasOne(r => r.FeeItem).WithMany(f => f.TierRates)
+             .HasForeignKey(r => r.FeeItemId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FeeApartmentRateEntity>(e =>
+        {
+            e.ToTable("fee_apartment_rates", t =>
+            {
+                t.HasCheckConstraint("ck_fee_apartment_rates_rate", "\"Rate\" >= 0");
+                t.HasCheckConstraint("ck_fee_apartment_rates_period", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" > \"EffectiveFrom\"");
+            });
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Rate).HasPrecision(18, 2);
+            e.Property(r => r.EffectiveFrom).HasColumnType("date").IsRequired();
+            e.Property(r => r.EffectiveTo).HasColumnType("date");
+            e.HasIndex(r => new { r.FeeItemId, r.ApartmentId, r.EffectiveFrom }).IsUnique();
+            e.HasOne(r => r.FeeItem).WithMany(f => f.ApartmentRates)
+             .HasForeignKey(r => r.FeeItemId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(r => r.Apartment).WithMany()
+             .HasForeignKey(r => r.ApartmentId)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -386,7 +463,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.ToTable("billing_period_items", t =>
             {
                 t.HasCheckConstraint("ck_billing_period_items_rate", "\"Rate\" >= 0");
-                t.HasCheckConstraint("ck_billing_period_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai')");
+                t.HasCheckConstraint("ck_billing_period_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai','BacThang')");
             });
             e.HasKey(i => i.Id);
             e.Property(i => i.RateMode).HasConversion<string>().HasMaxLength(20).IsRequired();
@@ -402,6 +479,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             // Chế độ TheoLoai không có một dòng đơn giá chung để trỏ tới
             e.HasOne(i => i.FeeRate).WithMany()
              .HasForeignKey(i => i.FeeRateId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BillingPeriodItemTierEntity>(e =>
+        {
+            e.ToTable("billing_period_item_tiers", t =>
+            {
+                t.HasCheckConstraint("ck_billing_period_item_tiers_rate", "\"Rate\" >= 0");
+                t.HasCheckConstraint("ck_billing_period_item_tiers_range",
+                    "\"FromQty\" >= 0 AND (\"ToQty\" IS NULL OR \"ToQty\" > \"FromQty\")");
+            });
+            e.HasKey(t => t.Id);
+            e.Property(t => t.FromQty).HasPrecision(18, 2);
+            e.Property(t => t.ToQty).HasPrecision(18, 2);
+            e.Property(t => t.Rate).HasPrecision(18, 2);
+            e.HasIndex(t => new { t.BillingPeriodItemId, t.FromQty }).IsUnique();
+            e.HasOne(t => t.BillingPeriodItem).WithMany(i => i.Tiers)
+             .HasForeignKey(t => t.BillingPeriodItemId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.FeeTierRate).WithMany()
+             .HasForeignKey(t => t.FeeTierRateId)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -433,8 +531,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
                 t.HasCheckConstraint("ck_receivables_quantity", "\"Quantity\" > 0");
                 t.HasCheckConstraint("ck_receivables_rate", "\"Rate\" >= 0");
                 t.HasCheckConstraint("ck_receivables_amount", "\"Amount\" >= 0");
+                t.HasCheckConstraint("ck_receivables_rate_source", "\"RateSource\" IN ('Chung','TheoLoai','BacThang','GiaRieng')");
             });
             e.HasKey(r => r.Id);
+            e.Property(r => r.RateSource).HasConversion<string>().HasMaxLength(20).IsRequired();
             e.Property(r => r.Quantity).HasPrecision(10, 2);
             e.Property(r => r.Rate).HasPrecision(18, 2);
             e.Property(r => r.Amount).HasPrecision(18, 2);

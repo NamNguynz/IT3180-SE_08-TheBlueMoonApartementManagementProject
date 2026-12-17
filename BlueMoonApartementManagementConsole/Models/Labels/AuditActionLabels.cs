@@ -49,6 +49,10 @@ public static class AuditActionLabels
         (AuditAction.CreateVehicle, "Đăng ký phương tiện"),
         (AuditAction.UpdateVehicle, "Cập nhật phương tiện"),
         (AuditAction.StopVehicle, "Ngừng gửi xe"),
+        (AuditAction.CreateServiceProvider, "Thêm nhà cung cấp dịch vụ"),
+        (AuditAction.UpdateServiceProvider, "Cập nhật nhà cung cấp dịch vụ"),
+        (AuditAction.SetApartmentRate, "Đặt giá riêng cho căn hộ"),
+        (AuditAction.StopApartmentRate, "Ngừng giá riêng của căn hộ"),
         (AuditAction.ExportReport, "Xuất báo cáo")
     ];
 }

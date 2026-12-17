@@ -326,7 +326,48 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_billing_period_items_rate", "\"Rate\" >= 0");
 
-                            t.HasCheckConstraint("ck_billing_period_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai')");
+                            t.HasCheckConstraint("ck_billing_period_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai','BacThang')");
+                        });
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodItemTierEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BillingPeriodItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FeeTierRateId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("FromQty")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("ToQty")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeeTierRateId");
+
+                    b.HasIndex("BillingPeriodItemId", "FromQty")
+                        .IsUnique();
+
+                    b.ToTable("billing_period_item_tiers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_billing_period_item_tiers_range", "\"FromQty\" >= 0 AND (\"ToQty\" IS NULL OR \"ToQty\" > \"FromQty\")");
+
+                            t.HasCheckConstraint("ck_billing_period_item_tiers_rate", "\"Rate\" >= 0");
                         });
                 });
 
@@ -539,6 +580,45 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.ToTable("facility_items", (string)null);
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeApartmentRateEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApartmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FeeItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApartmentId");
+
+                    b.HasIndex("FeeItemId", "ApartmentId", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("fee_apartment_rates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_fee_apartment_rates_period", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" > \"EffectiveFrom\"");
+
+                            t.HasCheckConstraint("ck_fee_apartment_rates_rate", "\"Rate\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeItemEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -597,6 +677,9 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("ServiceProviderId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Unit")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -611,21 +694,35 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
 
                     b.HasIndex("CreatedById");
 
+                    b.HasIndex("ServiceProviderId")
+                        .IsUnique()
+                        .HasFilter("\"ServiceProviderId\" IS NOT NULL");
+
                     b.HasIndex("VehicleTypeId")
                         .IsUnique()
                         .HasFilter("\"VehicleTypeId\" IS NOT NULL");
 
                     b.ToTable("fee_items", null, t =>
                         {
-                            t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh','PhuongTien')");
+                            t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh','PhuongTien','ChiSo')");
 
                             t.HasCheckConstraint("ck_fee_items_fee_cycle", "\"FeeCycle\" IN ('MotLan','Thang','Nam')");
 
                             t.HasCheckConstraint("ck_fee_items_fee_scope", "\"FeeScope\" IN ('Chung','ChiDinh')");
 
-                            t.HasCheckConstraint("ck_fee_items_fee_type", "\"FeeType\" IN ('BatBuoc','TuNguyen','BaoTriRieng')");
+                            t.HasCheckConstraint("ck_fee_items_fee_type", "\"FeeType\" IN ('BatBuoc','TuNguyen','BaoTriRieng','ThuHo')");
 
-                            t.HasCheckConstraint("ck_fee_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai')");
+                            t.HasCheckConstraint("ck_fee_items_meter_basis", "\"CalculationBasis\" IS DISTINCT FROM 'ChiSo' OR \"FeeType\" = 'ThuHo'");
+
+                            t.HasCheckConstraint("ck_fee_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai','BacThang')");
+
+                            t.HasCheckConstraint("ck_fee_items_service_provider", "(\"FeeType\" = 'ThuHo') = (\"ServiceProviderId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_fee_items_tier_mode", "\"RateMode\" <> 'BacThang' OR \"CalculationBasis\" IS NOT DISTINCT FROM 'ChiSo'");
+
+                            t.HasCheckConstraint("ck_fee_items_type_mode", "\"RateMode\" <> 'TheoLoai' OR \"CalculationBasis\" IS NOT DISTINCT FROM 'DienTich' OR \"FeeType\" = 'ThuHo'");
+
+                            t.HasCheckConstraint("ck_fee_items_utility_fee", "\"FeeType\" <> 'ThuHo' OR (\"FeeScope\" = 'Chung' AND \"FeeCycle\" = 'Thang' AND \"CalculationBasis\" IS NOT NULL AND \"CalculationBasis\" IN ('ChiSo','Ho'))");
 
                             t.HasCheckConstraint("ck_fee_items_vehicle_fee", "\"VehicleTypeId\" IS NULL OR (\"FeeType\" = 'BatBuoc' AND \"FeeScope\" = 'Chung' AND \"FeeCycle\" = 'Thang' AND \"RateMode\" = 'Chung')");
 
@@ -664,6 +761,50 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                             t.HasCheckConstraint("ck_fee_rates_period", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" > \"EffectiveFrom\"");
 
                             t.HasCheckConstraint("ck_fee_rates_rate", "\"Rate\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeTierRateEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FeeItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("FromQty")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("ToQty")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeeItemId", "EffectiveFrom", "FromQty")
+                        .IsUnique();
+
+                    b.ToTable("fee_tier_rates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_fee_tier_rates_period", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" > \"EffectiveFrom\"");
+
+                            t.HasCheckConstraint("ck_fee_tier_rates_range", "\"FromQty\" >= 0 AND (\"ToQty\" IS NULL OR \"ToQty\" > \"FromQty\")");
+
+                            t.HasCheckConstraint("ck_fee_tier_rates_rate", "\"Rate\" >= 0");
                         });
                 });
 
@@ -1036,6 +1177,11 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("RateSource")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("HouseholdId");
@@ -1050,6 +1196,8 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                             t.HasCheckConstraint("ck_receivables_quantity", "\"Quantity\" > 0");
 
                             t.HasCheckConstraint("ck_receivables_rate", "\"Rate\" >= 0");
+
+                            t.HasCheckConstraint("ck_receivables_rate_source", "\"RateSource\" IN ('Chung','TheoLoai','BacThang','GiaRieng')");
                         });
                 });
 
@@ -1294,6 +1442,53 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                             t.HasCheckConstraint("ck_residents_relationship", "\"Relationship\" IN ('ChuHo','VoChong','Con','ChaMe','AnhChiEm','OngBa','Chau','Khac')");
 
                             t.HasCheckConstraint("ck_residents_residence_status", "\"ResidenceStatus\" IN ('ThuongTru','TamTru','TamVang','DaChuyenDi')");
+                        });
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ServiceProviderEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BankAccount")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ServiceType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceType", "Name")
+                        .IsUnique();
+
+                    b.ToTable("service_providers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_service_providers_type", "\"ServiceType\" IN ('Dien','Nuoc','Internet')");
                         });
                 });
 
@@ -1568,6 +1763,25 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Navigation("FeeRate");
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodItemTierEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodItemEntity", "BillingPeriodItem")
+                        .WithMany("Tiers")
+                        .HasForeignKey("BillingPeriodItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.FeeTierRateEntity", "FeeTierRate")
+                        .WithMany()
+                        .HasForeignKey("FeeTierRateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BillingPeriodItem");
+
+                    b.Navigation("FeeTierRate");
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodItemTypeRateEntity", b =>
                 {
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodItemEntity", "BillingPeriodItem")
@@ -1633,6 +1847,25 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Navigation("RemindedBy");
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeApartmentRateEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ApartmentEntity", "Apartment")
+                        .WithMany()
+                        .HasForeignKey("ApartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.FeeItemEntity", "FeeItem")
+                        .WithMany("ApartmentRates")
+                        .HasForeignKey("FeeItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Apartment");
+
+                    b.Navigation("FeeItem");
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeItemEntity", b =>
                 {
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", null)
@@ -1641,10 +1874,17 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ServiceProviderEntity", "ServiceProvider")
+                        .WithMany()
+                        .HasForeignKey("ServiceProviderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.VehicleTypeEntity", "VehicleType")
                         .WithMany()
                         .HasForeignKey("VehicleTypeId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ServiceProvider");
 
                     b.Navigation("VehicleType");
                 });
@@ -1653,6 +1893,17 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                 {
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.FeeItemEntity", "FeeItem")
                         .WithMany("Rates")
+                        .HasForeignKey("FeeItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FeeItem");
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeTierRateEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.FeeItemEntity", "FeeItem")
+                        .WithMany("TierRates")
                         .HasForeignKey("FeeItemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -1950,6 +2201,8 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                 {
                     b.Navigation("Receivables");
 
+                    b.Navigation("Tiers");
+
                     b.Navigation("TypeRates");
                 });
 
@@ -1965,7 +2218,11 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeItemEntity", b =>
                 {
+                    b.Navigation("ApartmentRates");
+
                     b.Navigation("Rates");
+
+                    b.Navigation("TierRates");
 
                     b.Navigation("TypeRates");
                 });

@@ -40,5 +40,9 @@ namespace BlueMoonApartementManagementConsole.Models.Enums;
         CreateVehicle,
         UpdateVehicle,
         StopVehicle,
+        CreateServiceProvider,
+        UpdateServiceProvider,
+        SetApartmentRate,
+        StopApartmentRate,
         ExportReport
     }
