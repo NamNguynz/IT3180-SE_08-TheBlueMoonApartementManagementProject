@@ -25,6 +25,7 @@ public sealed class DashboardRepository(AppDbContext db) : IDashboardRepository
 
     public Task<List<BillingPeriodSummary>> GetBillingPeriodsAsync(CancellationToken ct = default) =>
         db.BillingPeriods.AsNoTracking()
+            .Where(p => p.Kind == BillingPeriodKind.PhiChungCu) // thu hộ không phải doanh thu (G6-8) nên không lên trang chủ
             .Select(p => new BillingPeriodSummary(p.Id, p.Year, p.Month))
             .ToListAsync(ct);
 

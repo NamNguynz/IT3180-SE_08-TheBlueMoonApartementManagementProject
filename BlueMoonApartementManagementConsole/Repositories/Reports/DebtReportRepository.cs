@@ -1,5 +1,6 @@
 using System.Data;
 using BlueMoonApartementManagementConsole.Data;
+using BlueMoonApartementManagementConsole.Models;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -177,11 +178,11 @@ public sealed class DebtReportRepository(AppDbContext db) : IDebtReportRepositor
 
     public async Task<string?> GetPeriodLabelAsync(int periodId, CancellationToken ct = default)
     {
-        var label = await db.BillingPeriods
+        var period = await db.BillingPeriods
             .AsNoTracking()
             .Where(p => p.Id == periodId)
-            .Select(p => $"tháng {p.Month:00}/{p.Year}")
+            .Select(p => new { p.Kind, p.Year, p.Month })
             .FirstOrDefaultAsync(ct);
-        return label;
+        return period is null ? null : BillingPeriodLabels.MonthPhrase(period.Kind, period.Year, period.Month);
     }
 }

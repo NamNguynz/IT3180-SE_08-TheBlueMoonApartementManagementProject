@@ -6,7 +6,7 @@ namespace BlueMoonApartementManagementConsole.Repositories;
 
 /// <summary>Số phải thu của một hộ trong một kỳ (tổng các dòng phải thu của bảng kê), kèm thông tin kỳ và hộ.</summary>
 public sealed record DebtDueRow(
-    int BillingPeriodId, int Year, int Month, DateOnly DueDate,
+    int BillingPeriodId, int Year, int Month, BillingPeriodKind Kind, DateOnly DueDate,
     int HouseholdId, string HouseholdNumber, string ApartmentCode, string Building, decimal AmountDue);
 
 public sealed record DebtPaidRow(int BillingPeriodId, int HouseholdId, decimal AmountPaid);
@@ -28,13 +28,14 @@ public sealed class DebtRepository(AppDbContext db) : IDebtRepository
                 r.BillingPeriodItem.BillingPeriodId,
                 r.BillingPeriodItem.BillingPeriod.Year,
                 r.BillingPeriodItem.BillingPeriod.Month,
+                r.BillingPeriodItem.BillingPeriod.Kind,
                 r.BillingPeriodItem.BillingPeriod.DueDate,
                 r.HouseholdId,
                 r.Household.HouseholdNumber,
                 r.Household.Apartment.Code,
                 Building = r.Household.Apartment.Building.Name
             })
-            .Select(g => new DebtDueRow(g.Key.BillingPeriodId, g.Key.Year, g.Key.Month, g.Key.DueDate,
+            .Select(g => new DebtDueRow(g.Key.BillingPeriodId, g.Key.Year, g.Key.Month, g.Key.Kind, g.Key.DueDate,
                 g.Key.HouseholdId, g.Key.HouseholdNumber, g.Key.Code, g.Key.Building, g.Sum(r => r.Amount)))
             .ToListAsync(ct);
 

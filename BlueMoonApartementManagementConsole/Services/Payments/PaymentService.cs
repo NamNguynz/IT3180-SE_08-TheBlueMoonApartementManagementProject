@@ -47,7 +47,7 @@ public sealed class PaymentService(
             .ThenBy(h => h.ApartmentCode)
             .ToList();
 
-        return new PeriodCollectionResponse(period.Id, period.Year, period.Month, period.DueDate,
+        return new PeriodCollectionResponse(period.Id, period.Year, period.Month, period.Kind, period.DueDate,
             households.Sum(h => h.AmountDue), households.Sum(h => h.AmountPaid), households.Sum(h => h.Remaining),
             households);
     }
@@ -68,7 +68,7 @@ public sealed class PaymentService(
             .ToList();
         var payments = (await repo.GetPaymentsAsync(periodId, householdId, ct)).Select(Map).ToList();
 
-        return new HouseholdPaymentDetailResponse(period.Id, period.Year, period.Month, period.DueDate,
+        return new HouseholdPaymentDetailResponse(period.Id, period.Year, period.Month, period.Kind, period.DueDate,
             row.HouseholdId, row.HouseholdNumber, row.ApartmentCode, row.Building, lines,
             row.AmountDue, row.AmountPaid, row.Remaining, row.Status, payments);
     }
@@ -88,12 +88,12 @@ public sealed class PaymentService(
 
         var due = (await repo.GetDuesAsync(period.Id, request.HouseholdId, ct)).SingleOrDefault();
         if (due is null)
-            return Invalid($"Hộ này không có khoản phải thu trong kỳ thu tháng {period.Month:00}/{period.Year}.");
+            return Invalid($"Hộ này không có khoản phải thu trong {BillingPeriodLabels.Phrase(period.Kind, period.Year, period.Month)}.");
 
         var paid = (await repo.GetPaidAsync(period.Id, request.HouseholdId, ct)).SingleOrDefault()?.AmountPaid ?? 0;
         var remaining = due.AmountDue - paid;
         if (remaining <= 0)
-            return Invalid($"Hộ {due.HouseholdNumber} đã nộp đủ kỳ thu tháng {period.Month:00}/{period.Year}.");
+            return Invalid($"Hộ {due.HouseholdNumber} đã nộp đủ {BillingPeriodLabels.Phrase(period.Kind, period.Year, period.Month)}.");
         if (request.Amount > remaining)
             return Invalid($"Số tiền nộp vượt số còn thiếu ({Money(remaining)} đ). Không nhận nộp thừa.");
 
@@ -133,7 +133,7 @@ public sealed class PaymentService(
         }
 
         await audit.LogAsync(AuditAction.RecordPayment, actorName, actorId, payment.Id.ToString(),
-            $"Biên nhận {ReceiptNumber(payment.Id)}: hộ {due.HouseholdNumber}, kỳ thu tháng {period.Month:00}/{period.Year}, " +
+            $"Biên nhận {ReceiptNumber(payment.Id)}: hộ {due.HouseholdNumber}, {BillingPeriodLabels.Phrase(period.Kind, period.Year, period.Month)}, " +
             $"{Money(payment.Amount)} đ ({PaymentLabels.Label(payment.Method)}), còn thiếu {Money(remaining - payment.Amount)} đ",
             ct);
 
