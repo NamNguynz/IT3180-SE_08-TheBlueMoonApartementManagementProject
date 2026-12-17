@@ -100,6 +100,32 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
     }
 
     [SkippableFact]
+    [Trait("PBI", "PBI-040")]
+    public async Task UtilitiesPage_ShowsEditControlsOnlyToBqt_AccountantSeesTablesAndPriceLookup()
+    {
+        SkipIfNoDatabase();
+        var roles = await ServicesTestSupport.SeedRolesAsync(Accounts, "pages");
+        // Phần chỉ BQT có (AuthorizeView QuanTriHeThong); JS dựa vào việc có các id này để cho chỉnh sửa
+        string[] adminOnly = ["utProviderForm", "utFeeCreateOpen", "utFeeChangeOpen", "utFeeForm", "utOwnRateForm", "utOwnStopForm"];
+        string[] forEveryone = ["utProviderRows", "utFeeProvider", "utFeePrices", "utHistoryRows", "utOwnRateRows", "utLookupForm", "utLookupResult"];
+
+        var bqt = (await UiFlow.GetAsync(await LoginAsync(roles.Bqt.Username, UserRole.BQT), "/dich-vu/dien-nuoc")).Html;
+        var accountant = (await UiFlow.GetAsync(await LoginAsync(roles.Accountant.Username, UserRole.KE_TOAN), "/dich-vu/dien-nuoc")).Html;
+
+        foreach (var id in forEveryone)
+        {
+            Assert.Contains($"id=\"{id}\"", bqt);
+            Assert.Contains($"id=\"{id}\"", accountant);
+        }
+        foreach (var id in adminOnly)
+        {
+            Assert.Contains($"id=\"{id}\"", bqt);
+            Assert.DoesNotContain($"id=\"{id}\"", accountant);
+        }
+        Assert.Contains("css/utilities.css", accountant);
+    }
+
+    [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task ParkingPage_ShowsEditControlsOnlyToBqt_AccountantSeesTheGridReadOnly()
     {
