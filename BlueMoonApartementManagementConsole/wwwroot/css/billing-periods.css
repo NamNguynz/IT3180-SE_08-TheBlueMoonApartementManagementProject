@@ -259,3 +259,35 @@
 .bp-bill-table .bp-total {
     font-weight: 700;
 }
+
+/* Loại kỳ thu hộ: câu giải thích tháng chỉ số và khung hộ chờ chỉ số ở bảng kê */
+.bp-kind-hint {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+}
+
+.bp-pending {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    justify-items: start;
+}
+
+.bp-pending p {
+    margin: 0;
+}
+
+.bp-pending-row {
+    margin: 0;
+    font-size: 14px;
+}
+
+.bp-pending [data-action="supplement"]:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
