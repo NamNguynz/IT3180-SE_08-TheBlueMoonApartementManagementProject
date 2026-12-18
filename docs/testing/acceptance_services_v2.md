@@ -196,11 +196,11 @@ Dùng tài khoản `admin` ở vai trò BQT và tài khoản Kế toán đã đ�
 
 ### V11. Nhật ký thao tác ghi và bảo vệ dữ liệu (AC-017, NFR-009)
 
-> **Tự động** (`Acceptance=V11`, 8 test). Xem `ParkingApiTests.EveryWrite_IsAudited_WithoutPlateOrCiphertext`, `UtilityProviderApiTests.CreateAndUpdate_StoreTheBankAccountEncrypted_AndNeverLogItOrThePhone` và `UtilityUsageApiTests.FirstReadingNeedsThePreviousOne_ThenTheNextMonthTakesItFromHistory_AndAudits`.
+> **Tự động** (`Acceptance=V11`, 8 test). Xem `ParkingApiTests.EveryWrite_IsAudited_WithoutPlateOrCiphertext`, `UtilityProviderApiTests.CreateAndUpdate_StoreTheBankAccountEncrypted_AndNeverLogItOrThePhone`, `UtilityUsageApiTests.FirstReadingNeedsThePreviousOne_ThenTheNextMonthTakesItFromHistory_AndAudits` và `UtilityUsageApiTests.OnlyTheLatestReadingOfAHouseholdCanBeEdited_AndEveryEditIsLogged`.
 
 | # | Bước | Kết quả mong đợi |
 |---|---|---|
-| 1 | Tạo bãi, đăng ký xe có biển, lưu nhà cung cấp có số tài khoản, nhập hoặc sửa chỉ số rồi lập kỳ thu hộ. Xem nhật ký tương ứng. | Có bản ghi đúng người thao tác, hành động và đối tượng. Chi tiết không chứa biển số, số tài khoản hoặc giá trị chỉ số. |
+| 1 | Tạo bãi, đăng ký xe có biển, lưu nhà cung cấp có số tài khoản. Nhập chỉ số theo lô, sửa một chỉ số trước khi lập kỳ thu hộ rồi xem nhật ký của từng thao tác. | Đúng người thao tác, hành động và đối tượng. Không ghi biển số hoặc số tài khoản. Khi nhập theo lô, nhật ký ghi nhà cung cấp, tháng và số hộ, không ghi giá trị chỉ số. Khi sửa, nhật ký ghi mã căn, tháng và giá trị trước và sau khi sửa để đối soát. |
 | 2 | Thử thao tác gửi xe bị từ chối rồi kiểm tra nhật ký. | Không có bản ghi thành công cho thao tác đã bị từ chối. |
 
 | Kết quả thực tế | Pass/Fail | Ghi chú |
@@ -213,7 +213,7 @@ Dùng tài khoản `admin` ở vai trò BQT và tài khoản Kế toán đã đ�
 
 | # | Bước | Kết quả mong đợi |
 |---|---|---|
-| 1 | BQT vào **Dịch vụ khác → Gửi xe → Bãi và chỗ đỗ**. Tạo `V1`, tô một ô lối đi, gán hai ô cho A và một ô cho B. Mở **Phương tiện**, đăng ký đúng xe và ô ở mục 3. | Lưới thể hiện được lối đi và trạng thái từng ô. Sau khi đăng ký, mỗi xe gắn đúng hộ, chỗ đỗ và biển số. |
+| 1 | BQT vào **Dịch vụ khác → Gửi xe → Bãi và chỗ đỗ**. Tạo bãi `V1` có 2 hàng × 2 cột. Chọn **Tô chỗ gửi xe**, tô ba ô, để một ô trống rồi bấm **Lưu**. Chọn **Gán hộ**, gán hai ô cho A và một ô cho B. Mở **Phương tiện** và đăng ký xe theo mục 3. | Lưới có ba chỗ đã gán và một ô trống. Mỗi xe gắn đúng hộ, chỗ đỗ và biển số. |
 | 2 | BQT mở **Phí gửi xe** để kiểm hai giá có sẵn. Vào **Điện nước**, tạo ba nhà cung cấp trong tab **Nhà cung cấp** và đặt giá ở tab **Đơn giá** theo mục 3. Đặt giá riêng internet của A. | Xem hoặc tra lại được đúng giá cho mỗi loại xe, loại căn, bậc điện và căn A. |
 | 3 | Kế toán vào **Điện nước → Chỉ số**. Chọn tháng N và từng nhà cung cấp điện, nước. Thử một dòng mới nhỏ hơn cũ, sửa lại, rồi qua bước xem lại và lưu. Chừa chỉ số điện C để nhập sau. | Dòng sai báo lỗi. Dữ liệu hợp lệ lưu được và hiển thị lại đúng hộ, đúng tháng. |
 | 4 | Kế toán vào **Kỳ thu**. Lập **Phí chung cư** tháng M chỉ với hai khoản gửi xe. Lập tiếp **Thu hộ** tháng M với ba khoản điện, nước, internet. Bỏ chọn B ở hộp thoại chọn hộ internet rồi xác nhận. | Bảng kê phí chung cư có A 140.000 đ và B 1.200.000 đ tiền xe. Bảng kê thu hộ có A 585.000 đ và B 280.000 đ. B không có dòng internet. C ở danh sách chờ chỉ số điện. |
