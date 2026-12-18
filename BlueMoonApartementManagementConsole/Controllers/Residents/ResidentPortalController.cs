@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BlueMoonApartementManagementConsole.Infrastructure.Features;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +11,7 @@ namespace BlueMoonApartementManagementConsole.Controllers;
 [ApiController]
 [Route("api/cu-dan")]
 [Authorize(Policy = "CuDan")]
-public sealed class ResidentPortalController(IResidentPortalService portal) : ControllerBase
+public sealed class ResidentPortalController(IResidentPortalService portal, IResidentServicesService services) : ControllerBase
 {
     private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private string ActorName => User.Identity?.Name ?? "unknown";
@@ -37,6 +38,17 @@ public sealed class ResidentPortalController(IResidentPortalService portal) : Co
     [HttpGet("yeu-cau")]
     public async Task<ActionResult<IReadOnlyList<ResidentClaimResponse>>> GetMyClaims(CancellationToken ct) =>
         Ok(await portal.GetMyClaimsAsync(UserId, ct));
+
+    /// <summary>Dịch vụ của hộ mình (G6-5). Không nhận mã hộ: mọi tham số truy vấn khác đều bị bỏ qua.</summary>
+    [HttpGet("dich-vu")]
+    [ServicesV2Gate]
+    public async Task<IActionResult> GetMyServices(CancellationToken ct)
+    {
+        var result = await services.GetMyServicesAsync(UserId, ct);
+        return result is null
+            ? NotFound(new ApiError("NOT_FOUND", "Tài khoản chưa được liên kết với hộ gia đình nào."))
+            : Ok(result);
+    }
 
     [HttpGet("khoan-can-dong")]
     public async Task<ActionResult<IReadOnlyList<ResidentDueResponse>>> GetMyDues(CancellationToken ct) =>
