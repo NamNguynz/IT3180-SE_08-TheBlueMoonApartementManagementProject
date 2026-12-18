@@ -1,0 +1,131 @@
+@page "/doi-soat"
+@attribute [Authorize(Policy = "TaiChinh")]
+@layout DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using BlueMoonApartementManagementConsole.Models
+
+<PageTitle>Đối soát chuyển khoản - Bluemoon</PageTitle>
+
+@* Dùng chung khung hộp thoại, bảng với trang Ghi nhận thu tiền (class .payments, .pm-*) *@
+<HeadContent>
+    <link rel="stylesheet" href="css/payments.css?v=4" />
+</HeadContent>
+
+@* PBI-020: xử lý ở wwwroot/js/reconciliation.js, gọi api/doi-soat. Quy tắc nằm ở ReconciliationService. *@
+<section id="reconciliation" class="page payments reconciliation">
+    <div class="page-head">
+        <h1>Đối soát chuyển khoản</h1>
+        <p class="muted">
+            Giao dịch ngân hàng có mã thanh toán đúng và đúng số tiền được ghi nhận tự động.
+            Các giao dịch còn lại (thiếu, thừa, sai nội dung, mã hết hạn...) nằm ở đây chờ Kế toán khớp tay hoặc từ chối.
+        </p>
+    </div>
+
+    <div id="dsAlert" class="alert" role="alert" aria-live="polite" hidden></div>
+
+    <form id="dsFilter" class="filter-bar">
+        <label>Trạng thái
+            <select name="status">
+                @foreach (var (status, label) in OnlinePaymentLabels.TransactionStatuses)
+                {
+                    <option value="@status">@label</option>
+                }
+                <option value="">Tất cả</option>
+            </select>
+        </label>
+        <div class="filter-actions">
+            <button type="submit" class="btn-link">Tải lại</button>
+        </div>
+    </form>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Nhận lúc</th>
+                    <th class="num">Số tiền (đ)</th>
+                    <th>Nội dung chuyển khoản</th>
+                    <th>Mã thanh toán</th>
+                    <th>Hộ / kỳ</th>
+                    <th>Trạng thái</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="dsTransactions"></tbody>
+        </table>
+        <p id="dsEmpty" class="empty-state" hidden>Không có giao dịch nào.</p>
+    </div>
+
+    <section class="card-box">
+        <h2>Mã thanh toán cư dân tạo gần đây</h2>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Mã</th>
+                        <th>Hộ</th>
+                        <th>Kỳ</th>
+                        <th class="num">Số tiền (đ)</th>
+                        <th>Trạng thái</th>
+                        <th>Tạo lúc</th>
+                        <th>Hết hạn</th>
+                        <th>Biên nhận</th>
+                    </tr>
+                </thead>
+                <tbody id="dsIntents"></tbody>
+            </table>
+            <p id="dsIntentsEmpty" class="empty-state" hidden>Chưa có mã thanh toán nào.</p>
+        </div>
+    </section>
+
+    <div id="dsDialog" class="pm-dialog-backdrop" hidden>
+        <section class="pm-dialog" role="dialog" aria-modal="true" aria-labelledby="dsDialogTitle">
+            <div class="pm-dialog-heading">
+                <h2 id="dsDialogTitle"></h2>
+                <button type="button" class="pm-dialog-close" data-action="close" aria-label="Đóng">×</button>
+            </div>
+
+            <p id="dsDialogInfo" class="muted"></p>
+            <p id="dsDialogNote" class="muted small"></p>
+            <div id="dsDialogAlert" class="alert" role="alert" aria-live="polite" hidden></div>
+
+            <form id="dsForm" class="pm-form">
+                <div class="filter-bar">
+                    <label data-match-only>Kỳ thu
+                        <select name="billingPeriodId"></select>
+                    </label>
+                    <label data-match-only>Hộ
+                        <select name="householdId"></select>
+                    </label>
+                    <label class="pm-wide">Lý do
+                        <input name="note" maxlength="300" required
+                               placeholder="VD: Đã gọi cư dân xác nhận chuyển thiếu, ghi nhận một phần" />
+                    </label>
+                </div>
+                <p class="muted small" data-match-only>
+                    Khớp tay ghi một lần nộp bằng đúng số tiền giao dịch, không vượt số còn thiếu của hộ.
+                    Giao dịch đã xử lý thì không sửa được.
+                </p>
+                <div class="filter-actions">
+                    <button type="submit" class="btn-approve" id="dsSubmit"></button>
+                    <button type="button" class="btn-link" data-action="close">Đóng</button>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    @* Nhãn lấy từ OnlinePaymentLabels; reconciliation.js đọc nhãn từ các option này *@
+    <datalist id="dsTransactionStatusLabels">
+        @foreach (var (status, label) in OnlinePaymentLabels.TransactionStatuses)
+        {
+            <option value="@status">@label</option>
+        }
+    </datalist>
+    <datalist id="dsIntentStatusLabels">
+        @foreach (var (status, label) in OnlinePaymentLabels.IntentStatuses)
+        {
+            <option value="@status">@label</option>
+        }
+    </datalist>
+</section>

@@ -1,0 +1,86 @@
+@page "/ngan-hang-demo/{Reference}"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DemoBankLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
+@using BlueMoonApartementManagementConsole.Models
+@using BlueMoonApartementManagementConsole.Services
+
+@inject IOptions<FeatureOptions> Features
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+
+<PageTitle>Ngân hàng demo - Bluemoon</PageTitle>
+
+<HeadContent>
+    <link rel="stylesheet" href="css/demo-bank.css?v=1" />
+</HeadContent>
+
+@* PBI-020: trang giả lập ngân hàng, mở khi quét QR của mã thanh toán. Chỉ cư dân của hộ tạo mã dùng được, nên điện thoại
+   quét QR sẽ qua trang đăng nhập trước rồi quay lại đây. Xử lý ở wwwroot/js/demo-bank.js, gọi api/ngan-hang-demo.
+   Mỗi nút tạo một giao dịch ngân hàng rồi đi qua đúng bộ khớp mà ngân hàng thật sẽ dùng. *@
+@if (!Features.Value.DemoBank)
+{
+    <section class="demo-bank">
+        <h1>Ngân hàng demo</h1>
+        <p>Ngân hàng demo chưa được bật.</p>
+    </section>
+}
+else
+{
+    <section id="demoBank" class="demo-bank" data-reference="@Reference">
+        <header class="demo-bank-header">
+            <span class="demo-bank-logo" aria-hidden="true">BM</span>
+            <div>
+                <h1>@DemoBank.BankName</h1>
+                <p>Trang giả lập chuyển khoản để chạy thử, không dùng tiền thật.</p>
+            </div>
+        </header>
+
+        <div id="dbAlert" class="demo-bank-alert" role="alert" aria-live="polite" hidden></div>
+
+        <dl class="demo-bank-info">
+            <dt>Người nhận</dt>
+            <dd id="dbAccountName">Đang tải...</dd>
+            <dt>Số tài khoản</dt>
+            <dd id="dbAccountNumber"></dd>
+            <dt>Số tiền</dt>
+            <dd id="dbAmount" class="demo-bank-amount"></dd>
+            <dt>Nội dung</dt>
+            <dd id="dbContent"></dd>
+            <dt>Mã thanh toán</dt>
+            <dd id="dbStatus"></dd>
+        </dl>
+
+        <p class="demo-bank-hint">Chọn kiểu chuyển khoản để thử từng trường hợp đối soát:</p>
+        <div class="demo-bank-actions">
+            @foreach (var (kind, label) in OnlinePaymentLabels.DemoTransfers)
+            {
+                <button type="button" class="@(kind == DemoTransferKind.Dung ? "demo-bank-primary" : "demo-bank-secondary")"
+                        data-kind="@kind" disabled>@label</button>
+            }
+        </div>
+
+        <div id="dbResult" class="demo-bank-result" role="status" aria-live="polite" hidden></div>
+
+        <datalist id="dbIntentStatusLabels">
+            @foreach (var (status, label) in OnlinePaymentLabels.IntentStatuses)
+            {
+                <option value="@status">@label</option>
+            }
+        </datalist>
+
+        @* Token chống CSRF cho lệnh chuyển khoản; csrf.js gắn vào header RequestVerificationToken *@
+        <span id="csrfToken" data-token="@CsrfToken()" hidden></span>
+    </section>
+}
+
+@code {
+    [Parameter] public string Reference { get; set; } = string.Empty;
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? CsrfToken() =>
+        HttpContext is null ? null : Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
+}

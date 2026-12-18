@@ -44,6 +44,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<MaintenanceTaskEntity> MaintenanceTasks => Set<MaintenanceTaskEntity>();
     public DbSet<ContributionCampaignEntity> ContributionCampaigns => Set<ContributionCampaignEntity>();
     public DbSet<ContributionEntity> Contributions => Set<ContributionEntity>();
+    public DbSet<PaymentIntentEntity> PaymentIntents => Set<PaymentIntentEntity>();
+    public DbSet<BankTransactionEntity> BankTransactions => Set<BankTransactionEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -660,6 +662,80 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
              .OnDelete(DeleteBehavior.Restrict);
             e.HasOne(c => c.RecordedBy).WithMany()
              .HasForeignKey(c => c.RecordedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-020: mã thanh toán QR của cư dân; mỗi hộ, mỗi kỳ tối đa một mã đang chờ thanh toán
+        modelBuilder.Entity<PaymentIntentEntity>(e =>
+        {
+            e.ToTable("payment_intents", t =>
+            {
+                t.HasCheckConstraint("ck_payment_intents_amount", "\"Amount\" > 0");
+                t.HasCheckConstraint("ck_payment_intents_status",
+                    "\"Status\" IN ('ChoThanhToan','DaThanhToan','HetHan','Huy')");
+                t.HasCheckConstraint("ck_payment_intents_expires", "\"ExpiresAt\" > \"CreatedAt\"");
+            });
+            e.HasKey(i => i.Id);
+            e.Property(i => i.Reference).HasMaxLength(10).IsRequired();
+            e.Property(i => i.Amount).HasPrecision(18, 2);
+            e.Property(i => i.TransferContent).HasMaxLength(200).IsRequired();
+            e.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(i => i.Reference).IsUnique();
+            e.HasIndex(i => new { i.HouseholdId, i.BillingPeriodId, i.Status });
+            // Hai lần bấm "Tạo mã" cùng lúc cũng không sinh được hai mã đang chờ cho cùng hộ, cùng kỳ
+            e.HasIndex(i => new { i.HouseholdId, i.BillingPeriodId })
+             .IsUnique()
+             .HasFilter("\"Status\" = 'ChoThanhToan'")
+             .HasDatabaseName("ux_payment_intents_one_pending");
+            e.HasOne(i => i.Household).WithMany()
+             .HasForeignKey(i => i.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(i => i.BillingPeriod).WithMany()
+             .HasForeignKey(i => i.BillingPeriodId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(i => i.CreatedBy).WithMany()
+             .HasForeignKey(i => i.CreatedById)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(i => i.Payment).WithMany()
+             .HasForeignKey(i => i.PaymentId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-020: giao dịch ngân hàng báo về; mã giao dịch ngân hàng duy nhất để gửi trùng không xử lý hai lần
+        modelBuilder.Entity<BankTransactionEntity>(e =>
+        {
+            e.ToTable("bank_transactions", t =>
+            {
+                t.HasCheckConstraint("ck_bank_transactions_amount", "\"Amount\" > 0");
+                t.HasCheckConstraint("ck_bank_transactions_status",
+                    "\"Status\" IN ('ChuaKhop','DaKhop','TuChoi')");
+                // Đã khớp thì phải có lần nộp; còn trong hàng đợi thì chưa có
+                t.HasCheckConstraint("ck_bank_transactions_payment",
+                    "(\"Status\" = 'DaKhop') = (\"PaymentId\" IS NOT NULL)");
+            });
+            e.HasKey(b => b.Id);
+            e.Property(b => b.ExternalId).HasMaxLength(100).IsRequired();
+            e.Property(b => b.Gateway).HasMaxLength(30).IsRequired();
+            e.Property(b => b.AccountNumber).HasMaxLength(30).IsRequired();
+            e.Property(b => b.Content).HasMaxLength(500).IsRequired();
+            e.Property(b => b.TransferType).HasMaxLength(10).IsRequired();
+            e.Property(b => b.Amount).HasPrecision(18, 2);
+            e.Property(b => b.ReferenceCode).HasMaxLength(100);
+            e.Property(b => b.RawPayload).HasColumnType("text").IsRequired();
+            e.Property(b => b.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(b => b.MatchNote).HasMaxLength(300);
+            e.Property(b => b.ReviewNote).HasMaxLength(500);
+            e.HasIndex(b => b.ExternalId).IsUnique();
+            // Hàng đợi đối soát lọc theo trạng thái, mới nhất trước
+            e.HasIndex(b => new { b.Status, b.ReceivedAt });
+            e.HasOne(b => b.Intent).WithMany()
+             .HasForeignKey(b => b.IntentId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(b => b.Payment).WithMany()
+             .HasForeignKey(b => b.PaymentId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(b => b.ReviewedBy).WithMany()
+             .HasForeignKey(b => b.ReviewedById)
              .OnDelete(DeleteBehavior.Restrict);
         });
 

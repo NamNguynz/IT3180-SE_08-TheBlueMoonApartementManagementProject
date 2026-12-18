@@ -47,6 +47,7 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
             ("/thu-tien", "<h1>Ghi nhận thu tiền</h1>"),
             ("/cong-no", "<h1>Công nợ và nhắc nộp</h1>"),
             ("/dong-gop", "<h1>Đợt đóng góp tự nguyện</h1>"),
+            ("/doi-soat", "<h1>Đối soát chuyển khoản</h1>"),
             ("/bao-cao/thu-cong-no", "<h1>Báo cáo thu và công nợ</h1>"),
             ("/bao-cao/thu-chi", "<h1>Báo cáo thu chi</h1>")
         ];

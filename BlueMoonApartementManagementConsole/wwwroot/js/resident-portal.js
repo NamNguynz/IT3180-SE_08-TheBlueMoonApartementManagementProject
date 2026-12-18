@@ -200,6 +200,7 @@
     const loadDues = async () => {
         const result = await api('/api/cu-dan/khoan-can-dong');
         if (result.status === 401 || !result.ok) return;
+        intents.clear();
 
         const dues = result.data ?? [];
         const empty = el('rpDuesEmpty');
@@ -246,8 +247,219 @@
                 `Phải nộp ${formatMoney(due.totalDue)} · Đã nộp ${formatMoney(due.totalPaid)} · Còn thiếu ${formatMoney(due.remaining)}`;
 
             card.append(heading, table, footer);
+            if (qrEnabled() && Number(due.remaining) > 0) card.append(qrPanel(due));
             return card;
         }));
+
+        if (qrEnabled()) await loadPendingIntents();
+    };
+
+    // ---- Thanh toán QR (PBI-020) ----
+    // Kỳ còn thiếu có ô số tiền (được nộp một phần) và nút tạo mã QR. Quét QR mở trang ngân hàng demo. Mã có hạn 15 phút;
+    // trang hỏi lại trạng thái vài giây một lần tới khi tiền về khớp (Đã thanh toán), mã hết hạn hoặc bị thay bằng mã mới.
+    // Quy tắc nằm ở ResidentPaymentService và TransactionMatcher.
+
+    const POLL_INTERVAL_MS = 4000;
+    const intents = new Map();   // billingPeriodId -> mã thanh toán đang hiện
+    let qrTimer = null;
+    let lastPollAt = 0;
+    let polling = false;
+
+    const qrEnabled = () => el('rpTabDues')?.dataset.qrEnabled === 'true';
+
+    const countdownText = (expiresAt) => {
+        const ms = new Date(expiresAt).getTime() - Date.now();
+        if (ms <= 0) return 'Đã hết hạn';
+        const seconds = Math.floor(ms / 1000);
+        return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    };
+
+    const qrPanel = (due) => {
+        const panel = document.createElement('div');
+        panel.className = 'qr-pay';
+        panel.dataset.periodId = String(due.billingPeriodId);
+
+        const title = document.createElement('h3');
+        title.textContent = 'Thanh toán bằng QR';
+
+        const form = document.createElement('form');
+        form.className = 'filter-bar';
+        form.dataset.qrForm = String(due.billingPeriodId);
+        const label = document.createElement('label');
+        label.textContent = 'Số tiền thanh toán (đ)';
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.name = 'amount';
+        input.required = true;
+        input.step = '1';
+        input.min = String(Math.min(1000, Number(due.remaining)));
+        input.max = String(due.remaining);
+        input.value = String(due.remaining);
+        label.append(input);
+        const actions = document.createElement('div');
+        actions.className = 'filter-actions';
+        const submit = document.createElement('button');
+        submit.type = 'submit';
+        submit.className = 'btn-approve';
+        submit.textContent = 'Tạo mã QR';
+        actions.append(submit);
+        form.append(label, actions);
+
+        const hint = document.createElement('p');
+        hint.className = 'muted small';
+        hint.textContent = 'Có thể nộp một phần, tối thiểu 1.000 đ. Mã QR có hiệu lực 15 phút; tạo mã mới thì mã cũ bị hủy.';
+
+        const error = document.createElement('p');
+        error.className = 'alert';
+        error.setAttribute('role', 'alert');
+        error.dataset.qrError = '';
+        error.hidden = true;
+
+        const box = document.createElement('div');
+        box.className = 'qr-pay-box';
+        box.hidden = true;
+
+        panel.append(title, form, hint, error, box);
+        return panel;
+    };
+
+    const panelOf = (periodId) => document.querySelector(`.qr-pay[data-period-id="${periodId}"]`);
+
+    const renderIntent = (intent) => {
+        const panel = panelOf(intent.billingPeriodId);
+        if (!panel) return;
+        intents.set(intent.billingPeriodId, intent);
+        panel.querySelector('[data-qr-error]').hidden = true;
+
+        const pending = intent.status === 'ChoThanhToan';
+        const statusLabels = labelsFrom('rpIntentStatusLabels');
+        const info = document.createElement('dl');
+        info.className = 'qr-pay-info';
+        const add = (term, value, className) => {
+            const dt = document.createElement('dt');
+            dt.textContent = term;
+            const dd = document.createElement('dd');
+            dd.textContent = value;
+            if (className) dd.className = className;
+            info.append(dt, dd);
+        };
+        add('Mã giao dịch', intent.reference, 'qr-pay-reference');
+        add('Số tiền', formatMoney(intent.amount));
+        add('Nội dung chuyển khoản', intent.transferContent);
+        add('Trạng thái', statusLabels[intent.status] ?? intent.status);
+        if (pending) add('Hết hạn sau', countdownText(intent.expiresAt), 'qr-pay-countdown');
+        if (intent.receiptNumber) add('Biên nhận', intent.receiptNumber);
+
+        const children = [];
+        if (pending) {
+            const image = document.createElement('img');
+            image.className = 'qr-pay-image';
+            image.alt = `Mã QR thanh toán ${intent.reference}`;
+            image.width = 200;
+            image.height = 200;
+            image.src = intent.qrImageUrl;
+            children.push(image);
+        }
+        const details = document.createElement('div');
+        details.append(info);
+        if (pending) {
+            const link = document.createElement('a');
+            link.className = 'btn-link';
+            link.href = intent.demoBankUrl;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = 'Mở ngân hàng demo (nếu không quét được QR)';
+            details.append(link);
+        }
+        if (intent.unmatchedNote) {
+            const note = document.createElement('p');
+            note.className = 'muted small';
+            note.textContent = `Ngân hàng đã báo một giao dịch nhưng chưa ghi nhận được: ${intent.unmatchedNote} Kế toán sẽ kiểm tra.`;
+            details.append(note);
+        }
+        children.push(details);
+
+        const box = panel.querySelector('.qr-pay-box');
+        box.dataset.expiresAt = intent.expiresAt;
+        box.replaceChildren(...children);
+        box.hidden = false;
+        panel.querySelector('button[type="submit"]').textContent = pending ? 'Tạo mã mới' : 'Tạo mã QR';
+        if (pending) startQrTimer();
+    };
+
+    const loadPendingIntents = async () => {
+        const result = await api('/api/cu-dan/thanh-toan/dang-cho');
+        if (!result.ok) return;
+        (result.data ?? []).forEach(renderIntent);
+    };
+
+    const createIntent = async (form) => {
+        if (!form.reportValidity()) return;
+        const panel = form.closest('.qr-pay');
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+            const result = await api('/api/cu-dan/thanh-toan', {
+                method: 'POST',
+                body: { billingPeriodId: Number(form.dataset.qrForm), amount: Number(form.elements.namedItem('amount').value) }
+            });
+            if (result.status === 401) return;
+            if (!result.ok) {
+                const error = panel.querySelector('[data-qr-error]');
+                error.textContent = result.data?.message || 'Không tạo được mã thanh toán.';
+                error.hidden = false;
+                return;
+            }
+            renderIntent(result.data);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    const stopQrTimer = () => {
+        if (qrTimer) clearInterval(qrTimer);
+        qrTimer = null;
+    };
+
+    // Mỗi giây: cập nhật đồng hồ đếm ngược; vài giây một lần: hỏi lại trạng thái các mã đang chờ
+    const tick = async () => {
+        if (!el('rpDuesList')) {
+            stopQrTimer();
+            return;
+        }
+        const pending = [...intents.values()].filter((intent) => intent.status === 'ChoThanhToan');
+        if (pending.length === 0) {
+            stopQrTimer();
+            return;
+        }
+        document.querySelectorAll('.qr-pay-box').forEach((box) => {
+            const countdown = box.querySelector('.qr-pay-countdown');
+            if (countdown) countdown.textContent = countdownText(box.dataset.expiresAt);
+        });
+        if (polling || Date.now() - lastPollAt < POLL_INTERVAL_MS) return;
+
+        polling = true;
+        lastPollAt = Date.now();
+        try {
+            for (const intent of pending) {
+                const result = await api(`/api/cu-dan/thanh-toan/${intent.id}`);
+                if (!result.ok) continue;
+                const updated = result.data;
+                if (updated.status === intent.status && updated.unmatchedNote === intent.unmatchedNote) continue;
+                renderIntent(updated);
+                if (updated.status === 'DaThanhToan') {
+                    showAlert(`Đã nhận thanh toán ${formatMoney(updated.amount)} theo mã ${updated.reference}. ` +
+                        `Biên nhận ${updated.receiptNumber}.`, true);
+                    await Promise.all([loadDues(), loadPayments()]);
+                }
+            }
+        } finally {
+            polling = false;
+        }
+    };
+
+    const startQrTimer = () => {
+        if (!qrTimer) qrTimer = setInterval(() => void tick(), 1000);
     };
 
     const loadPayments = async () => {
@@ -281,6 +493,11 @@
     };
 
     const onSubmit = async (event) => {
+        if (event.target.dataset?.qrForm && event.target.closest('#rpTabDues')) {
+            event.preventDefault();
+            await createIntent(event.target);
+            return;
+        }
         if (event.target.id !== 'rpClaimForm') return;
         event.preventDefault();
 
