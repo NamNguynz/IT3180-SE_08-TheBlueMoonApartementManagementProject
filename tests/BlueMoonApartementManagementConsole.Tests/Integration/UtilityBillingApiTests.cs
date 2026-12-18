@@ -79,6 +79,8 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
 
     // ===== Số tiền theo từng cách đặt giá (ví dụ mục 5.2 C5) =====
 
+    [Trait("Acceptance", "V2")]
+    [Trait("Acceptance", "V11")]
     [SkippableFact]
     public async Task Electricity_ByTiers_IsOneLinePerHousehold_FromTheMonthBeforeThePeriod_AndAudits()
     {
@@ -129,6 +131,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
         Assert.Equal(285_000m, collection.Households.Single(h => h.ApartmentCode == a.Code).AmountDue);
     }
 
+    [Trait("Acceptance", "V2")]
     [SkippableFact]
     public async Task Water_ByApartmentType_UsesThePriceOfTheApartmentType()
     {
@@ -151,6 +154,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
         Assert.Empty(item.Tiers);
     }
 
+    [Trait("Acceptance", "V3")]
     [SkippableFact]
     public async Task Internet_HouseholdsNotUsingItAreExempt_AndAnApartmentCanHaveItsOwnPrice()
     {
@@ -176,6 +180,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
         Assert.Empty(period.PendingReadings);
     }
 
+    [Trait("Acceptance", "V3")]
     [SkippableFact]
     public async Task Internet_WithoutAList_ChargesEveryHousehold_AndTheListIsValidated()
     {
@@ -215,6 +220,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
 
     // ===== Tháng tiêu thụ =====
 
+    [Trait("Acceptance", "V2")]
     [SkippableFact]
     public async Task ThePeriodMonthTakesTheReadingOfTheMonthBefore_NotTheReadingOfItsOwnMonth()
     {
@@ -241,6 +247,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
 
     // ===== Hộ thiếu chỉ số và bổ sung hộ nhập muộn =====
 
+    [Trait("Acceptance", "V3")]
     [SkippableFact]
     public async Task HouseholdsWithoutAReading_DoNotBlockThePeriod_ThenAreSupplementedWithTheSnapshotPrice()
     {
@@ -307,6 +314,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
             .Rows.Single(r => r.ApartmentCode == b.Code).Remaining);
     }
 
+    [Trait("Acceptance", "V3")]
     [SkippableFact]
     public async Task AHouseholdThatPaidInFull_BecomesPartiallyPaid_WhenALateReadingIsSupplemented()
     {
@@ -336,6 +344,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
 
     // ===== Hai loại kỳ tách nhau =====
 
+    [Trait("Acceptance", "V7")]
     [SkippableFact]
     public async Task TheTwoKindsOfPeriod_ShareAMonthButNotMoneyOrDebt()
     {
@@ -368,6 +377,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
         Assert.Equal((utility.Id, BillingPeriodKind.ThuHo, 80_000m), (debt.BillingPeriodId, debt.Kind, debt.Remaining));
     }
 
+    [Trait("Acceptance", "V7")]
     [SkippableFact]
     public async Task UtilityMoney_IsNotRevenue_NotOnTheHomePage_AndNotInTheIncomeReport()
     {
@@ -404,6 +414,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
 
     // ===== Cổng cư dân và báo cáo công nợ (PR giao diện kỳ thu hộ) =====
 
+    [Trait("Acceptance", "V10")]
     [SkippableFact]
     public async Task ResidentPortal_ShowsTheRateAndSourceBilledToTheHousehold_NotTheRateOfTheFeeItem()
     {
@@ -434,6 +445,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
         AssertResidentLine(dueB, net, 1m, 200_000m, 200_000m, RateSource.Chung);
     }
 
+    [Trait("Acceptance", "V7")]
     [SkippableFact]
     public async Task DebtReport_CanFilterToUtilityFees_WhileTheIncomeReportKeepsItsThreeFeeTypes()
     {
@@ -462,6 +474,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
 
     // ===== Từ chối =====
 
+    [Trait("Acceptance", "V7")]
     [SkippableFact]
     public async Task TheTwoGroupsOfFees_CannotBeMixed_AndAnEmptyPeriodIsRejected()
     {
@@ -505,6 +518,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
         Assert.Equal(0, await PeriodCountAsync(NextMonth));
     }
 
+    [Trait("Acceptance", "V3")]
     [SkippableFact]
     public async Task SupplementIsOnlyForUtilityPeriods_AndNeverForUnknownOnes()
     {
@@ -519,6 +533,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
         Assert.Equal(HttpStatusCode.NotFound, (await s.Accountant.PostAsync("/api/ky-thu/999999/bo-sung", null)).StatusCode);
     }
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     public async Task Accountant_CanCreateAndSupplement_ResidentAndAnonymousCannot()
     {
@@ -546,6 +561,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
         Assert.Equal(2, await DbLineCountAsync(period.Id));
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     public async Task WhenServicesTurnedOff_UtilityPeriodsAndSupplementsReturnFeatureUnavailable_AndStoreNothing()
     {
@@ -570,6 +586,7 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
 
     // ===== Ràng buộc DB =====
 
+    [Trait("Acceptance", "V7")]
     [SkippableFact]
     public async Task TheDatabase_DefaultsOldPeriodsToCommonFees_RejectsUnknownKinds_AndAllowsOnePerKindAndMonth()
     {

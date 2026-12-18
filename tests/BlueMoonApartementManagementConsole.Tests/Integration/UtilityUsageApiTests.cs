@@ -57,6 +57,8 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
 
     // ===== Chỉ số cũ lấy từ lịch sử =====
 
+    [Trait("Acceptance", "V2")]
+    [Trait("Acceptance", "V11")]
     [SkippableFact]
     public async Task FirstReadingNeedsThePreviousOne_ThenTheNextMonthTakesItFromHistory_AndAudits()
     {
@@ -105,6 +107,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
             logs.Select(l => l.Detail));
     }
 
+    [Trait("Acceptance", "V5")]
     [SkippableFact]
     public async Task ThePreviousReadingMustMatchTheHistory_WhenTheHouseholdAlreadyHasOne()
     {
@@ -127,6 +130,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
 
     // ===== Từ chối (AC-011, AC-012) =====
 
+    [Trait("Acceptance", "V5")]
     [SkippableFact]
     public async Task InvalidRequests_AreRejected_AndNothingIsStored()
     {
@@ -176,6 +180,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
         Assert.Equal(HttpStatusCode.BadRequest, (await s.Accountant.GetAsync(ReadingsUrl(electricity.Id, 2021, 13))).StatusCode);
     }
 
+    [Trait("Acceptance", "V5")]
     [SkippableFact]
     public async Task ABatch_IsAllOrNothing_AndNamesEveryBadApartment()
     {
@@ -203,6 +208,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
         Assert.Equal(0m, saved.Single(u => u.HouseholdId == c.HouseholdId).Consumption);
     }
 
+    [Trait("Acceptance", "V5")]
     [SkippableFact]
     public async Task ANewReadingForAMonthThatAlreadyHasOne_IsConflict_AndNothingChanges()
     {
@@ -224,6 +230,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
         Assert.Equal(20m, (await UsageAsync(a.HouseholdId, 2021, 1)).CurrentReading);
     }
 
+    [Trait("Acceptance", "V5")]
     [SkippableFact]
     public async Task ABackfillIsRejected_WhenTheHouseholdAlreadyHasALaterMonth()
     {
@@ -245,6 +252,8 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
 
     // ===== Sửa chỉ số =====
 
+    [Trait("Acceptance", "V5")]
+    [Trait("Acceptance", "V11")]
     [SkippableFact]
     public async Task OnlyTheLatestReadingOfAHouseholdCanBeEdited_AndEveryEditIsLogged()
     {
@@ -294,6 +303,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
         Assert.Contains(logs, l => l.Target == first.Id.ToString() && l.Detail!.Contains("tháng 01/2021"));
     }
 
+    [Trait("Acceptance", "V5")]
     [SkippableFact]
     public async Task AMonthAlreadyInTheUtilityPeriod_IsLockedForThatHouseholdOnly()
     {
@@ -327,6 +337,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
 
     // ===== Phân quyền, nhà cung cấp ngừng, cờ, CSRF =====
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     public async Task AccountantAndBqtCanRecord_ResidentAndAnonymousCannot_AndNothingIsStored()
     {
@@ -359,6 +370,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
         await ReadAsync<UtilityUsageResponse>(await PutAsync(s.Bqt, byBqt.Id, null, 6m));
     }
 
+    [Trait("Acceptance", "V5")]
     [SkippableFact]
     public async Task AProviderThatWasStopped_ShowsTheTableReadOnly_AndRejectsEntries()
     {
@@ -387,6 +399,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
         Assert.Equal((2m, 1), ((await UsageAsync(a.HouseholdId, 2021, 1)).CurrentReading, await UsageCountAsync()));
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     public async Task WhenServicesTurnedOff_EveryUsageApiReturnsFeatureUnavailable_AndStoresNothing()
     {
@@ -410,6 +423,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
         Assert.Equal((1, 2m), (await UsageCountAsync(), (await UsageAsync(a.HouseholdId, 2021, 1)).CurrentReading));
     }
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     public async Task WriteWithoutAntiforgeryToken_IsRejected_BeforeAnyChange()
     {
@@ -429,6 +443,7 @@ public class UtilityUsageApiTests(BlueMoonAppFactory factory) : IClassFixture<Bl
 
     // ===== Ràng buộc DB =====
 
+    [Trait("Acceptance", "V5")]
     [SkippableFact]
     public async Task TheDatabaseItselfRejectsBadReadings()
     {

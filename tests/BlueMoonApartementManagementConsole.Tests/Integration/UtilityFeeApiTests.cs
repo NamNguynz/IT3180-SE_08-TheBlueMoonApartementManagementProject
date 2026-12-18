@@ -75,6 +75,8 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     // ===== Tạo khoản thu hộ theo từng cách đặt giá =====
 
+    [Trait("Acceptance", "V2")]
+    [Trait("Acceptance", "V11")]
     [SkippableFact]
     public async Task CreateElectricityWithTiers_StoresSortedTiers_AndAudits()
     {
@@ -105,6 +107,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Equal(provider.Name, Assert.Single(listed, f => f.Id == created.Id).ServiceProviderName);
     }
 
+    [Trait("Acceptance", "V2")]
     [SkippableFact]
     public async Task CreateWaterByApartmentType_AndInternetAsAPackage()
     {
@@ -132,6 +135,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Equal((CalculationBasis.Ho, RateMode.TheoLoai), (packageByType.CalculationBasis, packageByType.RateMode));
     }
 
+    [Trait("Acceptance", "V6")]
     [SkippableFact]
     public async Task CreateUtilityFee_InvalidData_IsRejected_AndNothingIsStored()
     {
@@ -204,6 +208,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Equal(1, await OwnFeeCountAsync());
     }
 
+    [Trait("Acceptance", "V6")]
     [SkippableFact]
     public async Task ProviderUnit_CannotChangeOnceItHasAFeeItem()
     {
@@ -228,6 +233,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     // ===== Đổi cách tính, thứ tự ưu tiên =====
 
+    [Trait("Acceptance", "V2")]
     [SkippableFact]
     public async Task ChangingTheMethod_ClosesThePreviousPrice_AndTheAppliedPriceFollowsTheDates()
     {
@@ -273,6 +279,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Contains("0–50: 2,000", log.Detail!.Replace(".", ","));
     }
 
+    [Trait("Acceptance", "V6")]
     [SkippableFact]
     public async Task ChangeRate_RejectsMethodsThatDoNotFitTheFee()
     {
@@ -298,6 +305,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         });
     }
 
+    [Trait("Acceptance", "V2")]
     [SkippableFact]
     public async Task ApartmentRate_OverridesTheFeeMethod_AndStoppingItFallsBack()
     {
@@ -351,6 +359,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     // ===== Phân quyền, cờ, ràng buộc DB, kỳ thu =====
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     public async Task Accountant_CanReadAndLookUpPrices_ButCannotChangeAnything()
     {
@@ -386,6 +395,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Equal(1, await OwnFeeCountAsync());
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     public async Task WhenServicesTurnedOff_UtilityFeesCannotBeCreatedOrChanged_ButCanStillBeRead()
     {
@@ -418,6 +428,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Equal((RateSource.GiaRieng, 1_800m), await AppliedAsync(blocked, fee.Id, apartment.Id, Day(0)));
     }
 
+    [Trait("Acceptance", "V6")]
     [SkippableFact]
     public async Task Database_RejectsInconsistentUtilityRows()
     {
@@ -519,6 +530,7 @@ public class UtilityFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
             "SELECT count(*) FROM pg_constraint WHERE conname = 'ck_receivables_rate_source'"));
     }
 
+    [Trait("Acceptance", "V7")]
     [SkippableFact]
     public async Task UtilityFee_IsNotAcceptedByBillingPeriods_AndPeriodsRecordTheRateSource()
     {

@@ -16,6 +16,7 @@ public class ServicesV2GateTests(BlueMoonAppFactory factory)
     private const string FeatureUnavailable = "FEATURE_UNAVAILABLE";
     private static readonly string[] ServiceApis = ["/api/gui-xe", "/api/dien-nuoc"];
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task FlagOn_BqtAndAccountantCanOpenServiceApis_ResidentIsForbidden_AnonymousIsUnauthorized()
@@ -41,6 +42,7 @@ public class ServicesV2GateTests(BlueMoonAppFactory factory)
         }
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task FlagOff_BqtAndAccountantGetFeatureUnavailable_ResidentStaysForbidden_AnonymousStaysUnauthorized()
@@ -69,6 +71,7 @@ public class ServicesV2GateTests(BlueMoonAppFactory factory)
         }
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public void FlagWithInvalidValue_StopsStartup()

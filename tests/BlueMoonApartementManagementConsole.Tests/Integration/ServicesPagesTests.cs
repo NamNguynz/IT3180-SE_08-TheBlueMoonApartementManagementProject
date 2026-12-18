@@ -25,6 +25,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
 
     private static string Breadcrumb(string title) => $"<span class=\"crumb-current\">{title}</span>";
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task FlagOn_MenuShowsServicesGroup_NextToFinance_ForBqtAndAccountant_ButNotResident()
@@ -49,6 +50,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         Assert.DoesNotContain("href=\"/dich-vu/", residentHtml);
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task FlagOff_MenuHidesServicesGroup_ForEveryRole()
@@ -70,6 +72,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         }
     }
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task FlagOn_BqtAndAccountantOpenServicePages_WithPageShellAndBreadcrumb()
@@ -99,6 +102,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         }
     }
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     [Trait("PBI", "PBI-040")]
     public async Task UtilitiesPage_ShowsEditControlsOnlyToBqt_AccountantSeesTablesAndPriceLookup()
@@ -130,6 +134,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         Assert.Contains("css/utilities.css", accountant);
     }
 
+    [Trait("Acceptance", "V12")]
     [SkippableFact]
     [Trait("PBI", "PBI-040")]
     public async Task UtilitiesPage_HasEveryElementIdThatTheScriptLooksUp()
@@ -148,6 +153,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         Assert.True(missing.Count == 0, "Trang Điện nước thiếu id mà utilities.js tìm: " + string.Join(", ", missing));
     }
 
+    [Trait("Acceptance", "V12")]
     [SkippableFact]
     [Trait("PBI", "PBI-040")]
     public async Task BillingPeriodsPage_HasEveryElementIdThatTheScriptLooksUp_AndOffersBothKinds()
@@ -171,6 +177,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         }
     }
 
+    [Trait("Acceptance", "V7")]
     [SkippableFact]
     [Trait("PBI", "PBI-040")]
     public async Task DebtReportPage_OffersUtilityFees_ButTheIncomeReportPageDoesNot()
@@ -201,6 +208,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         throw new FileNotFoundException("Không tìm thấy tệp nguồn từ thư mục chạy test.", relative);
     }
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task ParkingPage_ShowsEditControlsOnlyToBqt_AccountantSeesTheGridReadOnly()
@@ -230,6 +238,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         Assert.Contains("css/parking.css", accountant);
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task MaintenancePage_AlwaysReportsUnavailable_WhateverTheFlag()
@@ -248,6 +257,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         Assert.Contains(Unavailable, offPage.Html);
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task FlagOff_ServicePagesShowUnavailable_WithoutPageShell()
@@ -268,6 +278,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         }
     }
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task ServicePages_AreBlockedForResident_AndAnonymousGoesToLogin()
@@ -287,6 +298,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         }
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task FeeItemsServiceTab_PointsToServicePages_WhenFlagOn_AndReportsUnavailable_WhenOff()

@@ -194,6 +194,7 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
 
     // ===== Mỗi hộ chỉ thấy dịch vụ của mình =====
 
+    [Trait("Acceptance", "V10")]
     [SkippableFact]
     public async Task EachResident_SeesOnlyTheVehiclesParkingFeesAndReadingsOfTheirOwnHousehold()
     {
@@ -226,6 +227,7 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         Assert.DoesNotContain(w.PlateA, rawB);
     }
 
+    [Trait("Acceptance", "V10")]
     [SkippableFact]
     public async Task HandTypedHouseholdIds_AreIgnored_TheResidentStillGetsTheirOwnHousehold()
     {
@@ -247,6 +249,7 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         }
     }
 
+    [Trait("Acceptance", "V10")]
     [SkippableFact]
     public async Task ResidentCannotOpenTheStaffApisOfOtherHouseholds_EvenByTypingTheUrl()
     {
@@ -271,6 +274,7 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         }
     }
 
+    [Trait("Acceptance", "V10")]
     [SkippableFact]
     public async Task AccountWithoutAHousehold_GetsNotFound_AndStaffAndAnonymousCannotUseTheResidentApi()
     {
@@ -291,6 +295,8 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
 
     // ===== Cờ ServicesV2 và trang =====
 
+    [Trait("Acceptance", "V8")]
+    [Trait("Acceptance", "V10")]
     [SkippableFact]
     public async Task WhenServicesTurnedOff_TheResidentGetsFeatureUnavailable_AndThePageHasNoServicesTab()
     {
@@ -321,6 +327,7 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.OK, (await resident.GetAsync("/api/cu-dan/khoan-can-dong")).StatusCode);
     }
 
+    [Trait("Acceptance", "V10")]
     [SkippableFact]
     public async Task ResidentPage_HasEveryElementIdThatTheScriptLooksUp()
     {
