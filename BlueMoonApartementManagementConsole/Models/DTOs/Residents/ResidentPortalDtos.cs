@@ -115,3 +115,51 @@ public sealed record ResidentPaymentResponse(
     PaymentMethod Method,
     string? Reference,
     string? Note);
+
+/// <summary>
+/// Dịch vụ của chính hộ mình (G6-5): xe đang gửi, phí gửi xe theo kỳ, chỉ số điện, nước kèm tiền đã vào kỳ thu hộ.
+/// Hộ lấy từ tài khoản đăng nhập, không nhận id từ client.
+/// </summary>
+public sealed record ResidentServicesResponse(
+    IReadOnlyList<ResidentVehicleResponse> Vehicles,
+    IReadOnlyList<ResidentParkingFeeResponse> ParkingFees,
+    IReadOnlyList<ResidentUsageResponse> Usages);
+
+/// <summary>Xe đang gửi của hộ. Plate là biển số đầy đủ (chỉ hộ đó xem được); xe không cần biển thì null.</summary>
+public sealed record ResidentVehicleResponse(
+    string VehicleType,
+    string? Plate,
+    string? SlotCode,
+    DateTimeOffset RegisteredAt);
+
+/// <summary>Một dòng phí gửi xe của hộ trong một kỳ thu (cơ sở tính là số xe đang gửi theo loại).</summary>
+public sealed record ResidentParkingFeeResponse(
+    int BillingPeriodId,
+    int Year,
+    int Month,
+    BillingPeriodKind Kind,
+    string Code,
+    string Name,
+    decimal Quantity,
+    decimal Rate,
+    decimal Amount);
+
+/// <summary>
+/// Chỉ số điện hoặc nước của hộ ở một tháng tiêu thụ. Chỉ số tháng M vào kỳ thu hộ tháng M + 1 (G6-15):
+/// chưa vào kỳ thì các trường kỳ và tiền là null.
+/// </summary>
+public sealed record ResidentUsageResponse(
+    string ProviderName,
+    UtilityServiceType ServiceType,
+    string Unit,
+    int Year,
+    int Month,
+    decimal PreviousReading,
+    decimal CurrentReading,
+    decimal Consumption,
+    int? BillingPeriodId,
+    int? PeriodYear,
+    int? PeriodMonth,
+    decimal? Rate,
+    decimal? Amount,
+    RateSource? RateSource);
