@@ -211,6 +211,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
 
     // ===== Loại xe =====
 
+    [Trait("Acceptance", "V1")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task DefaultVehicleTypes_AreSeeded_WithPlateRequirement_AndVisibleToBqtAndAccountant()
@@ -230,6 +231,8 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         }
     }
 
+    [Trait("Acceptance", "V1")]
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task VehicleType_BqtCanAddRenameAndDeactivate_DuplicateNameIsRejected_InactiveTypeCannotBeUsed()
@@ -259,6 +262,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
 
     // ===== Biển số: mã hóa, trùng, tìm kiếm (G6-7) =====
 
+    [Trait("Acceptance", "V1")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task Plate_IsStoredEncryptedWithHash_AndApiReturnsPlainNormalizedPlate()
@@ -284,6 +288,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal(Plate, Assert.Single(listed).Plate);
     }
 
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task SamePlateWrittenDifferently_IsRejectedAsConflict_AndNoVehicleIsAdded()
@@ -307,6 +312,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal(1, await VehicleCountOfAsync(first.Id));
     }
 
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task PlateRequirement_FollowsVehicleType_BicyclesWithoutPlateAreStoredWithNoPlate()
@@ -340,6 +346,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         }
     }
 
+    [Trait("Acceptance", "V1")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task SearchByPlate_MatchesOnlyTheWholePlate_AnyWriting()
@@ -366,6 +373,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
             await actors.Bqt.GetAsync($"/api/gui-xe/xe?hoGiaDinh={household.Id}"))).Id);
     }
 
+    [Trait("Acceptance", "V1")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task StoppedVehicle_KeepsHistory_FreesItsSlotAndPlate()
@@ -397,6 +405,8 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
 
     // ===== Bãi, chỗ đỗ, gán hộ =====
 
+    [Trait("Acceptance", "V1")]
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task Zone_IsCreatedWithEverySlotEmpty_ListedAndReadable_AndBadInputIsRejectedInVietnamese()
@@ -427,6 +437,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal(1, await ZoneCountAsync());
     }
 
+    [Trait("Acceptance", "V1")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task Slots_AreMarkedAssignedAndReleased_ButNotWhileAVehicleUsesThem()
@@ -465,6 +476,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
             HttpStatusCode.NotFound, "NOT_FOUND");
     }
 
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task OneSlot_CannotBeGivenToTwoVehicles_AndSlotMustBelongToTheVehiclesHousehold()
@@ -501,6 +513,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         return quotas.Single(q => q.HouseholdId == householdId);
     }
 
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task Quota_CountsResidentsExceptMovedAway_AndRejectsTheNextVehicleWithVehicleLimit()
@@ -530,6 +543,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal((2, 1), (temporaryQuota.MemberCount, temporaryQuota.Limit));
     }
 
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task HouseholdWithoutResidents_CannotRegisterAVehicle()
@@ -547,6 +561,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal(0, await VehicleCountOfAsync(household.Id));
     }
 
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task WhenAResidentMovesAway_ExistingVehiclesStay_ButNoneCanBeAdded()
@@ -588,6 +603,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal(2, await VehicleCountOfAsync(household.Id));
     }
 
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task SimultaneousRegistrations_NeverExceedTheLimit()
@@ -611,6 +627,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         }
     }
 
+    [Trait("Acceptance", "V1")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task HouseholdSlots_ListOnlyThatHouseholdsSlots_ForBqtAndAccountant()
@@ -640,6 +657,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
 
     // ===== Ràng buộc ở tầng DB (chặn cả khi code sai) =====
 
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task Database_RejectsDuplicateSlotPlateAndInconsistentRows()
@@ -732,6 +750,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
 
     // ===== Phân quyền (AC-016, G6-4), CSRF và cổng cờ (AC-013) =====
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task Accountant_CanReadButEveryWrite_IsForbidden_AndDataStaysTheSame()
@@ -774,6 +793,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
             Assert.Equal(HttpStatusCode.OK, (await actors.Accountant.GetAsync(read)).StatusCode);
     }
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task Resident_IsForbidden_AnonymousIsUnauthorized_OnEveryEndpoint()
@@ -796,6 +816,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal(0, await ZoneCountAsync());
     }
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task WriteWithoutAntiforgeryToken_IsRejected_BeforeAnyChange()
@@ -810,6 +831,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal(0, await ZoneCountAsync());
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task FlagOff_TokenIsCheckedFirst_ThenFeatureUnavailable_AndNothingIsWritten()
@@ -832,6 +854,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
         Assert.Equal(HttpStatusCode.Forbidden, (await actors.Resident.GetAsync("/api/gui-xe")).StatusCode);
     }
 
+    [Trait("Acceptance", "V4")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task InvalidBodies_AreReportedInVietnamese_WithErrorCode()
@@ -858,6 +881,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
 
     // ===== Nhật ký (NFR-009, G6-7) =====
 
+    [Trait("Acceptance", "V11")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task EveryWrite_IsAudited_WithoutPlateOrCiphertext()
@@ -892,6 +916,7 @@ public class ParkingApiTests(BlueMoonAppFactory factory) : IClassFixture<BlueMoo
             Assert.DoesNotContain(secret, text, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Trait("Acceptance", "V11")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
     public async Task RejectedWrites_AreNotAudited()

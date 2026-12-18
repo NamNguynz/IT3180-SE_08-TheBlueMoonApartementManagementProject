@@ -174,24 +174,27 @@ public sealed class ResidentPortalService(
             .GroupBy(p => p.BillingPeriodId)
             .ToDictionary(g => g.Key, g => g.Sum(p => p.Amount));
 
+        // Gom theo id, không theo đối tượng: dữ liệu đọc không theo dõi nên mỗi khoản mang một bản sao riêng của kỳ,
+        // gom theo đối tượng sẽ tách một kỳ có nhiều khoản thành nhiều thẻ
         return receivables
-            .GroupBy(r => r.BillingPeriodItem.BillingPeriod)
+            .GroupBy(r => r.BillingPeriodItem.BillingPeriodId)
             .Select(group =>
             {
-                var period = group.Key;
+                var period = group.First().BillingPeriodItem.BillingPeriod;
                 var lines = group
-                    .GroupBy(r => r.BillingPeriodItem)
+                    .GroupBy(r => r.BillingPeriodItemId)
                     .Select(itemGroup =>
                     {
-                        var item = itemGroup.Key;
+                        var item = itemGroup.First().BillingPeriodItem;
                         return new ResidentDueLineResponse(
                             item.FeeItemId,
                             item.FeeItem.Code,
                             item.FeeItem.Name,
                             item.FeeItem.CalculationBasis,
                             itemGroup.Sum(r => r.Quantity),
-                            item.Rate ?? itemGroup.Max(r => r.Rate),
-                            itemGroup.Sum(r => r.Amount));
+                            itemGroup.Max(r => r.Rate),
+                            itemGroup.Sum(r => r.Amount),
+                            itemGroup.First().RateSource);
                     })
                     .OrderBy(line => line.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("vi-VN"), true))
                     .ToList();

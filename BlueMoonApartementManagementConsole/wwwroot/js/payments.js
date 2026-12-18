@@ -33,7 +33,8 @@
     // Giá trị cho ô datetime-local theo giờ máy: yyyy-MM-ddTHH:mm
     const localDateTime = (date) =>
         `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-    const periodName = (period) => `Tháng ${pad(period.month)}/${period.year}`;
+    // Kỳ phí chung cư và kỳ thu hộ cùng tháng là hai kỳ khác nhau nên tên phải có loại kỳ (G6-14)
+    const periodName = (period) => `${period.kind === 'ThuHo' ? 'Thu hộ' : 'Phí chung cư'} ${pad(period.month)}/${period.year}`;
 
     // Nhãn lấy từ datalist (trang sinh ra từ PaymentLabels.cs)
     const labels = (selector) => Object.fromEntries([...$(selector).options].map((o) => [o.value, o.textContent.trim()]));
@@ -226,7 +227,7 @@
 
     const showBill = (data) => {
         bill = data;
-        $('#pmDialogPeriod').textContent = `Kỳ thu ${periodName(bill).toLocaleLowerCase('vi')} · hạn nộp ${formatDate(bill.dueDate)}`;
+        $('#pmDialogPeriod').textContent = `${periodName(bill)} · hạn nộp ${formatDate(bill.dueDate)}`;
         $('#pmDialogTitle').textContent = `Hộ ${bill.householdNumber} · Căn ${bill.apartmentCode} (${bill.building})`;
 
         $('#pmLines').replaceChildren(...bill.lines.map((line) => {

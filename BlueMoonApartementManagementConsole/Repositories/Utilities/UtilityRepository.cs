@@ -38,6 +38,16 @@ public sealed class UtilityRepository(AppDbContext db) : IUtilityRepository
             .Select(h => new UtilityHouseholdRow(h.Id, h.HouseholdNumber, h.Apartment.Code))
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<UtilityUsageEntity>> GetUsagesOfHouseholdAsync(
+        int householdId, CancellationToken ct = default) =>
+        await db.UtilityUsages.AsNoTracking()
+            .Include(u => u.ServiceProvider)
+            .Where(u => u.HouseholdId == householdId)
+            .OrderByDescending(u => u.Year)
+            .ThenByDescending(u => u.Month)
+            .ThenBy(u => u.ServiceProvider.Name)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<UtilityUsageEntity>> GetUsagesOfMonthAsync(
         int providerId, int year, int month, CancellationToken ct = default) =>
         await db.UtilityUsages.AsNoTracking()

@@ -22,6 +22,12 @@ public interface IUtilityRepository
     /// <summary>Mọi hộ kèm mã căn, để lập bảng nhập chỉ số. Đọc bảng của module khác, chỉ đọc (RX1).</summary>
     Task<IReadOnlyList<UtilityHouseholdRow>> GetHouseholdsAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// Mọi chỉ số của một hộ kèm nhà cung cấp, tháng mới nhất trước. Cổng cư dân đọc để hiện chỉ số của chính hộ đó (G6-5);
+    /// module Residents chỉ đọc (RX1).
+    /// </summary>
+    Task<IReadOnlyList<UtilityUsageEntity>> GetUsagesOfHouseholdAsync(int householdId, CancellationToken ct = default);
+
     /// <summary>Chỉ số đã nhập của một nhà cung cấp trong một tháng tiêu thụ, đọc không theo dõi.</summary>
     Task<IReadOnlyList<UtilityUsageEntity>> GetUsagesOfMonthAsync(
         int providerId, int year, int month, CancellationToken ct = default);

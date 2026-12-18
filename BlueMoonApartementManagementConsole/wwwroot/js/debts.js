@@ -27,7 +27,9 @@
         const [year, month, day] = value.slice(0, 10).split('-');
         return `${day}/${month}/${year}`;
     };
-    const periodName = (row) => `Tháng ${pad(row.month)}/${row.year}`;
+    // Kỳ phí chung cư và kỳ thu hộ cùng tháng là hai kỳ khác nhau nên tên phải có loại kỳ (G6-14)
+    const periodName = (row) => `${row.kind === 'ThuHo' ? 'Thu hộ' : 'Phí chung cư'} ${pad(row.month)}/${row.year}`;
+    const periodPhrase = (row) => `${row.kind === 'ThuHo' ? 'kỳ thu hộ tháng' : 'kỳ thu tháng'} ${pad(row.month)}/${row.year}`;
     const todayText = () => {
         const now = new Date();
         return `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
@@ -258,7 +260,7 @@
             paragraph('GIẤY BÁO NHẮC NỘP PHÍ', 'db-notice-title'),
             paragraph(`Kính gửi: Hộ ${row.householdNumber} – Căn hộ ${row.apartmentCode} (${row.building})`),
             paragraph(
-                `Ban quản trị chung cư BlueMoon thông báo: theo kỳ thu ${periodName(row).toLocaleLowerCase('vi')} ` +
+                `Ban quản trị chung cư BlueMoon thông báo: theo ${periodPhrase(row)} ` +
                 `(hạn nộp ${formatDate(row.dueDate)}), hộ gia đình còn thiếu ${formatMoney(row.remaining)} đồng ` +
                 `(phải thu ${formatMoney(row.amountDue)} đồng, đã nộp ${formatMoney(row.amountPaid)} đồng).`),
             paragraph(
@@ -339,7 +341,7 @@
                 showAlert(messageFor(response, 'Không tải được lịch sử nhắc.'));
                 return;
             }
-            $('#dbHistoryTitle').textContent = `Lịch sử nhắc hộ ${row.householdNumber} · kỳ ${periodName(row).toLocaleLowerCase('vi')}`;
+            $('#dbHistoryTitle').textContent = `Lịch sử nhắc hộ ${row.householdNumber} · ${periodName(row)}`;
             $('#dbHistoryRows').replaceChildren(...response.data.map((reminder) => {
                 const tr = document.createElement('tr');
                 tr.append(

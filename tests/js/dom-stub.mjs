@@ -81,17 +81,17 @@ export class FakeElement {
     }
 
     /**
-     * Bộ chọn đơn giản: '#id', '.class', '[data-ten-thuoc-tinh]' (có thuộc tính data-*) hoặc tên thẻ;
+     * Bộ chọn đơn giản: '#id', '.class', '[data-ten-thuoc-tinh]' (có thuộc tính data-*), '[data-ten-thuoc-tinh="giá trị"]' hoặc tên thẻ;
      * nhiều bộ chọn cách nhau bằng dấu phẩy. Thuộc tính data-* đọc từ dataset kiểu camelCase như trình duyệt (data-pk-tab ↔ pkTab).
      */
     matches(selector) {
         return selector.split(',').map((s) => s.trim()).some((s) => {
             if (s.startsWith('#')) return this.id === s.slice(1);
             if (s.startsWith('.')) return this.classList.contains(s.slice(1));
-            const data = /^\[data-([a-z0-9-]+)\]$/.exec(s);
+            const data = /^\[data-([a-z0-9-]+)(?:="([^"]*)")?\]$/.exec(s);
             if (data) {
                 const key = data[1].replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
-                return this.dataset[key] !== undefined;
+                return data[2] === undefined ? this.dataset[key] !== undefined : String(this.dataset[key]) === data[2];
             }
             return this.tagName === s.toUpperCase();
         });
@@ -176,9 +176,11 @@ export const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
  * confirm (tùy chọn): (thông điệp) => true/false, trả lời hộp thoại window.confirm. Mặc định đồng ý.
  * rootId (tùy chọn): id của phần tử bao cả trang. Khi có rootId, phần tử chưa có cha được gắn vào root,
  * và id nào trang hỏi mà test không khai báo thì tạo tự động (test không kiểm các phần tử này).
+ * absent (tùy chọn): các id mà nếu test không khai báo thì getElementById trả null như trình duyệt, để test được trang
+ * thiếu một phần (vd: tab chỉ có khi bật cờ).
  */
 export async function loadPage(scriptName, {
-    elements, respond, rootId, pathname = '/', elementFromPoint = () => null, confirm = () => true
+    elements, respond, rootId, absent = [], pathname = '/', elementFromPoint = () => null, confirm = () => true
 }) {
     let byId = new Map();
     let root = null;
@@ -205,7 +207,7 @@ export async function loadPage(scriptName, {
         if (byId.has(id)) return byId.get(id);
         const found = root?.querySelector(`#${id}`);
         if (found) return found;
-        if (!root) return null;
+        if (!root || absent.includes(id)) return null;
         const auto = new FakeElement('div', { id });
         root.appendChild(auto);
         byId.set(id, auto);
@@ -219,6 +221,11 @@ export async function loadPage(scriptName, {
         querySelector: (selector) => {
             const last = selector.trim().split(/\s+/).at(-1);
             return last.startsWith('#') ? findById(last.slice(1)) : root?.querySelector(last) ?? null;
+        },
+        // Như querySelector: chỉ hiểu bộ chọn đơn giản, với bộ chọn có nhiều phần thì dùng phần cuối ('.a .b' -> '.b')
+        querySelectorAll: (selector) => {
+            const last = selector.trim().split(/\s+/).at(-1);
+            return last.startsWith('#') ? [findById(last.slice(1))].filter(Boolean) : root?.querySelectorAll(last) ?? [];
         },
         elementFromPoint: (x, y) => elementFromPoint(x, y),
         createElement: (tag) => {
@@ -261,6 +268,8 @@ export async function loadPage(scriptName, {
     const window = {
         redirectToLogin,
         Blazor,
+        addEventListener: () => { },
+        removeEventListener: () => { },
         confirm: (message) => {
             confirms.push(message);
             return confirm(message);
@@ -268,7 +277,7 @@ export async function loadPage(scriptName, {
     };
 
     const context = vm.createContext({
-        document, window, location, fetch, URLSearchParams, setTimeout, console, Option, MutationObserver
+        document, window, location, fetch, URLSearchParams, FormData, setTimeout, console, Option, MutationObserver
     });
     const source = readFileSync(path.join(JS_DIR, scriptName), 'utf8');
     vm.runInContext(source, context, { filename: scriptName });
