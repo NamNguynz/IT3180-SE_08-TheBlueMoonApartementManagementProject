@@ -8,7 +8,14 @@
 @using BlueMoonApartementManagementConsole.Models
 @inject IOptions<FeatureOptions> Features
 
+@inject IOptions<FeatureOptions> Features
+
 <PageTitle>Hộ của tôi - Bluemoon</PageTitle>
+
+@* Khung thanh toán QR trong tab Khoản cần đóng (PBI-020) *@
+<HeadContent>
+    <link rel="stylesheet" href="css/qr-payment.css?v=2" />
+</HeadContent>
 
 <section class="page resident-portal">
     <div class="page-head">
@@ -162,7 +169,9 @@
         </section>
     </div>
 
-    <div id="rpTabDues" class="tab-panel" role="tabpanel" aria-labelledby="rpTabDuesBtn">
+    @* data-qr-enabled: cờ Features:DemoBank; tắt thì resident-portal.js không hiện phần thanh toán QR *@
+    <div id="rpTabDues" class="tab-panel" role="tabpanel" aria-labelledby="rpTabDuesBtn"
+         data-qr-enabled="@(Features.Value.DemoBank ? "true" : "false")">
         <div id="rpDuesList"></div>
         <p id="rpDuesEmpty" class="muted" hidden>Chưa có khoản nào cần đóng.</p>
     </div>
@@ -261,6 +270,12 @@
     </datalist>
     <datalist id="rpPaymentStatusLabels">
         @foreach (var (status, label) in PaymentLabels.Statuses)
+        {
+            <option value="@status">@label</option>
+        }
+    </datalist>
+    <datalist id="rpIntentStatusLabels">
+        @foreach (var (status, label) in OnlinePaymentLabels.IntentStatuses)
         {
             <option value="@status">@label</option>
         }

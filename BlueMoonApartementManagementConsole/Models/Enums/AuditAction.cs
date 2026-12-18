@@ -49,5 +49,8 @@ namespace BlueMoonApartementManagementConsole.Models.Enums;
         SupplementBillingPeriod,
         CreateContributionCampaign,
         RecordContribution,
+        AutoMatchBankTransfer,
+        ManualMatchBankTransfer,
+        RejectBankTransfer,
         ExportReport
     }

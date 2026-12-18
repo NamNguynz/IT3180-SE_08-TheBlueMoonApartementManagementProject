@@ -1,0 +1,68 @@
+/* Khung thanh toán QR trong tab Khoản cần đóng của cư dân (PBI-020). Chỉ dùng token màu của theme. */
+.qr-pay {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-soft);
+}
+
+.qr-pay h3 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+}
+
+.qr-pay .filter-bar input[name="amount"] {
+    min-width: 160px;
+}
+
+.qr-pay-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-start;
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--surface-soft);
+}
+
+/* display: flex ở trên đè thuộc tính hidden, nên phải ẩn riêng khi chưa có mã */
+.qr-pay-box[hidden] {
+    display: none;
+}
+
+.qr-pay-image {
+    width: 200px;
+    height: 200px;
+    padding: 8px;
+    border-radius: 8px;
+    background: #ffffff; /* QR luôn nền trắng để điện thoại quét được ở cả giao diện tối */
+}
+
+.qr-pay-info {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 12px;
+    margin: 0 0 8px;
+}
+
+.qr-pay-info dt {
+    color: var(--muted);
+}
+
+.qr-pay-info dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.qr-pay-reference,
+.qr-pay-countdown {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+    .qr-pay-box {
+        flex-direction: column;
+        align-items: center;
+    }
+}

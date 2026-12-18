@@ -58,6 +58,9 @@ public static class AuditActionLabels
         (AuditAction.SupplementBillingPeriod, "Bổ sung hộ vào kỳ thu hộ"),
         (AuditAction.CreateContributionCampaign, "Tạo đợt đóng góp"),
         (AuditAction.RecordContribution, "Ghi nhận đóng góp"),
+        (AuditAction.AutoMatchBankTransfer, "Tự động khớp chuyển khoản"),
+        (AuditAction.ManualMatchBankTransfer, "Khớp tay chuyển khoản"),
+        (AuditAction.RejectBankTransfer, "Từ chối giao dịch chuyển khoản"),
         (AuditAction.ExportReport, "Xuất báo cáo")
     ];
 }

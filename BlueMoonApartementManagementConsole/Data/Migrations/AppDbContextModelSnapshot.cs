@@ -242,6 +242,105 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.ToTable("ballots", (string)null);
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.BankTransactionEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Gateway")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("IntentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MatchNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int?>("PaymentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RawPayload")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReferenceCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReviewedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("TransactionDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TransferType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExternalId")
+                        .IsUnique();
+
+                    b.HasIndex("IntentId");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("Status", "ReceivedAt");
+
+                    b.ToTable("bank_transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bank_transactions_amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("ck_bank_transactions_payment", "(\"Status\" = 'DaKhop') = (\"PaymentId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_bank_transactions_status", "\"Status\" IN ('ChuaKhop','DaKhop','TuChoi')");
+                        });
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -1274,6 +1373,79 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.PaymentIntentEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("BillingPeriodId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PaymentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("TransferContent")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillingPeriodId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("HouseholdId", "BillingPeriodId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payment_intents_one_pending")
+                        .HasFilter("\"Status\" = 'ChoThanhToan'");
+
+                    b.HasIndex("HouseholdId", "BillingPeriodId", "Status");
+
+                    b.ToTable("payment_intents", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_intents_amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("ck_payment_intents_expires", "\"ExpiresAt\" > \"CreatedAt\"");
+
+                            t.HasCheckConstraint("ck_payment_intents_status", "\"Status\" IN ('ChoThanhToan','DaThanhToan','HetHan','Huy')");
+                        });
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ReceivableEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -1900,6 +2072,30 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Navigation("Resident");
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.BankTransactionEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.PaymentIntentEntity", "Intent")
+                        .WithMany()
+                        .HasForeignKey("IntentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.PaymentEntity", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Intent");
+
+                    b.Navigation("Payment");
+
+                    b.Navigation("ReviewedBy");
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodEntity", b =>
                 {
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "CreatedBy")
@@ -2236,6 +2432,40 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Navigation("Household");
 
                     b.Navigation("RecordedBy");
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.PaymentIntentEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodEntity", "BillingPeriod")
+                        .WithMany()
+                        .HasForeignKey("BillingPeriodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.HouseholdEntity", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.PaymentEntity", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BillingPeriod");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Household");
+
+                    b.Navigation("Payment");
                 });
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ReceivableEntity", b =>
