@@ -165,7 +165,14 @@
 
     const formatMoney = (value) => Number(value).toLocaleString('vi-VN') + ' đ';
     const formatNumber = (value) => Number(value).toLocaleString('vi-VN');
-    const basisLabels = { DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định', PhuongTien: 'Phương tiện' };
+    const basisLabels = {
+        DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định', PhuongTien: 'Phương tiện', ChiSo: 'Chỉ số'
+    };
+    // Kỳ phí chung cư và kỳ thu hộ cùng tháng là hai kỳ khác nhau nên tên phải có loại kỳ (G6-14)
+    const periodName = (period) =>
+        `${period.kind === 'ThuHo' ? 'Thu hộ' : 'Phí chung cư'} ${String(period.month).padStart(2, '0')}/${period.year}`;
+    // Đơn giá bình quân của bậc thang và giá riêng của căn khác giá chung nên ghi rõ để số lượng × đơn giá không gây hiểu nhầm
+    const rateNote = (line) => ({ BacThang: ' (bình quân các bậc)', GiaRieng: ' (giá riêng của căn)' })[line.rateSource] ?? '';
     const statusBadgeClass = (status) =>
         status === 'DaNopDu' ? 'badge badge-ok'
             : status === 'NopMotPhan' ? 'badge badge-warn' : 'badge badge-muted';
@@ -218,7 +225,7 @@
             const titleWrap = document.createElement('div');
             const title = document.createElement('h2');
             title.className = 'card-title';
-            title.textContent = `Tháng ${String(due.month).padStart(2, '0')}/${due.year}`;
+            title.textContent = periodName(due);
             const sub = document.createElement('p');
             sub.className = 'muted small';
             sub.textContent = `Hạn nộp ${formatDate(due.dueDate)} · Lập ngày ${formatDateTime(due.createdAt)}`;
@@ -236,7 +243,7 @@
                     line.name,
                     basisLabels[line.calculationBasis] ?? line.calculationBasis ?? '',
                     formatNumber(line.quantity),
-                    formatMoney(line.rate),
+                    `${formatMoney(line.rate)}${rateNote(line)}`,
                     formatMoney(line.amount)
                 ]));
 
@@ -265,7 +272,7 @@
         body.replaceChildren(...payments.map((payment) => {
             const tr = document.createElement('tr');
             [
-                `${String(payment.month).padStart(2, '0')}/${payment.year}`,
+                periodName(payment),
                 formatMoney(payment.amount),
                 formatDate(payment.paidAt),
                 formatDateTime(payment.recordedAt),

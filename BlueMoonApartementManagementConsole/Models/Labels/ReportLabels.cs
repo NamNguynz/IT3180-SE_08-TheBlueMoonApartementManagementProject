@@ -17,6 +17,19 @@ public static class ReportLabels
             [FeeType.BaoTriRieng.ToString()] = "Bảo trì riêng"
         };
 
+    /// <summary>
+    /// Loại khoản của ô lọc báo cáo công nợ: thêm Thu hộ (điện, nước, internet) vì mỗi kỳ thu hộ có công nợ riêng.
+    /// Báo cáo thu chi vẫn dùng <see cref="FeeTypes"/>: tiền thu hộ không phải doanh thu (G6-8).
+    /// </summary>
+    public static IReadOnlyList<FeeType> DebtFeeTypes { get; } =
+        [FeeType.BatBuoc, FeeType.TuNguyen, FeeType.BaoTriRieng, FeeType.ThuHo];
+
+    public static IReadOnlyDictionary<string, string> DebtFeeTypeLabels { get; } =
+        new Dictionary<string, string>(FeeTypeLabels)
+        {
+            [FeeType.ThuHo.ToString()] = "Thu hộ (điện, nước, internet)"
+        };
+
     public static IReadOnlyList<(ReportPeriodKind Ky, string Label)> PeriodKinds { get; } =
         [
             (ReportPeriodKind.Tuan, "Tuần"),
