@@ -351,6 +351,26 @@ test('mở tab Đơn giá: mới gọi danh sách hộ, chỉ một lần dù m�
     }
 });
 
+test('đặt giá riêng và tra giá có các option độc lập, kể cả sau khi chuyển tab', async () => {
+    const { page, dispatch } = await open();
+    await dispatch('click', page.buttons.Rates);
+    const own = page.ownFields.apartmentId;
+    const lookup = page.lookupFields.apartmentId;
+    assert.equal(own.options.length, 3);
+    assert.equal(lookup.options.length, 3);
+    for (const [i, option] of own.options.entries()) {
+        assert.notEqual(option, lookup.options[i]);
+        assert.equal(option.parentElement, own);
+        assert.equal(lookup.options[i].parentElement, lookup);
+    }
+    own.value = own.options[1].value;
+    lookup.value = lookup.options[2].value;
+    await dispatch('click', page.buttons.Providers);
+    await dispatch('click', page.buttons.Rates);
+    assert.equal(own.value, '101');
+    assert.equal(lookup.value, '202');
+});
+
 // ===== Nhà cung cấp =====
 
 test('thêm nhà cung cấp: gửi đúng dữ liệu, xóa form, đọc lại danh sách', async () => {
