@@ -176,9 +176,11 @@ export const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
  * confirm (tùy chọn): (thông điệp) => true/false, trả lời hộp thoại window.confirm. Mặc định đồng ý.
  * rootId (tùy chọn): id của phần tử bao cả trang. Khi có rootId, phần tử chưa có cha được gắn vào root,
  * và id nào trang hỏi mà test không khai báo thì tạo tự động (test không kiểm các phần tử này).
+ * absent (tùy chọn): các id mà nếu test không khai báo thì getElementById trả null như trình duyệt, để test được trang
+ * thiếu một phần (vd: tab chỉ có khi bật cờ).
  */
 export async function loadPage(scriptName, {
-    elements, respond, rootId, pathname = '/', elementFromPoint = () => null, confirm = () => true
+    elements, respond, rootId, absent = [], pathname = '/', elementFromPoint = () => null, confirm = () => true
 }) {
     let byId = new Map();
     let root = null;
@@ -205,7 +207,7 @@ export async function loadPage(scriptName, {
         if (byId.has(id)) return byId.get(id);
         const found = root?.querySelector(`#${id}`);
         if (found) return found;
-        if (!root) return null;
+        if (!root || absent.includes(id)) return null;
         const auto = new FakeElement('div', { id });
         root.appendChild(auto);
         byId.set(id, auto);
@@ -219,6 +221,11 @@ export async function loadPage(scriptName, {
         querySelector: (selector) => {
             const last = selector.trim().split(/\s+/).at(-1);
             return last.startsWith('#') ? findById(last.slice(1)) : root?.querySelector(last) ?? null;
+        },
+        // Như querySelector: chỉ hiểu bộ chọn đơn giản, với bộ chọn có nhiều phần thì dùng phần cuối ('.a .b' -> '.b')
+        querySelectorAll: (selector) => {
+            const last = selector.trim().split(/\s+/).at(-1);
+            return last.startsWith('#') ? [findById(last.slice(1))].filter(Boolean) : root?.querySelectorAll(last) ?? [];
         },
         elementFromPoint: (x, y) => elementFromPoint(x, y),
         createElement: (tag) => {
