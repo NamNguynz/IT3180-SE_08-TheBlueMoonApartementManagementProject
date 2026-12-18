@@ -112,6 +112,8 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         var apartmentB = Apartment("-B", residentB.Id);
         db.Apartments.AddRange(apartmentA, apartmentB);
         await db.SaveChangesAsync();
+        Assert.NotNull(apartmentA.Household);
+        Assert.NotNull(apartmentB.Household);
         int a = apartmentA.Household.Id, b = apartmentB.Household.Id;
 
         var motorbike = new VehicleTypeEntity { Name = _tag + " Xe máy", RequiresPlate = true };

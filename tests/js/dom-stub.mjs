@@ -39,6 +39,12 @@ export class FakeElement {
     }
 
     appendChild(child) {
+        // Khi gắn vào cha mới, trình duyệt chuyển phần tử ra khỏi cha cũ.
+        if (child.parentElement) {
+            const siblings = child.parentElement.children;
+            const index = siblings.indexOf(child);
+            if (index !== -1) siblings.splice(index, 1);
+        }
         child.parentElement = this;
         this.children.push(child);
         return child;
@@ -49,8 +55,9 @@ export class FakeElement {
     }
 
     replaceChildren(...children) {
-        children.forEach((c) => { c.parentElement = this; });
-        this.children = children;
+        for (const child of this.children) child.parentElement = null;
+        this.children = [];
+        this.append(...children);
     }
 
     /** classList đọc, ghi trên className, giống trình duyệt. */

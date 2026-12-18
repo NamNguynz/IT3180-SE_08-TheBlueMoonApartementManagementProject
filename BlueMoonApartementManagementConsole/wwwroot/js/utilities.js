@@ -422,10 +422,13 @@
     // ===== Danh sách căn hộ (nạp khi mở tab Đơn giá) =====
 
     const fillApartmentSelects = () => {
-        const options = [option('', 'Chọn căn hộ'),
-            ...(state.households ?? []).map((h) => option(h.apartmentId, `${h.apartmentCode} – hộ ${h.householdNumber}`))];
         for (const form of [el('utOwnRateForm'), el('utLookupForm')]) {
-            if (form) fill(field(form, 'apartmentId'), options, '');
+            if (!form) continue;
+            // Mỗi select cần các phần tử option riêng vì một nút DOM chỉ có một cha.
+            fill(field(form, 'apartmentId'), [
+                option('', 'Chọn căn hộ'),
+                ...(state.households ?? []).map((h) => option(h.apartmentId, `${h.apartmentCode} – hộ ${h.householdNumber}`))
+            ]);
         }
     };
 
