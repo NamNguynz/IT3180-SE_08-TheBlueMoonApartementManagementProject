@@ -21,6 +21,7 @@ node --test --test-reporter=spec tests/js/*.test.mjs
 
 | Ngày | Nội dung | Kết quả | File |
 |---|---|---|---|
+| 18/12/2026 | Toàn bộ test tự động .NET và JavaScript, kèm lần chạy riêng bộ nghiệm thu dịch vụ v2.0 | .NET 877 pass, JavaScript 155 pass, lọc `Acceptance~V` 105 pass. Cả ba lượt 0 skip, 0 fail. | [2026-12-18_ket_qua_test.md](2026-12-18_ket_qua_test.md) |
 | 25/11/2026 | Toàn bộ test tự động: .NET (xUnit) và JavaScript (Node). Dùng cho 5 tài liệu ký ngày 25/11/2026 | .NET 441 pass, 1 skip (Q7), 0 fail; JS 18 pass, 0 fail | [2026-11-25_ket_qua_test.md](2026-11-25_ket_qua_test.md) |
 | 25/11/2026 | Chạy tay Y9 (`acceptance_apartment_profile.md`), K8 bước 1 – 2, K9 phần giao diện (`acceptance_apartment_search.md`) | Đạt, ghi trong ô kết quả của từng tài liệu | Chưa có ảnh |
 | 10/11/2026 | Chạy tay K1 – K4, B4, B9, A4 bước 4, M1 bước 3 – 4, M5, D11 bước 3, kiểm lại lỗi #31 | Đạt, ghi trong `docs/work_checklist.md` | Chưa có ảnh |

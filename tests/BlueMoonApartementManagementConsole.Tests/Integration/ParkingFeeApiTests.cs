@@ -60,6 +60,8 @@ public class ParkingFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     // ===== Khoản thu gửi xe =====
 
+    [Trait("Acceptance", "V1")]
+    [Trait("Acceptance", "V11")]
     [SkippableFact]
     public async Task CreateParkingFee_StoresTheVehicleType_AndAudits()
     {
@@ -83,6 +85,7 @@ public class ParkingFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Contains(type.Name, log.Detail);
     }
 
+    [Trait("Acceptance", "V6")]
     [SkippableFact]
     public async Task CreateParkingFee_InvalidData_IsRejected_AndNothingIsStored()
     {
@@ -128,6 +131,7 @@ public class ParkingFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Equal(1, await OwnFeeCountAsync());
     }
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     public async Task CreateParkingFee_Accountant_IsForbidden()
     {
@@ -143,6 +147,7 @@ public class ParkingFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Equal(0, await OwnFeeCountAsync());
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     public async Task CreateParkingFee_WhenServicesTurnedOff_ReturnsFeatureUnavailable()
     {
@@ -161,6 +166,7 @@ public class ParkingFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
         Assert.Equal(0, await OwnFeeCountAsync());
     }
 
+    [Trait("Acceptance", "V6")]
     [SkippableFact]
     public async Task Database_RejectsInconsistentVehicleFeeRows()
     {
@@ -207,6 +213,7 @@ public class ParkingFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     // ===== Giá mặc định lúc khởi động =====
 
+    [Trait("Acceptance", "V1")]
     [SkippableFact]
     public async Task Startup_CreatesDefaultParkingFees_OnlyOnce()
     {
@@ -231,6 +238,7 @@ public class ParkingFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     // ===== Lập kỳ =====
 
+    [Trait("Acceptance", "V1")]
     [SkippableFact]
     public async Task Period_ChargesVehiclesBeingParked_AndKeepsAmountsWhenTheRateChanges()
     {
@@ -296,6 +304,7 @@ public class ParkingFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     // ===== Tắt cờ ServicesV2 (AC-013) =====
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     public async Task ServicesTurnedOff_BlocksParkingFees_ButPastPeriodsStayCollectable()
     {
@@ -346,6 +355,7 @@ public class ParkingFeeApiTests(BlueMoonAppFactory factory) : IClassFixture<Blue
 
     // ===== Thu tiền, công nợ, báo cáo =====
 
+    [Trait("Acceptance", "V1")]
     [SkippableFact]
     public async Task ParkingFee_FlowsThroughPaymentsDebtsAndReports()
     {

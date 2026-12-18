@@ -51,6 +51,8 @@ public class UtilityProviderApiTests(BlueMoonAppFactory factory) : IClassFixture
 
     // ===== Thêm, sửa, số tài khoản =====
 
+    [Trait("Acceptance", "V2")]
+    [Trait("Acceptance", "V11")]
     [SkippableFact]
     public async Task CreateAndUpdate_StoreTheBankAccountEncrypted_AndNeverLogItOrThePhone()
     {
@@ -98,6 +100,7 @@ public class UtilityProviderApiTests(BlueMoonAppFactory factory) : IClassFixture
         Assert.DoesNotContain(logs, l => new[] { Account, OtherAccount, Phone }.Any(secret => l.Detail!.Contains(secret)));
     }
 
+    [Trait("Acceptance", "V6")]
     [SkippableFact]
     public async Task InvalidData_IsRejected_AndNothingIsStored()
     {
@@ -141,6 +144,7 @@ public class UtilityProviderApiTests(BlueMoonAppFactory factory) : IClassFixture
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
+    [Trait("Acceptance", "V6")]
     [SkippableFact]
     public async Task UpdatingToAnExistingNameOfTheSameType_IsConflict_AndTheTypeCannotChange()
     {
@@ -166,6 +170,7 @@ public class UtilityProviderApiTests(BlueMoonAppFactory factory) : IClassFixture
 
     // ===== Phân quyền và cờ =====
 
+    [Trait("Acceptance", "V9")]
     [SkippableFact]
     public async Task Accountant_CanRead_ButCannotCreateOrUpdate()
     {
@@ -194,6 +199,7 @@ public class UtilityProviderApiTests(BlueMoonAppFactory factory) : IClassFixture
         Assert.Equal(1, await OwnCountAsync());
     }
 
+    [Trait("Acceptance", "V8")]
     [SkippableFact]
     public async Task WhenServicesTurnedOff_WritesReturnFeatureUnavailable_AndStoreNothing()
     {

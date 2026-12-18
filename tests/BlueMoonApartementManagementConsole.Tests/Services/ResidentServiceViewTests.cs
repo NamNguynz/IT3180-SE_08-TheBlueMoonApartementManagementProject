@@ -7,6 +7,7 @@ namespace BlueMoonApartementManagementConsole.Tests.Services;
 /// Ghép dịch vụ của hộ cho cổng cư dân (G6-5): chỉ xe đang gửi, phí gửi xe chỉ lấy dòng tính theo phương tiện,
 /// chỉ số tháng M ghép với kỳ thu hộ tháng M + 1 của đúng nhà cung cấp.
 /// </summary>
+[Trait("Acceptance", "V10")]
 public class ResidentServiceViewTests
 {
     private static readonly VehicleTypeEntity Motorbike = new() { Id = 1, Name = "Xe máy", RequiresPlate = true };
