@@ -402,6 +402,64 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
         Assert.Equal(report.Total + 7_000m, (await IncomeAsync(s.Bqt)).Total);
     }
 
+    // ===== Cổng cư dân và báo cáo công nợ (PR giao diện kỳ thu hộ) =====
+
+    [SkippableFact]
+    public async Task ResidentPortal_ShowsTheRateAndSourceBilledToTheHousehold_NotTheRateOfTheFeeItem()
+    {
+        SkipIfNoDatabase();
+        var s = await StartAsync();
+        var electricity = await CreateProviderAsync(s.Bqt, "D", "Dien", "kWh");
+        var internet = await CreateProviderAsync(s.Bqt, "I", "Internet", "gói");
+        var power = await CreateFeeAsync(s.Bqt, MeterFee("_DIEN", electricity) with { RateMode = RateMode.BacThang, Tiers = Tiers });
+        var net = await CreateFeeAsync(s.Bqt, MeterFee("_NET", internet) with { Rate = 200_000m });
+        var a = await NewHouseholdAsync("-A");
+        var b = await NewHouseholdAsync("-B");
+        // Căn A có giá riêng cho internet: khoản của kỳ vẫn ghi giá chung 200.000, dòng của hộ A là 150.000
+        await ReadAsync<FeeItemResponse>(await SetOwnRateAsync(s.Bqt, net.Id, a.ApartmentId, 150_000m, Today));
+        await RecordAsync(s, electricity, ThisMonth, (a, 0m, 120m), (b, 0m, 120m));
+        var period = await CreatePeriodAsync(s.Accountant, NextMonth, [power.Id, net.Id]);
+        var resident = await LoginAsync(factory, s.Roles.Resident, UserRole.CU_DAN);
+
+        await LinkResidentAsync(a, s.Roles.Resident);
+        var dueA = await MyDueAsync(resident, period.Id);
+        Assert.Equal(BillingPeriodKind.ThuHo, dueA.Kind);
+        AssertResidentLine(dueA, power, 120m, 2_375m, 285_000m, RateSource.BacThang);
+        AssertResidentLine(dueA, net, 1m, 150_000m, 150_000m, RateSource.GiaRieng);
+        Assert.Equal(435_000m, dueA.TotalDue);
+
+        await LinkResidentAsync(b, s.Roles.Resident);
+        var dueB = await MyDueAsync(resident, period.Id);
+        AssertResidentLine(dueB, power, 120m, 2_375m, 285_000m, RateSource.BacThang);
+        AssertResidentLine(dueB, net, 1m, 200_000m, 200_000m, RateSource.Chung);
+    }
+
+    [SkippableFact]
+    public async Task DebtReport_CanFilterToUtilityFees_WhileTheIncomeReportKeepsItsThreeFeeTypes()
+    {
+        SkipIfNoDatabase();
+        var s = await StartAsync();
+        var provider = await CreateProviderAsync(s.Bqt, "D", "Dien", "kWh");
+        var power = await CreateFeeAsync(s.Bqt, MeterFee("_DIEN", provider) with { RateMode = RateMode.BacThang, Tiers = Tiers });
+        var a = await NewHouseholdAsync("-A");
+        await RecordAsync(s, provider, ThisMonth, (a, 0m, 40m));
+        var period = await CreatePeriodAsync(s.Accountant, NextMonth, [power.Id]);
+
+        async Task<DebtReportResult> DebtAsync(string filter) => await ReadAsync<DebtReportResult>(await s.Bqt.GetAsync(
+            $"/api/bao-cao/thu-cong-no?kyThu={period.Id}{filter}&ho={a.Code}&page=1&pageSize=5"));
+
+        var utility = await DebtAsync("&loaiKhoan=ThuHo");
+        Assert.Equal(80_000m, utility.Summary.MustPay);
+        Assert.Equal(a.Code, Assert.Single(utility.Rows.Items).ApartmentCode);
+        // Kỳ thu hộ không có khoản bắt buộc nào, nên lọc khoản bắt buộc không ra hộ nào
+        Assert.Empty((await DebtAsync("&loaiKhoan=BatBuoc")).Rows.Items);
+        Assert.Equal(80_000m, (await DebtAsync(string.Empty)).Summary.MustPay);
+        Assert.Contains("thu hộ tháng", utility.PeriodLabel);
+
+        // Báo cáo thu chi vẫn chỉ có ba loại khoản: tiền thu hộ không phải doanh thu (G6-8)
+        Assert.Equal(["BatBuoc", "TuNguyen", "BaoTriRieng"], (await IncomeAsync(s.Bqt)).FeeTypes);
+    }
+
     // ===== Từ chối =====
 
     [SkippableFact]
@@ -675,6 +733,29 @@ public class UtilityBillingApiTests(BlueMoonAppFactory factory) : IClassFixture<
     {
         var collection = await ReadAsync<PeriodCollectionResponse>(await client.GetAsync($"/api/thu-tien/ky-thu/{periodId}"));
         return collection.Households.Single(h => h.ApartmentCode == apartmentCode);
+    }
+
+    private static async Task<ResidentDueResponse> MyDueAsync(HttpClient resident, int periodId) =>
+        Assert.Single(await ReadAsync<List<ResidentDueResponse>>(await resident.GetAsync("/api/cu-dan/khoan-can-dong")),
+            d => d.BillingPeriodId == periodId);
+
+    private static void AssertResidentLine(
+        ResidentDueResponse due, FeeItemResponse fee, decimal quantity, decimal rate, decimal amount, RateSource source)
+    {
+        var line = due.Lines.Single(l => l.FeeItemId == fee.Id);
+        Assert.Equal((quantity, rate, amount, source), (line.Quantity, line.Rate, line.Amount, line.RateSource));
+        // Cư dân kiểm được: số lượng × đơn giá hiện trên màn hình ra đúng số tiền
+        Assert.Equal(amount, Math.Round(line.Quantity * line.Rate, 0, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>Gắn tài khoản cư dân vào nhân khẩu của hộ (gỡ khỏi hộ khác trước, vì mỗi tài khoản chỉ gắn một nhân khẩu).</summary>
+    private async Task LinkResidentAsync(Household household, AppUserEntity user)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Residents.Where(r => r.UserId == user.Id).ExecuteUpdateAsync(u => u.SetProperty(r => r.UserId, (int?)null));
+        await db.Residents.Where(r => r.HouseholdId == household.HouseholdId)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.UserId, (int?)user.Id));
     }
 
     private static async Task<IncomeReportResult> IncomeAsync(HttpClient client)

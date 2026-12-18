@@ -255,7 +255,7 @@
         const previous = select.value;
         const options = [new Option('Chọn kỳ thu', '')];
         response.data.forEach((p) => options.push(
-            new Option(`Tháng ${String(p.month).padStart(2, '0')}/${p.year}`, String(p.id))));
+            new Option(`${p.kind === 'ThuHo' ? 'Thu hộ' : 'Phí chung cư'} ${String(p.month).padStart(2, '0')}/${p.year}`, String(p.id))));
         select.replaceChildren(...options);
         if (options.some((o) => o.value === previous)) select.value = previous;
         return true;

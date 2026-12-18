@@ -7,7 +7,7 @@
 <PageTitle>Kỳ thu - Bluemoon</PageTitle>
 
 <HeadContent>
-    <link rel="stylesheet" href="css/billing-periods.css?v=4" />
+    <link rel="stylesheet" href="css/billing-periods.css?v=5" />
 </HeadContent>
 
 @* PBI-014: xử lý ở wwwroot/js/billing-periods.js, gọi api/ky-thu. Quy tắc lập bảng kê nằm ở BillingPeriodService,
@@ -27,12 +27,19 @@
     <section id="bpCreate" class="card-box" hidden>
         <h2 class="card-title">Lập kỳ thu mới</h2>
         <p class="muted small">
-            Chỉ chọn được khoản thu bắt buộc; các khoản của mỗi hộ gộp thành một lần thu. Khoản toàn chung cư thu của mọi hộ,
+            Kỳ phí chung cư chỉ nhận khoản thu bắt buộc; các khoản của mỗi hộ gộp thành một lần thu. Khoản toàn chung cư thu của mọi hộ,
             mỗi chu kỳ một lần. Khoản chỉ định hộ thu của các hộ bạn chọn và lập được nhiều kỳ trong một tháng.
-            Lập được kỳ của các tháng trước (lập bù), tháng này và lập trước kỳ của tháng sau. Đóng góp tự nguyện thu theo đợt riêng.
+            Kỳ thu hộ chỉ nhận điện, nước, internet và có biên nhận riêng. Lập được kỳ của các tháng trước (lập bù),
+            tháng này và lập trước kỳ của tháng sau. Đóng góp tự nguyện thu theo đợt riêng.
         </p>
         <form id="bpCreateForm">
             <div class="filter-bar">
+                <label>Loại kỳ
+                    <select name="kind" aria-label="Loại kỳ thu">
+                        <option value="PhiChungCu" selected>Phí chung cư</option>
+                        <option value="ThuHo">Thu hộ (điện, nước, internet)</option>
+                    </select>
+                </label>
                 <label>Kỳ thu (tháng)
                     <input name="period" type="month" required />
                 </label>
@@ -46,8 +53,9 @@
                     <input name="note" maxlength="500" />
                 </label>
             </div>
+            <p id="bpKindHint" class="bp-kind-hint" role="status" hidden></p>
             <fieldset class="bp-fee-items">
-                <legend>Khoản thu đưa vào kỳ (đơn giá lấy theo ngày tính phí; khoản diện tích chọn thêm cách đặt giá)</legend>
+                <legend id="bpFeeLegend">Khoản thu đưa vào kỳ (đơn giá lấy theo ngày tính phí; khoản diện tích chọn thêm cách đặt giá)</legend>
                 <div id="bpFeeItemOptions" class="bp-fee-item-options"></div>
                 <p id="bpFeeItemEmpty" class="muted small" hidden>
                     Chưa có khoản thu bắt buộc nào. Ban quản trị tạo ở trang Khoản thu và đơn giá.
@@ -63,7 +71,7 @@
     @* Pop-up chọn hộ: hiện khi tích một khoản thu chỉ định hộ. Phải chọn ít nhất một hộ mới xác nhận được. *@
     <dialog id="bpTargetDialog" class="bp-target-dialog" aria-labelledby="bpTargetTitle">
         <h2 id="bpTargetTitle" class="card-title"></h2>
-        <p class="muted small">Chọn các hộ phải nộp khoản này trong kỳ. Chọn được nhiều hộ, nhưng phải chọn ít nhất một hộ.</p>
+        <p id="bpTargetHelp" class="muted small">Chọn các hộ phải nộp khoản này trong kỳ. Chọn được nhiều hộ, nhưng phải chọn ít nhất một hộ.</p>
         <div class="bp-target-tools">
             <input id="bpTargetSearch" type="search" placeholder="Tìm mã căn, số hộ khẩu..." aria-label="Tìm hộ" autocomplete="off" />
             <label class="bp-target-all">
@@ -137,6 +145,16 @@
                 <span class="muted small">Tổng phải thu</span>
                 <strong id="bpDetailTotal"></strong>
             </div>
+        </div>
+
+        <div id="bpPending" class="alert alert-warn bp-pending" role="status" hidden>
+            <strong id="bpPendingTitle">Hộ chờ chỉ số</strong>
+            <div id="bpPendingRows"></div>
+            <p class="small">
+                Hộ chưa có chỉ số: nhập ở trang Điện nước, tab Chỉ số. Hộ đã có chỉ số nhưng chưa có khoản phải thu
+                được thêm vào kỳ này khi bấm Bổ sung; số tiền tính theo đơn giá đã chụp của kỳ.
+            </p>
+            <button type="button" id="bpSupplement" class="btn-approve" data-action="supplement">Bổ sung</button>
         </div>
 
         <h3>Khoản thu và đơn giá đã áp dụng</h3>
