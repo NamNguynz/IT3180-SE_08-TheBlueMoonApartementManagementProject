@@ -341,6 +341,70 @@
         if (event.target.id === 'rpClaimMode') syncClaimMode();
     });
 
+    // ---- Dịch vụ của hộ (G6-5) ----
+
+    const serviceLabels = { Dien: 'Điện', Nuoc: 'Nước', Internet: 'Internet' };
+    const monthLabel = (year, month) => `${String(month).padStart(2, '0')}/${year}`;
+
+    const fillRows = (bodyId, emptyId, rows) => {
+        const body = el(bodyId);
+        if (!body) return;
+        body.replaceChildren(...rows.map((values) => {
+            const tr = document.createElement('tr');
+            values.forEach((value) => tr.append(cell(value)));
+            return tr;
+        }));
+        const empty = el(emptyId);
+        if (empty) empty.hidden = rows.length > 0;
+    };
+
+    // Không có tab (cờ ServicesV2 tắt) thì không gọi API. Trang đã đổi trong lúc chờ thì bỏ kết quả.
+    const loadServices = async () => {
+        if (!el('rpTabServices')) return;
+        const result = await api('/api/cu-dan/dich-vu');
+        if (result.status === 401 || !el('rpTabServices')) return;
+
+        const error = el('rpServicesError');
+        const content = el('rpServicesContent');
+        if (!result.ok) {
+            error.textContent = result.data?.message || 'Không tải được dịch vụ của hộ.';
+            error.hidden = false;
+            content.hidden = true;
+            return;
+        }
+        error.hidden = true;
+        content.hidden = false;
+
+        const services = result.data ?? {};
+        fillRows('rpVehicleList', 'rpVehicleEmpty', (services.vehicles ?? []).map((vehicle) => [
+            vehicle.vehicleType,
+            vehicle.plate ?? 'Không có biển',
+            vehicle.slotCode ?? 'Chưa gán chỗ',
+            formatDate(vehicle.registeredAt)
+        ]));
+        fillRows('rpParkingFeeList', 'rpParkingFeeEmpty', (services.parkingFees ?? []).map((fee) => [
+            periodName(fee),
+            `${fee.code} – ${fee.name}`,
+            formatNumber(fee.quantity),
+            formatMoney(fee.rate),
+            formatMoney(fee.amount)
+        ]));
+        fillRows('rpUsageList', 'rpUsageEmpty', (services.usages ?? []).map((usage) => {
+            const billed = usage.billingPeriodId != null;
+            return [
+                monthLabel(usage.year, usage.month),
+                serviceLabels[usage.serviceType] ?? usage.serviceType,
+                usage.providerName,
+                formatNumber(usage.previousReading),
+                formatNumber(usage.currentReading),
+                `${formatNumber(usage.consumption)} ${usage.unit}`,
+                billed ? periodName({ kind: 'ThuHo', month: usage.periodMonth, year: usage.periodYear }) : 'Chưa vào kỳ',
+                billed ? `${formatMoney(usage.rate)}${rateNote(usage)}` : '—',
+                billed ? formatMoney(usage.amount) : '—'
+            ];
+        }));
+    };
+
     const load = () => {
         if (!root()) return;
         syncClaimMode();
@@ -348,6 +412,7 @@
         loadClaims();
         loadDues();
         loadPayments();
+        loadServices();
     };
     load();
     if (window.Blazor?.addEventListener) window.Blazor.addEventListener('enhancedload', load);
