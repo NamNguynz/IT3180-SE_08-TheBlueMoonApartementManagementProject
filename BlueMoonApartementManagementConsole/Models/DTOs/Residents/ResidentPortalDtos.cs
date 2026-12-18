@@ -75,7 +75,10 @@ public sealed record ReviewResidentClaimRequest
     public string? Note { get; init; }
 }
 
-/// <summary>Một khoản thu trong kỳ mà hộ phải nộp, kèm đơn giá và cơ sở tính đã áp dụng.</summary>
+/// <summary>
+/// Một khoản thu trong kỳ mà hộ phải nộp, kèm đơn giá và cơ sở tính đã áp dụng cho chính hộ đó.
+/// RateSource cho biết đơn giá là giá chung, theo loại căn, bình quân bậc thang hay giá riêng của căn.
+/// </summary>
 public sealed record ResidentDueLineResponse(
     int FeeItemId,
     string Code,
@@ -83,7 +86,8 @@ public sealed record ResidentDueLineResponse(
     CalculationBasis? CalculationBasis,
     decimal Quantity,
     decimal Rate,
-    decimal Amount);
+    decimal Amount,
+    RateSource RateSource = RateSource.Chung);
 
 /// <summary>Tổng hợp một kỳ thu của hộ: phải nộp, đã nộp, còn thiếu và trạng thái.</summary>
 public sealed record ResidentDueResponse(
