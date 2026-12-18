@@ -81,17 +81,17 @@ export class FakeElement {
     }
 
     /**
-     * Bộ chọn đơn giản: '#id', '.class', '[data-ten-thuoc-tinh]' (có thuộc tính data-*) hoặc tên thẻ;
+     * Bộ chọn đơn giản: '#id', '.class', '[data-ten-thuoc-tinh]' (có thuộc tính data-*), '[data-ten-thuoc-tinh="giá trị"]' hoặc tên thẻ;
      * nhiều bộ chọn cách nhau bằng dấu phẩy. Thuộc tính data-* đọc từ dataset kiểu camelCase như trình duyệt (data-pk-tab ↔ pkTab).
      */
     matches(selector) {
         return selector.split(',').map((s) => s.trim()).some((s) => {
             if (s.startsWith('#')) return this.id === s.slice(1);
             if (s.startsWith('.')) return this.classList.contains(s.slice(1));
-            const data = /^\[data-([a-z0-9-]+)\]$/.exec(s);
+            const data = /^\[data-([a-z0-9-]+)(?:="([^"]*)")?\]$/.exec(s);
             if (data) {
                 const key = data[1].replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
-                return this.dataset[key] !== undefined;
+                return data[2] === undefined ? this.dataset[key] !== undefined : String(this.dataset[key]) === data[2];
             }
             return this.tagName === s.toUpperCase();
         });
@@ -261,6 +261,8 @@ export async function loadPage(scriptName, {
     const window = {
         redirectToLogin,
         Blazor,
+        addEventListener: () => { },
+        removeEventListener: () => { },
         confirm: (message) => {
             confirms.push(message);
             return confirm(message);
@@ -268,7 +270,7 @@ export async function loadPage(scriptName, {
     };
 
     const context = vm.createContext({
-        document, window, location, fetch, URLSearchParams, setTimeout, console, Option, MutationObserver
+        document, window, location, fetch, URLSearchParams, FormData, setTimeout, console, Option, MutationObserver
     });
     const source = readFileSync(path.join(JS_DIR, scriptName), 'utf8');
     vm.runInContext(source, context, { filename: scriptName });
