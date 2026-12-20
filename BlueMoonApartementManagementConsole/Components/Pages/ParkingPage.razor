@@ -1,0 +1,294 @@
+@page "/dich-vu/gui-xe"
+@attribute [Authorize(Policy = "TaiChinh")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
+@using BlueMoonApartementManagementConsole.Models
+
+@inject IOptions<FeatureOptions> Features
+
+<PageTitle>Gửi xe - Bluemoon</PageTitle>
+
+<HeadContent>
+    <link rel="stylesheet" href="@Assets["css/parking.css"]" />
+</HeadContent>
+
+@if (!Features.Value.ServicesV2)
+{
+    <section class="page">
+        <div class="page-head">
+            <h1>Gửi xe</h1>
+        </div>
+        <div class="alert" role="alert">Tính năng không khả dụng.</div>
+    </section>
+}
+else
+{
+    <section id="parkingPage" class="page parking-page">
+        <div class="page-head">
+            <h1>Gửi xe</h1>
+            <p class="muted">Quản lý bãi gửi xe, chỗ đỗ và phương tiện của từng hộ.</p>
+        </div>
+
+        <div id="pkAlert" class="alert" role="alert" hidden></div>
+
+        <div class="tabs" role="tablist" aria-label="Gửi xe">
+            <button type="button" class="tab-button is-active" role="tab" id="pkTabZonesBtn"
+                    aria-selected="true" aria-controls="pkTabZones" data-pk-tab="pkTabZones">
+                Bãi và chỗ đỗ
+            </button>
+            <button type="button" class="tab-button" role="tab" id="pkTabVehiclesBtn"
+                    aria-selected="false" aria-controls="pkTabVehicles" data-pk-tab="pkTabVehicles">
+                Phương tiện
+            </button>
+            <button type="button" class="tab-button" role="tab" id="pkTabFeesBtn"
+                    aria-selected="false" aria-controls="pkTabFees" data-pk-tab="pkTabFees">
+                Phí gửi xe
+            </button>
+        </div>
+
+        <div id="pkTabZones" class="tab-panel is-active" role="tabpanel" aria-labelledby="pkTabZonesBtn">
+            <AuthorizeView Policy="QuanTriHeThong" Context="zoneAuth">
+                <Authorized>
+                    <details class="card-box pk-create">
+                        <summary>Tạo bãi gửi xe</summary>
+                        <form id="pkZoneForm" class="filter-bar">
+                            <label>Mã bãi
+                                <input name="code" required maxlength="10" placeholder="VD: B1" />
+                            </label>
+                            <label>Tên bãi
+                                <input name="name" required maxlength="100" placeholder="VD: Hầm B1" />
+                            </label>
+                            <label>Số hàng
+                                <input name="rows" type="number" min="1" max="50" required />
+                            </label>
+                            <label>Số cột
+                                <input name="cols" type="number" min="1" max="50" required />
+                            </label>
+                            <label>Ghi chú
+                                <input name="note" maxlength="500" />
+                            </label>
+                            <div class="filter-actions">
+                                <button type="submit" class="btn-approve">Tạo bãi</button>
+                            </div>
+                        </form>
+                    </details>
+                </Authorized>
+            </AuthorizeView>
+
+            <div id="pkZonesEmpty" class="empty-state" hidden>
+                <p>Chưa có bãi gửi xe nào.</p>
+            </div>
+
+            <div id="pkZoneArea" class="card-box" hidden>
+                <div class="filter-bar">
+                    <label>Bãi
+                        <select id="pkZoneSelect"></select>
+                    </label>
+                    <label>Cỡ ô
+                        <input id="pkZoom" type="range" min="28" max="64" step="1" value="40" />
+                    </label>
+                </div>
+
+                <ul class="pk-legend">
+                    @foreach (var (status, label) in ParkingLabels.All)
+                    {
+                        <li><span class="pk-swatch pk-cell-@status"></span> @label</li>
+                    }
+                </ul>
+
+                <AuthorizeView Policy="QuanTriHeThong" Context="paintAuth">
+                    <Authorized>
+                        <div id="pkToolbar" class="pk-toolbar">
+                            <button type="button" class="btn-secondary is-active" data-pk-mode="ChoGuiXe" aria-pressed="true">Tô chỗ gửi xe</button>
+                            <button type="button" class="btn-secondary" data-pk-mode="Trong" aria-pressed="false">Xóa thành ô trống</button>
+                            <button type="button" class="btn-secondary" data-pk-mode="assign" aria-pressed="false">Gán hộ</button>
+                            <span id="pkPendingCount" class="muted">Chưa có thay đổi</span>
+                            <button type="button" id="pkSave" class="btn-approve" disabled>Lưu</button>
+                            <button type="button" id="pkDiscard" class="btn-secondary" disabled>Hủy thay đổi</button>
+                        </div>
+                    </Authorized>
+                </AuthorizeView>
+
+                <div class="pk-grid-wrap">
+                    <div id="pkGrid" class="pk-grid"></div>
+                </div>
+
+                <AuthorizeView Policy="QuanTriHeThong" Context="assignAuth">
+                    <Authorized>
+                        <form id="pkAssignForm" class="filter-bar pk-assign" hidden>
+                            <p id="pkAssignTarget"></p>
+                            <label>Hộ
+                                <select name="householdId" id="pkAssignHousehold" required></select>
+                            </label>
+                            <div class="filter-actions">
+                                <button type="submit" class="btn-approve">Gán hộ</button>
+                                <button type="button" id="pkUnassign" class="btn-secondary" hidden>Bỏ gán</button>
+                                <button type="button" id="pkAssignClose" class="btn-secondary">Đóng</button>
+                            </div>
+                        </form>
+                    </Authorized>
+                </AuthorizeView>
+            </div>
+        </div>
+
+        <div id="pkTabVehicles" class="tab-panel" role="tabpanel" aria-labelledby="pkTabVehiclesBtn">
+            <form id="pkSearchForm" class="filter-bar">
+                <label>Hộ
+                    <select name="householdId" id="pkFilterHousehold"></select>
+                </label>
+                <label>Biển số
+                    <input name="plate" type="search" placeholder="Nhập đủ biển số" maxlength="20" />
+                </label>
+                <div class="filter-actions">
+                    <button type="submit" class="btn-approve">Tìm</button>
+                    <button type="button" id="pkSearchClear" class="btn-secondary">Bỏ lọc</button>
+                </div>
+            </form>
+
+            <AuthorizeView Policy="QuanTriHeThong" Context="vehicleAuth">
+                <Authorized>
+                    <div class="card-box">
+                        <h2 id="pkVehicleFormTitle">Đăng ký xe</h2>
+                        <form id="pkVehicleForm" class="filter-bar">
+                            <label>Hộ
+                                <select name="householdId" required></select>
+                            </label>
+                            <label>Loại xe
+                                <select name="vehicleTypeId" required></select>
+                            </label>
+                            <label>Biển số
+                                <input name="plate" maxlength="20" placeholder="vd 29A-123.45" />
+                            </label>
+                            <label>Chỗ đỗ
+                                <select name="slotId"></select>
+                            </label>
+                            <div class="filter-actions">
+                                <button type="submit" class="btn-approve" id="pkVehicleSubmit">Đăng ký</button>
+                                <button type="button" class="btn-secondary" id="pkVehicleCancel" hidden>Hủy sửa</button>
+                            </div>
+                        </form>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+
+            <div id="pkVehiclesEmpty" class="empty-state" hidden>
+                <p>Chưa có phương tiện nào.</p>
+            </div>
+
+            <div class="card-box">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Biển số</th>
+                                <th>Loại xe</th>
+                                <th>Hộ</th>
+                                <th>Chỗ đỗ</th>
+                                <th>Trạng thái</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pkVehicleRows"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <AuthorizeView Policy="QuanTriHeThong" Context="typeAuth">
+                <Authorized>
+                    <details class="card-box pk-types">
+                        <summary>Loại xe</summary>
+                        <form id="pkTypeForm" class="filter-bar">
+                            <label>Tên loại xe
+                                <input name="name" required maxlength="50" />
+                            </label>
+                            <label class="pk-check">
+                                <input name="requiresPlate" type="checkbox" checked /> Cần biển số
+                            </label>
+                            <div class="filter-actions">
+                                <button type="submit" class="btn-approve">Thêm loại xe</button>
+                            </div>
+                        </form>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Tên</th>
+                                        <th>Biển số</th>
+                                        <th>Trạng thái</th>
+                                        <th>Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pkTypeRows"></tbody>
+                            </table>
+                        </div>
+                    </details>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+
+        <div id="pkTabFees" class="tab-panel" role="tabpanel" aria-labelledby="pkTabFeesBtn">
+            <div class="card-box">
+                <p class="muted">
+                    Mỗi loại xe là một khoản thu hàng tháng, tính theo số xe đang gửi của hộ khi lập kỳ thu.
+                    Loại xe chưa có khoản thu thì chưa được tính phí.
+                </p>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Loại xe</th>
+                                <th>Trạng thái</th>
+                                <th>Khoản thu</th>
+                                <th>Đơn giá (đ/xe/tháng)</th>
+                                <th>Hiệu lực từ</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pkFeeRows"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <AuthorizeView Policy="QuanTriHeThong" Context="feeAuth">
+                <Authorized>
+                    <form id="pkFeeCreateForm" class="card-box filter-bar" hidden>
+                        <h2 id="pkFeeCreateTitle">Tạo khoản thu gửi xe</h2>
+                        <label>Mã khoản thu
+                            <input name="code" required maxlength="30" />
+                        </label>
+                        <label>Tên khoản thu
+                            <input name="name" required maxlength="100" />
+                        </label>
+                        <label>Đơn giá (đ/xe/tháng)
+                            <input name="rate" type="number" min="1" step="1" required />
+                        </label>
+                        <label>Hiệu lực từ
+                            <input name="effectiveFrom" type="date" required />
+                        </label>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn-approve">Tạo khoản thu</button>
+                            <button type="button" id="pkFeeCreateCancel" class="btn-secondary">Hủy</button>
+                        </div>
+                    </form>
+                    <form id="pkFeeRateForm" class="card-box filter-bar" hidden>
+                        <h2 id="pkFeeRateTitle">Đổi đơn giá</h2>
+                        <label>Đơn giá mới (đ/xe/tháng)
+                            <input name="rate" type="number" min="1" step="1" required />
+                        </label>
+                        <label>Hiệu lực từ
+                            <input name="effectiveFrom" type="date" required />
+                        </label>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn-approve">Lưu đơn giá</button>
+                            <button type="button" id="pkFeeRateCancel" class="btn-secondary">Hủy</button>
+                        </div>
+                    </form>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+    </section>
+}

@@ -174,24 +174,27 @@ public sealed class ResidentPortalService(
             .GroupBy(p => p.BillingPeriodId)
             .ToDictionary(g => g.Key, g => g.Sum(p => p.Amount));
 
+        // Gom theo id, không theo đối tượng: dữ liệu đọc không theo dõi nên mỗi khoản mang một bản sao riêng của kỳ,
+        // gom theo đối tượng sẽ tách một kỳ có nhiều khoản thành nhiều thẻ
         return receivables
-            .GroupBy(r => r.BillingPeriodItem.BillingPeriod)
+            .GroupBy(r => r.BillingPeriodItem.BillingPeriodId)
             .Select(group =>
             {
-                var period = group.Key;
+                var period = group.First().BillingPeriodItem.BillingPeriod;
                 var lines = group
-                    .GroupBy(r => r.BillingPeriodItem)
+                    .GroupBy(r => r.BillingPeriodItemId)
                     .Select(itemGroup =>
                     {
-                        var item = itemGroup.Key;
+                        var item = itemGroup.First().BillingPeriodItem;
                         return new ResidentDueLineResponse(
                             item.FeeItemId,
                             item.FeeItem.Code,
                             item.FeeItem.Name,
                             item.FeeItem.CalculationBasis,
                             itemGroup.Sum(r => r.Quantity),
-                            item.Rate ?? itemGroup.Max(r => r.Rate),
-                            itemGroup.Sum(r => r.Amount));
+                            itemGroup.Max(r => r.Rate),
+                            itemGroup.Sum(r => r.Amount),
+                            itemGroup.First().RateSource);
                     })
                     .OrderBy(line => line.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("vi-VN"), true))
                     .ToList();
@@ -203,7 +206,7 @@ public sealed class ResidentPortalService(
                     : totalPaid >= totalDue ? PaymentStatus.DaNopDu : PaymentStatus.NopMotPhan;
 
                 return new ResidentDueResponse(
-                    period.Id, period.Year, period.Month, period.DueDate, period.CreatedAt,
+                    period.Id, period.Year, period.Month, period.Kind, period.DueDate, period.CreatedAt,
                     totalDue, totalPaid, Math.Max(totalDue - totalPaid, 0), status, lines);
             })
             .OrderByDescending(d => d.Year)
@@ -222,7 +225,7 @@ public sealed class ResidentPortalService(
 
         var payments = await repo.GetPaymentsByHouseholdAsync(householdId.Value, ct);
         return payments.Select(p => new ResidentPaymentResponse(
-            p.Id, p.BillingPeriod.Year, p.BillingPeriod.Month, p.Amount,
+            p.Id, p.BillingPeriod.Year, p.BillingPeriod.Month, p.BillingPeriod.Kind, p.Amount,
             p.PaidAt, p.RecordedAt, p.Method, p.Reference, p.Note)).ToList();
     }
 

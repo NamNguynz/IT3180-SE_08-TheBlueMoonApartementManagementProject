@@ -44,7 +44,7 @@ public sealed class DebtService(
 
     public async Task<IReadOnlyList<ReminderResponse>> GetRemindersAsync(int periodId, int householdId, CancellationToken ct = default) =>
         (await repo.GetRemindersAsync(periodId, householdId, ct))
-            .Select(r => new ReminderResponse(r.Id, r.BillingPeriodId, r.BillingPeriod.Year, r.BillingPeriod.Month,
+            .Select(r => new ReminderResponse(r.Id, r.BillingPeriodId, r.BillingPeriod.Year, r.BillingPeriod.Month, r.BillingPeriod.Kind,
                 r.HouseholdId, r.Household.HouseholdNumber, r.Remaining, r.Channel, r.Note,
                 r.RemindedBy.Username, r.RemindedAt))
             .ToList();
@@ -78,11 +78,13 @@ public sealed class DebtService(
             {
                 // Ghi tên kỳ (tháng/năm) cho Kế toán dễ hiểu; kỳ không có dòng phải thu nào thì đành ghi mã kỳ
                 var period = debts.Values.FirstOrDefault(d => d.BillingPeriodId == item.BillingPeriodId);
-                var periodName = period is null ? $"#{item.BillingPeriodId}" : $"tháng {period.Month:00}/{period.Year}";
-                return Invalid($"Hộ #{item.HouseholdId} không có khoản phải thu trong kỳ thu {periodName}.");
+                var periodName = period is null
+                    ? $"kỳ thu #{item.BillingPeriodId}"
+                    : BillingPeriodLabels.Phrase(period.Kind, period.Year, period.Month);
+                return Invalid($"Hộ #{item.HouseholdId} không có khoản phải thu trong {periodName}.");
             }
             if (debt.Remaining <= 0)
-                return Invalid($"Hộ {debt.HouseholdNumber} đã nộp đủ kỳ thu tháng {debt.Month:00}/{debt.Year}, không cần nhắc.");
+                return Invalid($"Hộ {debt.HouseholdNumber} đã nộp đủ {BillingPeriodLabels.Phrase(debt.Kind, debt.Year, debt.Month)}, không cần nhắc.");
         }
 
         // Bước 3: lưu các lần nhắc kèm số còn thiếu lúc nhắc, rồi ghi nhật ký từng hộ
@@ -106,9 +108,9 @@ public sealed class DebtService(
         {
             var debt = debts[(reminder.BillingPeriodId, reminder.HouseholdId)];
             await audit.LogAsync(AuditAction.RecordDebtReminder, actorName, actorId, reminder.Id.ToString(),
-                $"Nhắc nộp kỳ thu tháng {debt.Month:00}/{debt.Year}: hộ {debt.HouseholdNumber}, " +
+                $"Nhắc nộp {BillingPeriodLabels.Phrase(debt.Kind, debt.Year, debt.Month)}: hộ {debt.HouseholdNumber}, " +
                 $"còn thiếu {PaymentService.Money(reminder.Remaining)} đ ({DebtLabels.Label(channel)})", ct);
-            responses.Add(new ReminderResponse(reminder.Id, reminder.BillingPeriodId, debt.Year, debt.Month,
+            responses.Add(new ReminderResponse(reminder.Id, reminder.BillingPeriodId, debt.Year, debt.Month, debt.Kind,
                 reminder.HouseholdId, debt.HouseholdNumber, reminder.Remaining, reminder.Channel, reminder.Note,
                 actorName, reminder.RemindedAt));
         }
@@ -134,7 +136,7 @@ public sealed class DebtService(
                 var remaining = due.AmountDue - amountPaid;
                 var isOverdue = remaining > 0 && today > due.DueDate;
                 var reminder = reminders.GetValueOrDefault((due.BillingPeriodId, due.HouseholdId));
-                return new DebtRowResponse(due.BillingPeriodId, due.Year, due.Month, due.DueDate,
+                return new DebtRowResponse(due.BillingPeriodId, due.Year, due.Month, due.Kind, due.DueDate,
                     due.HouseholdId, due.HouseholdNumber, due.ApartmentCode, due.Building,
                     due.AmountDue, amountPaid, remaining, PaymentService.StatusOf(due.AmountDue, amountPaid),
                     isOverdue, isOverdue ? today.DayNumber - due.DueDate.DayNumber : 0,

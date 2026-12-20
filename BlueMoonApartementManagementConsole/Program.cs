@@ -1,5 +1,6 @@
 using BlueMoonApartementManagementConsole.Data;
 using BlueMoonApartementManagementConsole.Data.Seed;
+using BlueMoonApartementManagementConsole.Infrastructure.Features;
 using BlueMoonApartementManagementConsole.Infrastructure.FileStorage;
 using BlueMoonApartementManagementConsole.Infrastructure.Security;
 using BlueMoonApartementManagementConsole.Infrastructure.Validation;
@@ -15,6 +16,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Globalization;
@@ -28,6 +30,9 @@ builder.Services.AddSingleton<IPasswordHasher<AppUserEntity>, PasswordHasher<App
 builder.Services.AddSingleton<IPersonalDataEncryptor>(sp =>
     new PersonalDataEncryptor(sp.GetRequiredService<IConfiguration>()[PersonalDataEncryptor.ConfigKey]));
 builder.Services.AddScoped<IAppUserRepo, AppUserRepo>();
+builder.Services.AddScoped<ICommunityRepository, CommunityRepository>();
+builder.Services.AddScoped<ICommunityService, CommunityService>();
+builder.Services.AddSingleton<IComplaintAttachmentStore, ComplaintAttachmentStore>();
 builder.Services.AddScoped<IApartmentProfileRepository, ApartmentProfileRepository>();
 builder.Services.AddScoped<IAuditRepository, AuditRepository>();
 builder.Services.AddScoped<IAuditService, AuditService>();
@@ -36,6 +41,10 @@ builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddOptions<LoginLockoutOptions>()
     .Bind(builder.Configuration.GetSection(LoginLockoutOptions.Section))
     .Validate(o => o.MaxFailedAttempts >= 1 && o.Minutes >= 1, "Lockout: MaxFailedAttempts và Minutes phải từ 1 trở lên.")
+    .ValidateOnStart();
+// Cờ phát hành (AC-013). Không cấu hình thì bật; tắt bằng Features__ServicesV2=false. Giá trị sai (vd "abc") làm app dừng lúc khởi động.
+builder.Services.AddOptions<FeatureOptions>()
+    .Bind(builder.Configuration.GetSection(FeatureOptions.Section))
     .ValidateOnStart();
 builder.Services.AddScoped<IAccountManagementService, AccountManagementService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -49,6 +58,7 @@ builder.Services.AddScoped<IResidentListRepository, ResidentListRepository>();
 builder.Services.AddScoped<IResidentListService, ResidentListService>();
 builder.Services.AddScoped<IResidentPortalRepository, ResidentPortalRepository>();
 builder.Services.AddScoped<IResidentPortalService, ResidentPortalService>();
+builder.Services.AddScoped<IResidentServicesService, ResidentServicesService>();
 builder.Services.AddScoped<IResidentChangeRepository, ResidentChangeRepository>();
 builder.Services.AddScoped<IResidentChangeService, ResidentChangeService>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -68,6 +78,12 @@ else
     builder.Services.AddSingleton<IPaymentProofStore, PaymentProofStore>();
 }
 builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<IContributionRepository, ContributionRepository>();
+builder.Services.AddScoped<IContributionService, ContributionService>();
+builder.Services.AddScoped<IOnlinePaymentRepository, OnlinePaymentRepository>();
+builder.Services.AddScoped<IResidentPaymentService, ResidentPaymentService>();
+builder.Services.AddScoped<IBankTransactionService, BankTransactionService>();
+builder.Services.AddScoped<IReconciliationService, ReconciliationService>();
 builder.Services.AddScoped<IDebtRepository, DebtRepository>();
 builder.Services.AddScoped<IDebtService, DebtService>();
 builder.Services.AddScoped<IDebtReportRepository, DebtReportRepository>();
@@ -75,6 +91,11 @@ builder.Services.AddScoped<IIncomeReportRepository, IncomeReportRepository>();
 builder.Services.AddScoped<IDebtReportService, DebtReportService>();
 builder.Services.AddScoped<IIncomeReportService, IncomeReportService>();
 builder.Services.AddScoped<IReportExcelService, ReportExcelService>();
+builder.Services.AddScoped<IParkingRepository, ParkingRepository>();
+builder.Services.AddScoped<IParkingService, ParkingService>();
+builder.Services.AddScoped<IUtilityRepository, UtilityRepository>();
+builder.Services.AddScoped<IUtilityService, UtilityService>();
+builder.Services.AddScoped<IUtilityUsageService, UtilityUsageService>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 // Migration chạy DDL và khóa bảng nên cần kết nối session/direct; phần chạy app có thể dùng transaction pooler.
@@ -295,6 +316,9 @@ using (var scope = app.Services.CreateScope())
         if (encryptedRows > 0)
             app.Logger.LogInformation("Đã mã hóa dữ liệu cá nhân của {Count} nhân khẩu còn lưu bản rõ.", encryptedRows);
 
+        // PBI-039: bảng loại xe còn trống thì thêm 4 loại ban đầu (BQT thêm, sửa, ngừng dùng sau đó)
+        await VehicleTypeSeeder.SeedAsync(db);
+
         // Seed admin chỉ khi vừa migrate: tắt migrate (serverless) thì không mở kết nối lúc khởi động,
         // tránh container không kịp lắng nghe cổng. DB đã migrate/seed thì bỏ qua.
         if (!await db.Users.AnyAsync(u => u.Role == UserRole.BQT))
@@ -305,8 +329,19 @@ using (var scope = app.Services.CreateScope())
             db.Users.Add(admin);
             await db.SaveChangesAsync();
         }
+
+        // PBI-039: khoản phí gửi xe mặc định theo đề bài. Đặt sau khi có tài khoản admin vì khoản thu cần người tạo.
+        var features = scope.ServiceProvider.GetRequiredService<IOptions<FeatureOptions>>().Value;
+        var parkingFees = await ParkingFeeSeeder.SeedAsync(
+            db, features.ServicesV2, scope.ServiceProvider.GetRequiredService<TimeProvider>());
+        if (parkingFees.Count > 0)
+        {
+            var audit = scope.ServiceProvider.GetRequiredService<IAuditService>();
+            foreach (var fee in parkingFees)
+                await audit.LogAsync(AuditAction.CreateFeeItem, AdminSeeder.Username, fee.CreatedById, fee.Id.ToString(),
+                    $"Tạo khoản thu {fee.Code} - {fee.Name} (mặc định khi khởi động)");
+        }
     }
 }
-
 
 app.Run();

@@ -1,0 +1,179 @@
+@page "/dong-gop"
+@attribute [Authorize(Policy = "TaiChinh")]
+@layout DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using BlueMoonApartementManagementConsole.Models
+
+<PageTitle>Đợt đóng góp - Bluemoon</PageTitle>
+
+@* Dùng chung khung hộp thoại, form ghi nhận với trang Ghi nhận thu tiền (class .payments, .pm-*) *@
+<HeadContent>
+    <link rel="stylesheet" href="@Assets["css/payments.css"]" />
+</HeadContent>
+
+@* PBI-012: xử lý ở wwwroot/js/contributions.js, gọi api/dong-gop. Quy tắc nằm ở ContributionService;
+   form tạo đợt chỉ hiện với BQT (API cũng chặn), Kế toán và BQT đều ghi nhận được đóng góp. *@
+<section id="contributions" class="page payments contributions">
+    <div class="page-head">
+        <h1>Đợt đóng góp tự nguyện</h1>
+        <p class="muted">Mỗi đợt đóng góp thu riêng, không tạo khoản phải thu cho hộ nào. Hộ nào đóng thì ghi nhận lần đóng góp của hộ đó.</p>
+    </div>
+
+    <div id="dgAlert" class="alert" role="alert" aria-live="polite" hidden></div>
+
+    <AuthorizeView Roles="BQT">
+        <section class="card-box">
+            <h2>Tạo đợt đóng góp</h2>
+            <form id="dgCreateForm" class="filter-bar pm-form">
+                <label>Tên đợt
+                    <input name="name" required maxlength="200" placeholder="VD: Ủng hộ đồng bào bão lụt 2026" />
+                </label>
+                <label>Ngày bắt đầu
+                    <input name="startDate" type="date" required />
+                </label>
+                <label>Ngày kết thúc
+                    <input name="endDate" type="date" required />
+                </label>
+                <label>Mục tiêu (đ, không bắt buộc)
+                    <input name="targetAmount" type="number" min="1" step="1" />
+                </label>
+                <label class="pm-wide">Nội dung, mục đích
+                    <input name="description" maxlength="1000" />
+                </label>
+                <div class="filter-actions">
+                    <button type="submit" class="btn-approve">Tạo đợt</button>
+                </div>
+            </form>
+            <p class="muted small">Đợt đã tạo không sửa, không xóa. Hãy kiểm tra tên và thời gian trước khi tạo.</p>
+        </section>
+    </AuthorizeView>
+
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Tên đợt</th>
+                    <th>Thời gian</th>
+                    <th>Tình trạng</th>
+                    <th class="num">Mục tiêu (đ)</th>
+                    <th class="num">Đã nhận (đ)</th>
+                    <th class="num">Số hộ đã đóng</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="dgCampaigns"></tbody>
+        </table>
+        <p id="dgEmpty" class="empty-state" hidden>Chưa có đợt đóng góp nào.</p>
+    </div>
+
+    <div id="dgDialog" class="pm-dialog-backdrop" hidden>
+        <section class="pm-dialog" role="dialog" aria-modal="true" aria-labelledby="dgDialogTitle">
+            <div class="pm-dialog-heading">
+                <div>
+                    <span class="muted small" id="dgDialogPeriod"></span>
+                    <h2 id="dgDialogTitle"></h2>
+                </div>
+                <button type="button" class="pm-dialog-close" data-action="close" aria-label="Đóng">×</button>
+            </div>
+
+            <p id="dgDescription" class="muted"></p>
+            <div id="dgDialogAlert" class="alert" role="alert" aria-live="polite" hidden></div>
+
+            <div class="pm-summary">
+                <div class="card-box"><span class="muted small">Đã nhận</span><strong id="dgTotal"></strong></div>
+                <div class="card-box"><span class="muted small">Mục tiêu</span><strong id="dgTarget"></strong></div>
+                <div class="card-box"><span class="muted small">Số hộ đã đóng</span><strong id="dgHouseholds"></strong></div>
+            </div>
+
+            <div id="dgReceipt" class="alert alert-success pm-receipt" hidden></div>
+
+            @* novalidate: contributions.js cập nhật giới hạn thời điểm nhận rồi mới tự gọi reportValidity() *@
+            <form id="dgForm" class="pm-form" novalidate>
+                <h3>Ghi nhận đóng góp</h3>
+                <div class="filter-bar">
+                    <label>Hộ
+                        <select name="householdId" required></select>
+                    </label>
+                    <label>Số tiền (đ)
+                        <input name="amount" type="number" min="1" step="1" required />
+                    </label>
+                    <label>Thời điểm nhận tiền
+                        <input name="contributedAt" type="datetime-local" required />
+                    </label>
+                    <label>Phương thức
+                        <select name="method" required>
+                            @foreach (var (method, label) in PaymentLabels.Methods)
+                            {
+                                <option value="@method">@label</option>
+                            }
+                        </select>
+                    </label>
+                    <label>Mã giao dịch / nội dung chuyển khoản
+                        <input name="reference" maxlength="200" />
+                    </label>
+                    <label>Người đóng góp
+                        <input name="contributorName" maxlength="100" />
+                    </label>
+                    <label class="pm-wide">Ghi chú
+                        <input name="note" maxlength="500" />
+                    </label>
+                    <label class="pm-wide">Ảnh minh chứng
+                        <input name="proofImage" type="file" accept="image/jpeg,image/png,image/webp" required />
+                        <span class="muted small">JPG, PNG hoặc WebP, tối đa 5 MB. Bắt buộc khi ghi nhận tay.</span>
+                    </label>
+                </div>
+
+                @* Bước xác nhận: lần đóng góp đã ghi không sửa, không xóa *@
+                <div id="dgConfirm" class="pm-confirm" hidden>
+                    <p id="dgConfirmText"></p>
+                    <div class="filter-actions">
+                        <button type="button" class="btn-approve" data-action="confirm">Xác nhận ghi nhận</button>
+                        <button type="button" class="btn-link" data-action="edit">Sửa lại</button>
+                    </div>
+                </div>
+                <div id="dgFormActions" class="filter-actions">
+                    <button type="submit" class="btn-approve">Tiếp tục</button>
+                    <button type="button" class="btn-link" data-action="close">Đóng</button>
+                </div>
+            </form>
+            <p id="dgNotStarted" class="muted" hidden>Đợt chưa bắt đầu nên chưa ghi nhận được đóng góp.</p>
+
+            <h3>Các lần đóng góp (biên nhận)</h3>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Số biên nhận</th>
+                            <th>Hộ</th>
+                            <th>Thời điểm nhận</th>
+                            <th class="num">Số tiền (đ)</th>
+                            <th>Phương thức</th>
+                            <th>Mã GD / nội dung</th>
+                            <th>Người đóng góp</th>
+                            <th>Ảnh minh chứng</th>
+                            <th>Người ghi nhận</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dgContributions"></tbody>
+                </table>
+                <p id="dgContributionsEmpty" class="empty-state" hidden>Chưa có hộ nào đóng góp.</p>
+            </div>
+        </section>
+    </div>
+
+    @* Nhãn lấy từ PaymentLabels và ContributionLabels; contributions.js đọc nhãn từ các option này *@
+    <datalist id="dgMethodLabels">
+        @foreach (var (method, label) in PaymentLabels.Methods)
+        {
+            <option value="@method">@label</option>
+        }
+    </datalist>
+    <datalist id="dgStatusLabels">
+        @foreach (var (status, label) in ContributionLabels.Statuses)
+        {
+            <option value="@status">@label</option>
+        }
+    </datalist>
+</section>

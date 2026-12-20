@@ -4,8 +4,10 @@
     const rootId = 'billingPeriods';
     // Nhãn giống trang Khoản thu (fee-items.js)
     const CYCLE_LABELS = { MotLan: 'Một lần', Thang: 'Hàng tháng', Nam: 'Hàng năm' };
-    const BASIS_LABELS = { DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định' };
-    const RATE_MODE_LABELS = { Chung: 'Chung', TheoLoai: 'Theo loại' };
+    const BASIS_LABELS = {
+        DienTich: 'Diện tích', NhanKhau: 'Nhân khẩu', Ho: 'Theo hộ', CoDinh: 'Cố định', PhuongTien: 'Phương tiện', ChiSo: 'Chỉ số'
+    };
+    const RATE_MODE_LABELS = { Chung: 'Chung', TheoLoai: 'Theo loại', BacThang: 'Bậc thang' };
     const APT_TYPES = ['CanHo', 'Kiot', 'Penthouse'];
     const APT_LABELS = { CanHo: 'Căn hộ ở', Kiot: 'Kiot', Penthouse: 'Penthouse' };
 
@@ -30,9 +32,15 @@
     // Form lập kỳ: khoản thu đang hiện (theo id), danh sách hộ đã chọn của từng khoản chỉ định hộ (id → Set id hộ),
     // danh sách hộ để chọn (tải khi mở pop-up lần đầu), và khoản đang chọn hộ trong pop-up
     let feeItems = new Map();
+    // Ô tích và dòng tóm tắt hộ của từng khoản trên form (id khoản → phần tử), để tìm không cần bộ chọn thuộc tính
+    let feeBoxes = new Map();
+    let feeSummaries = new Map();
     let targets = new Map();
     let householdOptions = null;
     let editing = null;
+    // Lần tải danh sách khoản thu mới nhất (đổi loại kỳ liên tục thì bỏ phản hồi cũ) và lần bổ sung đang chạy
+    let feeLoadId = 0;
+    let supplementing = false;
 
     const $ = (selector) => document.querySelector(`#${rootId} ${selector}`);
     const formValue = (form, name) => form.elements.namedItem(name).value;
@@ -52,7 +60,13 @@
         ? new Date(value).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
         : '';
     const formatMoney = (value) => Number(value).toLocaleString('vi-VN');
-    const periodName = (period) => `Tháng ${pad(period.month)}/${period.year}`;
+    // Kỳ phí chung cư và kỳ thu hộ cùng tháng là hai kỳ khác nhau nên tên phải có loại kỳ (G6-14)
+    const isThuHo = (period) => period?.kind === 'ThuHo';
+    const periodName = (period) => `${isThuHo(period) ? 'Thu hộ' : 'Phí chung cư'} ${pad(period.month)}/${period.year}`;
+    const monthLabel = (year, month) => `${pad(month)}/${year}`;
+    // Kỳ thu hộ tháng M lấy chỉ số của tháng M − 1 (G6-15), giống BillingPeriodLabels.ConsumptionMonthOf
+    const consumptionMonthOf = (year, month) => (month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 });
+    const formatQty = (value) => Number(value).toLocaleString('vi-VN');
 
     const showAlert = (message, success = false) => {
         const alert = $('#bpAlert');
@@ -60,6 +74,17 @@
         alert.classList.toggle('alert-success', success);
         alert.hidden = false;
         alert.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+
+    // Phần chưa tính được phí mà máy chủ báo sau khi lập kỳ; danh sách rỗng thì ẩn khung
+    const showWarnings = (warnings = []) => {
+        const box = $('#bpWarnings');
+        box.replaceChildren(...warnings.map((message) => {
+            const line = document.createElement('p');
+            line.textContent = message;
+            return line;
+        }));
+        box.hidden = warnings.length === 0;
     };
 
     const api = async (url, options = {}) => {
@@ -191,7 +216,11 @@
         $('#bpSearch').value = '';
         $('#bpDetail').hidden = false;
         $('#bpDetailTitle').textContent = `Bảng kê phải thu ${periodName(period).toLocaleLowerCase('vi')}`;
+        const consumption = period.consumptionMonth
+            ? `Chỉ số tháng ${monthLabel(period.consumptionYear, period.consumptionMonth)}`
+            : '';
         $('#bpDetailMeta').textContent = [
+            consumption,
             `Ngày tính phí ${formatDate(period.chargeDate)}`,
             `Hạn nộp ${formatDate(period.dueDate)}`,
             `${period.households.length} hộ`,
@@ -199,10 +228,112 @@
             period.note ? `Ghi chú: ${period.note}` : ''
         ].filter(Boolean).join(' · ');
         $('#bpDetailTotal').textContent = `${formatMoney(period.totalAmount)} đ`;
+        renderPending();
         renderItems();
         renderBills();
         renderPeriods();
         $('#bpDetail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    // ---- Hộ chờ chỉ số của kỳ thu hộ (G6-15) ----
+
+    const MAX_CODES = 5;
+    const codesOf = (households) => {
+        const codes = households.map((household) => household.apartmentCode);
+        return `${codes.slice(0, MAX_CODES).join(', ')}${codes.length > MAX_CODES ? ', …' : ''}`;
+    };
+
+    // Số hộ khác nhau đã có chỉ số mà chưa có dòng phải thu: đây là số hộ nút Bổ sung sẽ thêm vào kỳ
+    const readyCount = (period) => new Set(
+        (period?.pendingReadings ?? []).flatMap((entry) => entry.ready.map((household) => household.householdId))).size;
+
+    const renderPending = () => {
+        const box = $('#bpPending');
+        const entries = (detail.pendingReadings ?? []).filter((entry) => entry.missing.length > 0 || entry.ready.length > 0);
+        box.hidden = entries.length === 0;
+        if (entries.length === 0) {
+            $('#bpPendingRows').replaceChildren();
+            return;
+        }
+
+        const month = detail.consumptionMonth ? monthLabel(detail.consumptionYear, detail.consumptionMonth) : '';
+        $('#bpPendingTitle').textContent = `Hộ chờ chỉ số tháng ${month}`;
+        $('#bpPendingRows').replaceChildren(...entries.map((entry) => {
+            const parts = [];
+            if (entry.missing.length > 0) {
+                parts.push(`${entry.missing.length} hộ chưa có chỉ số (${codesOf(entry.missing)})`);
+            }
+            if (entry.ready.length > 0) {
+                parts.push(`${entry.ready.length} hộ đã có chỉ số, chờ bổ sung (${codesOf(entry.ready)})`);
+            }
+            const line = document.createElement('p');
+            line.className = 'bp-pending-row';
+            line.textContent = `${entry.code} · ${entry.providerName}: ${parts.join('; ')}.`;
+            return line;
+        }));
+
+        const count = readyCount(detail);
+        const button = $('#bpSupplement');
+        button.textContent = `Bổ sung (${count} hộ)`;
+        button.disabled = supplementing || count === 0;
+    };
+
+    // Thêm dòng phải thu cho hộ đã nhập chỉ số muộn. Không hoàn tác được nên hỏi lại, và chặn bấm hai lần
+    const supplement = async () => {
+        if (!detail || supplementing) return;
+        const id = detail.id;
+        const count = readyCount(detail);
+        if (count === 0) return;
+        if (!window.confirm(`Bổ sung ${count} hộ đã có chỉ số vào ${periodName(detail)}? ` +
+            'Hệ thống sẽ thêm khoản phải thu cho các hộ này và không hoàn tác được.')) return;
+
+        supplementing = true;
+        renderPending();
+        showWarnings();
+        try {
+            const response = await api(`/api/ky-thu/${id}/bo-sung`, { method: 'POST' });
+            if (response.status === 401) return;
+            if (!response.ok) {
+                showAlert(messageFor(response, 'Không bổ sung được hộ vào kỳ thu.'));
+                return;
+            }
+            // Người dùng đã chuyển sang kỳ khác trong lúc chờ thì không đè bảng kê đang xem
+            if (detail?.id === id) showDetail(response.data);
+            await loadPeriods();
+            showAlert(`Đã bổ sung hộ nhập chỉ số muộn vào ${periodName(response.data)}: ${count} hộ.`, true);
+            showWarnings(response.data.warnings ?? []);
+        } catch {
+            showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
+        } finally {
+            supplementing = false;
+            if (detail) renderPending();
+        }
+    };
+
+    // Các bậc đã chụp: "0–50: 2.000 · 50–100: 2.500 · trên 100: 3.000"
+    const tiersText = (tiers) => tiers.map((tier) => (tier.toQty == null
+        ? `trên ${formatQty(tier.fromQty)}: ${formatMoney(tier.rate)}`
+        : `${formatQty(tier.fromQty)}–${formatQty(tier.toQty)}: ${formatMoney(tier.rate)}`)).join(' · ');
+
+    const rateText = (item) => {
+        if (item.rateMode === 'BacThang') return tiersText(item.tiers ?? []);
+        if (item.rateMode === 'TheoLoai') {
+            return (item.typeRates ?? []).map((r) =>
+                `${APT_LABELS[r.apartmentType] ?? r.apartmentType}: ${formatMoney(r.rate)}`).join(' · ');
+        }
+        return formatMoney(item.rate);
+    };
+
+    // Rê chuột vào ô tiền: cách tính theo nguồn của đơn giá (bậc thang ghi đơn giá bình quân, giá riêng của căn ghi rõ)
+    const lineTitle = (line, item) => {
+        const quantity = `${formatQty(line.quantity)} ${item.unit}`;
+        const rate = `${formatMoney(line.rate)} đ`;
+        switch (line.rateSource) {
+            case 'BacThang': return `${quantity}, đơn giá bình quân ${rate} (tính theo các bậc)`;
+            case 'GiaRieng': return `${quantity} × ${rate} (giá riêng của căn)`;
+            case 'TheoLoai': return `${quantity} × ${rate} (giá theo loại căn hộ)`;
+            default: return `${quantity} × ${rate}`;
+        }
     };
 
     const renderItems = () => {
@@ -214,11 +345,8 @@
                 cell(CYCLE_LABELS[item.feeCycle] ?? item.feeCycle),
                 cell(`${BASIS_LABELS[item.calculationBasis] ?? item.calculationBasis} (${item.unit})`),
                 cell(RATE_MODE_LABELS[item.rateMode] ?? item.rateMode ?? 'Chung'),
-                item.rateMode === 'TheoLoai'
-                    ? cell((item.typeRates ?? []).map((r) =>
-                        `${APT_LABELS[r.apartmentType] ?? r.apartmentType}: ${formatMoney(r.rate)}`).join(' · '), 'num')
-                    : cell(formatMoney(item.rate), 'num'),
-                cell(item.rateMode === 'TheoLoai' ? '—' : formatDate(item.rateEffectiveFrom)),
+                cell(rateText(item), 'num'),
+                cell(item.rateMode === 'Chung' || !item.rateMode ? formatDate(item.rateEffectiveFrom) : '—'),
                 cell(formatMoney(item.totalAmount), 'num'));
             return row;
         }));
@@ -261,9 +389,7 @@
             for (const item of detail.items) {
                 const line = household.lines.find((l) => l.feeItemId === item.feeItemId);
                 const td = cell(line ? formatMoney(line.amount) : '—', 'num');
-                if (line) {
-                    td.title = `${Number(line.quantity).toLocaleString('vi-VN')} ${item.unit} × ${formatMoney(line.rate)} đ`;
-                }
+                if (line) td.title = lineTitle(line, item);
                 row.append(td);
             }
             row.append(cell(formatMoney(household.totalAmount), 'num bp-total'));
@@ -288,21 +414,57 @@
 
     const lastDayOfMonth = (year, month) => isoDate(new Date(year, month, 0));
 
+    const kindOf = (form) => (form?.elements.namedItem('kind')?.value === 'ThuHo' ? 'ThuHo' : 'PhiChungCu');
+
+    // Khoản internet của kỳ thu hộ: gói cố định mỗi hộ, hộ không dùng được miễn nên danh sách hộ là tùy chọn (G6-18)
+    const isInternet = (item) => item?.feeType === 'ThuHo' && item.calculationBasis === 'Ho';
+    // Khoản chỉ định hộ: bắt buộc chọn ít nhất một hộ
+    const needsList = (feeItemId) => feeItems.get(feeItemId)?.feeScope === 'ChiDinh';
+
+    // Câu giải thích của loại kỳ: kỳ thu hộ tháng M dùng chỉ số tháng M − 1 và không chặn khi hộ chưa có chỉ số
+    const updateKindHint = (form) => {
+        const hint = $('#bpKindHint');
+        const [year, month] = (formValue(form, 'period') || '').split('-').map(Number);
+        if (kindOf(form) !== 'ThuHo' || !year || !month) {
+            hint.hidden = true;
+            hint.textContent = '';
+            return;
+        }
+        const from = consumptionMonthOf(year, month);
+        hint.hidden = false;
+        hint.textContent = `Kỳ thu hộ ${monthLabel(year, month)} dùng chỉ số điện, nước của tháng ${monthLabel(from.year, from.month)}. ` +
+            'Hộ chưa có chỉ số không chặn việc lập kỳ: nhập chỉ số muộn rồi bấm Bổ sung ở bảng kê. ' +
+            'Internet là gói cố định mỗi hộ; hộ không dùng internet được miễn.';
+    };
+
     const loadFeeItemOptions = async () => {
+        const loadId = ++feeLoadId;
+        const form = $('#bpCreateForm');
         const container = $('#bpFeeItemOptions');
         container.replaceChildren();
         feeItems = new Map();
+        feeBoxes = new Map();
+        feeSummaries = new Map();
         const response = await api('/api/khoan-thu');
-        if (response.status === 401) return;
+        // Đã có lần tải mới hơn (đổi loại kỳ trong lúc chờ): bỏ phản hồi cũ
+        if (response.status === 401 || loadId !== feeLoadId) return;
         if (!response.ok) {
             showAlert(messageFor(response, 'Không tải được danh sách khoản thu.'));
             return;
         }
 
-        // Chỉ khoản bắt buộc (server cũng kiểm). Khoản toàn chung cư hàng tháng được chọn sẵn;
-        // khoản chỉ định hộ không chọn sẵn, tích vào thì mở pop-up chọn hộ.
-        const eligible = (response.data ?? []).filter((item) =>
-            item.feeType === 'BatBuoc' && (item.feeScope === 'Chung' || item.feeScope === 'ChiDinh'));
+        // Kỳ phí chung cư chỉ nhận khoản bắt buộc, kỳ thu hộ chỉ nhận khoản thu hộ (server cũng kiểm).
+        // Khoản hàng tháng được chọn sẵn; khoản chỉ định hộ không chọn sẵn, tích vào thì mở pop-up chọn hộ.
+        const thuHo = kindOf(form) === 'ThuHo';
+        $('#bpFeeLegend').textContent = thuHo
+            ? 'Khoản thu hộ đưa vào kỳ (đơn giá theo cách đặt giá ở trang Điện nước; điện, nước tính theo chỉ số)'
+            : 'Khoản thu đưa vào kỳ (đơn giá lấy theo ngày tính phí; khoản diện tích chọn thêm cách đặt giá)';
+        $('#bpFeeItemEmpty').textContent = thuHo
+            ? 'Chưa có khoản thu hộ nào. Ban quản trị tạo nhà cung cấp ở trang Điện nước.'
+            : 'Chưa có khoản thu bắt buộc nào. Ban quản trị tạo ở trang Khoản thu và đơn giá.';
+        const eligible = (response.data ?? []).filter((item) => (thuHo
+            ? item.feeType === 'ThuHo'
+            : item.feeType === 'BatBuoc' && (item.feeScope === 'Chung' || item.feeScope === 'ChiDinh')));
         // Đơn giá phải lấy theo ngày tính phí của kỳ, không phải giá hiện hành của hôm nay.
         const chargeDate = formValue($('#bpCreateForm'), 'chargeDate') || today();
         container.replaceChildren(...eligible.map((item) => {
@@ -317,22 +479,31 @@
             checkbox.type = 'checkbox';
             checkbox.name = 'feeItemIds';
             checkbox.value = item.id;
-            checkbox.checked = !targeted && item.feeCycle === 'Thang';
-            const current = item.rates.find((r) => r.effectiveFrom <= chargeDate && (!r.effectiveTo || r.effectiveTo > chargeDate));
-            const rateText = item.calculationBasis === 'DienTich' && item.rateMode === 'TheoLoai'
-                ? 'có giá theo loại căn hộ (xem bên dưới)'
-                : (current ? `${formatMoney(current.rate)} đ/${item.unit}` : 'chưa có giá chung tại ngày tính phí');
+            feeBoxes.set(item.id, checkbox);
+            // Khoản dịch vụ đang bị tắt: vẫn hiện để biết lý do, nhưng không đưa vào kỳ được
+            const unavailable = item.available === false;
+            checkbox.disabled = unavailable;
+            checkbox.checked = !unavailable && !targeted && item.feeCycle === 'Thang';
+            const current = (item.rates ?? []).find((r) => r.effectiveFrom <= chargeDate && (!r.effectiveTo || r.effectiveTo > chargeDate));
+            // Khoản thu hộ có thể đặt giá chung, theo loại căn hay bậc thang (kể cả giá riêng của căn): cách nào áp dụng
+            // do máy chủ chọn theo ngày tính phí, nên trang này không đoán lại, máy chủ báo khi chưa có giá.
+            const rateText = thuHo
+                ? `${item.serviceProviderName ?? 'nhà cung cấp'} · đơn giá theo cách đặt giá ở trang Điện nước`
+                : (item.calculationBasis === 'DienTich' && item.rateMode === 'TheoLoai'
+                    ? 'có giá theo loại căn hộ (xem bên dưới)'
+                    : (current ? `${formatMoney(current.rate)} đ/${item.unit}` : 'chưa có giá chung tại ngày tính phí'));
             const text = document.createElement('span');
             text.textContent = [
                 `${item.code} – ${item.name}`,
                 targeted ? 'Chỉ định hộ' : (CYCLE_LABELS[item.feeCycle] ?? item.feeCycle),
-                rateText
+                rateText,
+                ...(unavailable ? ['Tính năng không khả dụng'] : [])
             ].join(' · ');
             label.append(checkbox, text);
             row.append(label);
 
             // Khoản tính theo diện tích: chỉ chọn chế độ, tuyệt đối không nhập số tiền ở trang này.
-            if (item.calculationBasis === 'DienTich') {
+            if (!thuHo && item.calculationBasis === 'DienTich') {
                 const choice = document.createElement('fieldset');
                 choice.className = 'bp-rate-choice';
                 const legend = document.createElement('legend');
@@ -364,18 +535,20 @@
                 row.append(choice);
             }
 
-            if (targeted) {
+            if (targeted || isInternet(item)) {
                 // Dòng tóm tắt các hộ đã chọn, hiện sau khi xác nhận ở pop-up
                 const summary = document.createElement('div');
                 summary.className = 'bp-target-summary';
                 summary.dataset.feeItemId = item.id;
                 summary.hidden = true;
+                feeSummaries.set(item.id, summary);
                 row.append(summary);
             }
             return row;
         }));
         $('#bpFeeItemEmpty').hidden = eligible.length > 0;
-        await refreshRatePreviews($('#bpCreateForm'));
+        eligible.filter(isInternet).forEach((item) => renderTargetSummary(item.id));
+        await refreshRatePreviews(form);
     };
 
     // Xem trước giá tại ngày tính phí: một giá chung hoặc đủ ba giá theo loại căn hộ.
@@ -435,6 +608,7 @@
         form.elements.namedItem('chargeDate').value = today();
         form.elements.namedItem('dueDate').value = lastDayOfMonth(now.getFullYear(), now.getMonth() + 1);
         onPeriodChange(form);
+        updateKindHint(form);
         $('#bpCreate').hidden = false;
         try {
             await loadFeeItemOptions();
@@ -471,17 +645,21 @@
             return;
         }
 
-        // Khoản chỉ định hộ gửi kèm danh sách hộ đã chọn (pop-up bắt chọn ít nhất một hộ; server cũng kiểm)
+        // Khoản chỉ định hộ gửi kèm danh sách hộ đã chọn (pop-up bắt chọn ít nhất một hộ; server cũng kiểm).
+        // Khoản internet chỉ gửi danh sách khi có hộ bị bỏ chọn; không gửi thì thu mọi hộ.
         const targetedFeeItems = [];
         for (const feeItemId of feeItemIds) {
             const item = feeItems.get(feeItemId);
-            if (item?.feeScope !== 'ChiDinh') continue;
             const selected = targets.get(feeItemId);
-            if (!selected?.size) {
-                showAlert(`Khoản thu ${item.code} áp dụng cho hộ chỉ định: hãy chọn ít nhất một hộ.`);
-                return;
+            if (item?.feeScope === 'ChiDinh') {
+                if (!selected?.size) {
+                    showAlert(`Khoản thu ${item.code} áp dụng cho hộ chỉ định: hãy chọn ít nhất một hộ.`);
+                    return;
+                }
+                targetedFeeItems.push({ feeItemId, householdIds: [...selected] });
+            } else if (isInternet(item) && selected?.size) {
+                targetedFeeItems.push({ feeItemId, householdIds: [...selected] });
             }
-            targetedFeeItems.push({ feeItemId, householdIds: [...selected] });
         }
 
         // Trang kỳ thu chỉ gửi chế độ; số tiền do Ban quản trị khai báo ở trang Khoản thu.
@@ -493,6 +671,7 @@
         const body = {
             year,
             month,
+            kind: kindOf(form),
             chargeDate: formValue(form, 'chargeDate'),
             dueDate: formValue(form, 'dueDate'),
             feeItemIds,
@@ -504,6 +683,7 @@
         const button = form.querySelector('[type="submit"]');
         button.disabled = true;
         button.textContent = 'Đang lập...';
+        showWarnings();
         try {
             const response = await api('/api/ky-thu', { method: 'POST', body });
             if (response.status === 401) return;
@@ -514,6 +694,8 @@
 
             form.reset();
             feeItems.clear();
+            feeBoxes.clear();
+            feeSummaries.clear();
             targets.clear();
             householdOptions = null;
             editing = null;
@@ -524,6 +706,7 @@
             if (targetDialog?.open) targetDialog.close();
             await loadPeriods();
             showAlert(`Đã lập bảng kê ${periodName(response.data).toLocaleLowerCase('vi')}: ${response.data.households.length} hộ, tổng ${formatMoney(response.data.totalAmount)} đ.`, true);
+            showWarnings(response.data.warnings ?? []);
         } catch {
             showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
         } finally {
@@ -534,7 +717,7 @@
 
     // ---- Pop-up chọn hộ cho khoản thu chỉ định ----
 
-    const feeCheckbox = (feeItemId) => $(`input[name="feeItemIds"][value="${feeItemId}"]`);
+    const feeCheckbox = (feeItemId) => feeBoxes.get(feeItemId);
 
     const loadHouseholdOptions = async () => {
         if (householdOptions) return true;
@@ -548,10 +731,17 @@
         return true;
     };
 
-    // Tích khoản chỉ định hộ thì mở pop-up chọn hộ; bỏ tích thì bỏ luôn danh sách hộ đã chọn
+    // Tích khoản chỉ định hộ thì mở pop-up chọn hộ; bỏ tích thì bỏ luôn danh sách hộ đã chọn.
+    // Khoản internet không mở pop-up khi tích (mặc định thu mọi hộ), chỉ làm mới dòng tóm tắt.
     const onFeeItemToggle = async (checkbox) => {
         const feeItemId = Number(checkbox.value);
-        if (feeItems.get(feeItemId)?.feeScope !== 'ChiDinh') return;
+        const item = feeItems.get(feeItemId);
+        if (isInternet(item)) {
+            if (!checkbox.checked) targets.delete(feeItemId);
+            renderTargetSummary(feeItemId);
+            return;
+        }
+        if (item?.feeScope !== 'ChiDinh') return;
         if (checkbox.checked) {
             await openTargets(feeItemId);
         } else {
@@ -560,11 +750,22 @@
         }
     };
 
+    // Đổi loại kỳ: danh sách khoản thu của loại kia khác hẳn, nên bỏ các hộ đã chọn và tải lại
+    const onKindChange = async (form) => {
+        targets = new Map();
+        updateKindHint(form);
+        try {
+            await loadFeeItemOptions();
+        } catch {
+            showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
+        }
+    };
+
     const openTargets = async (feeItemId) => {
         // Pop-up đang mở (hoặc đang tải danh sách hộ cho khoản khác, khi tích liền hai khoản): bỏ qua lần này,
         // và bỏ tích khoản vừa tích nếu nó chưa có danh sách hộ
         if (editing) {
-            if (!targets.has(feeItemId)) feeCheckbox(feeItemId).checked = false;
+            if (needsList(feeItemId) && !targets.has(feeItemId)) feeCheckbox(feeItemId).checked = false;
             return;
         }
         // Sửa trên bản sao: bấm Hủy thì danh sách đã xác nhận trước đó giữ nguyên
@@ -579,12 +780,21 @@
         if (!loaded) {
             // Không mở được pop-up thì không để khoản chỉ định ở trạng thái tích mà chưa có hộ
             editing = null;
-            if (!targets.has(feeItemId)) feeCheckbox(feeItemId).checked = false;
+            if (needsList(feeItemId) && !targets.has(feeItemId)) feeCheckbox(feeItemId).checked = false;
             return;
         }
 
         const item = feeItems.get(feeItemId);
-        $('#bpTargetTitle').textContent = `Chọn hộ phải nộp: ${item.code} – ${item.name}`;
+        if (isInternet(item)) {
+            // Chưa chọn lần nào: mặc định mọi hộ đều dùng internet, người lập chỉ bỏ chọn các hộ không dùng
+            if (!targets.has(feeItemId)) householdOptions.forEach((household) => editing.selected.add(household.householdId));
+            $('#bpTargetTitle').textContent = `Chọn hộ dùng internet: ${item.code} – ${item.name}`;
+            $('#bpTargetHelp').textContent = 'Bỏ chọn các hộ không dùng internet: hộ bị bỏ chọn được miễn khoản này trong kỳ. ' +
+                'Phải còn ít nhất một hộ dùng internet.';
+        } else {
+            $('#bpTargetTitle').textContent = `Chọn hộ phải nộp: ${item.code} – ${item.name}`;
+            $('#bpTargetHelp').textContent = 'Chọn các hộ phải nộp khoản này trong kỳ. Chọn được nhiều hộ, nhưng phải chọn ít nhất một hộ.';
+        }
         $('#bpTargetSearch').value = '';
         targetPage = 1; // mở lại pop-up thì bắt đầu từ trang đầu
         renderTargetList();
@@ -654,39 +864,62 @@
 
     // Dòng tóm tắt dưới khoản chỉ định: số hộ đã chọn, vài mã căn đầu tiên, nút sửa danh sách
     const renderTargetSummary = (feeItemId) => {
-        const summary = $(`.bp-target-summary[data-fee-item-id="${feeItemId}"]`);
+        const summary = feeSummaries.get(feeItemId);
         if (!summary) return;
         const selected = targets.get(feeItemId);
+        const internet = isInternet(feeItems.get(feeItemId));
+        // Khoản internet không có danh sách thì thu mọi hộ; chỉ hiện dòng này khi khoản đang được tích
+        if (internet && !selected) {
+            summary.hidden = !feeCheckbox(feeItemId)?.checked;
+            const all = document.createElement('span');
+            all.textContent = 'Thu mọi hộ (hộ không dùng internet được miễn nếu bạn bỏ chọn).';
+            summary.replaceChildren(all, editButton(feeItemId, 'Chọn hộ dùng internet'));
+            return;
+        }
         summary.hidden = !selected;
         if (!selected) {
             summary.replaceChildren();
             return;
         }
 
-        const codes = (householdOptions ?? [])
-            .filter((household) => selected.has(household.householdId))
-            .map((household) => household.apartmentCode);
+        const options = householdOptions ?? [];
         const text = document.createElement('span');
-        text.textContent = `Đã chọn ${selected.size} hộ: ${codes.slice(0, 5).join(', ')}${codes.length > 5 ? ', …' : ''}`;
+        if (internet) {
+            const exempt = options.filter((household) => !selected.has(household.householdId));
+            text.textContent = `Thu ${selected.size} hộ dùng internet; miễn ${exempt.length} hộ: ${codesOf(exempt)}`;
+        } else {
+            const chosen = options.filter((household) => selected.has(household.householdId));
+            text.textContent = `Đã chọn ${selected.size} hộ: ${codesOf(chosen)}`;
+        }
+        summary.replaceChildren(text, editButton(feeItemId, internet ? 'Chọn hộ dùng internet' : 'Sửa danh sách hộ'));
+    };
+
+    const editButton = (feeItemId, label) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'btn-link';
         button.dataset.action = 'edit-targets';
         button.dataset.id = feeItemId;
-        button.textContent = 'Sửa danh sách hộ';
-        summary.replaceChildren(text, button);
+        button.textContent = label;
+        return button;
     };
 
     const confirmTargets = () => {
         if (!editing || editing.selected.size === 0) return;
-        targets.set(editing.feeItemId, new Set(editing.selected));
-        renderTargetSummary(editing.feeItemId);
+        const { feeItemId, selected } = editing;
+        // Internet: chọn đủ mọi hộ nghĩa là không miễn hộ nào, nên không gửi danh sách (máy chủ hiểu là thu mọi hộ)
+        if (isInternet(feeItems.get(feeItemId)) && selected.size === (householdOptions ?? []).length) {
+            targets.delete(feeItemId);
+        } else {
+            targets.set(feeItemId, new Set(selected));
+        }
+        renderTargetSummary(feeItemId);
         closeTargets();
     };
 
     // Hủy (nút Hủy hoặc phím Esc): khoản chưa từng có danh sách hộ thì bỏ tích, không để khoản chỉ định không có hộ
     const cancelTargets = () => {
-        if (editing && !targets.has(editing.feeItemId)) feeCheckbox(editing.feeItemId).checked = false;
+        if (editing && needsList(editing.feeItemId) && !targets.has(editing.feeItemId)) feeCheckbox(editing.feeItemId).checked = false;
         closeTargets();
     };
 
@@ -726,6 +959,9 @@
             case 'view-period':
                 await viewPeriod(Number(button.dataset.id));
                 break;
+            case 'supplement':
+                await supplement();
+                break;
             case 'edit-targets':
                 await openTargets(Number(button.dataset.id));
                 break;
@@ -764,8 +1000,13 @@
         }
 
         if (target.form?.getAttribute('id') === 'bpCreateForm') {
+            if (target.name === 'kind') {
+                void onKindChange(target.form);
+                return;
+            }
             if (['period', 'chargeDate'].includes(target.name)) {
                 onPeriodChange(target.form);
+                updateKindHint(target.form);
                 void refreshRatePreviews(target.form);
             }
             if (target.dataset.rateModeFor) void refreshRatePreviews(target.form);
@@ -817,6 +1058,8 @@
             periods = [];
             detail = null;
             feeItems = new Map();
+            feeBoxes = new Map();
+            feeSummaries = new Map();
             targets = new Map();
             householdOptions = null;
             editing = null;
@@ -826,6 +1069,8 @@
             billSize = 10;
             targetPage = 1;
             targetSize = 10;
+            feeLoadId = 0;
+            supplementing = false;
         }
         if (!bound) {
             document.addEventListener('click', onClick);

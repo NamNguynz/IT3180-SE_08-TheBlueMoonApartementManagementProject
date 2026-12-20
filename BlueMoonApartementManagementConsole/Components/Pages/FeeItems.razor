@@ -3,6 +3,10 @@
 @attribute [Authorize(Policy = "TaiChinh")]
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
+
+@inject IOptions<FeatureOptions> Features
 
 <HeadContent>
     <link rel="stylesheet" href="@Assets["css/fee-items.css"]" />
@@ -142,7 +146,15 @@
 
                 <div id="feePanelDichVu" class="fee-create-panel" role="tabpanel" aria-labelledby="feeTabDichVu" hidden>
                     <h2>Khoản thu dịch vụ</h2>
-                    <p class="muted">Chưa phát triển ở phiên bản này.</p>
+                    @if (Features.Value.ServicesV2)
+                    {
+                        <p class="muted">Phí gửi xe và khoản thu hộ điện, nước, internet được quản lý ở mục Dịch vụ khác.</p>
+                        <p><a href="/dich-vu/gui-xe">Gửi xe</a> · <a href="/dich-vu/dien-nuoc">Điện nước</a></p>
+                    }
+                    else
+                    {
+                        <p class="muted">Tính năng không khả dụng.</p>
+                    }
                 </div>
 
                 <div id="feePanelBaoTri" class="fee-create-panel" role="tabpanel" aria-labelledby="feeTabBaoTri" hidden>

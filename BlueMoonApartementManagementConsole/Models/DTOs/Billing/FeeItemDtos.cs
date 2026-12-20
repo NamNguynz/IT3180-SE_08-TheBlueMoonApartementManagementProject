@@ -12,6 +12,19 @@ public sealed record FeeTypeRateRequest
     public decimal Rate { get; init; }
 }
 
+/// <summary>Một bậc của đơn giá bậc thang: phần lượng dùng trong (FromQty, ToQty] tính theo Rate; bậc cuối bỏ trống ToQty.</summary>
+public sealed record FeeTierRequest
+{
+    [Range(typeof(decimal), "0", "1000000000")]
+    public decimal FromQty { get; init; }
+
+    [Range(typeof(decimal), "0", "1000000000")]
+    public decimal? ToQty { get; init; }
+
+    [Range(typeof(decimal), "0", "1000000000")]
+    public decimal Rate { get; init; }
+}
+
 public sealed record CreateFeeItemRequest
 {
     [Required, StringLength(30)]
@@ -36,6 +49,12 @@ public sealed record CreateFeeItemRequest
     /// </summary>
     public CalculationBasis? CalculationBasis { get; init; }
 
+    /// <summary>Loại xe của khoản phí gửi xe; bắt buộc khi cơ sở tính là PhuongTien, để trống với khoản khác.</summary>
+    public int? VehicleTypeId { get; init; }
+
+    /// <summary>Nhà cung cấp của khoản thu hộ; bắt buộc với loại ThuHo, để trống với khoản khác.</summary>
+    public int? ServiceProviderId { get; init; }
+
     [StringLength(20)]
     public string? Unit { get; init; }
 
@@ -49,6 +68,9 @@ public sealed record CreateFeeItemRequest
     public decimal Rate { get; init; }
 
     public IReadOnlyList<FeeTypeRateRequest> TypeRates { get; init; } = [];
+
+    /// <summary>Các bậc khi RateMode là BacThang (khoản thu hộ tính theo chỉ số).</summary>
+    public IReadOnlyList<FeeTierRequest> Tiers { get; init; } = [];
 
     public DateOnly EffectiveFrom { get; init; }
 
@@ -64,7 +86,27 @@ public sealed record ChangeRateRequest
 
     public IReadOnlyList<FeeTypeRateRequest> TypeRates { get; init; } = [];
 
+    public IReadOnlyList<FeeTierRequest> Tiers { get; init; } = [];
+
     public DateOnly EffectiveFrom { get; init; }
+}
+
+/// <summary>Đặt giá riêng cho một căn hộ của khoản thu hộ (G6-3, G6-13). Giá phẳng, ghi đè mọi cách tính của khoản.</summary>
+public sealed record SetApartmentRateRequest
+{
+    [Range(1, int.MaxValue)]
+    public int ApartmentId { get; init; }
+
+    [Range(typeof(decimal), "0", "1000000000")]
+    public decimal Rate { get; init; }
+
+    public DateOnly EffectiveFrom { get; init; }
+}
+
+/// <summary>Ngừng giá riêng của căn hộ từ một ngày: từ ngày đó căn quay về cách tính chung của khoản.</summary>
+public sealed record StopApartmentRateRequest
+{
+    public DateOnly EffectiveTo { get; init; }
 }
 
 public sealed record FeeItemResponse(
@@ -81,7 +123,44 @@ public sealed record FeeItemResponse(
     IReadOnlyList<FeeRateResponse> Rates,
     IReadOnlyList<FeeTypeRateResponse> TypeRates,
     DateOnly? EffectiveFrom = null,
-    DateOnly? EffectiveTo = null);
+    DateOnly? EffectiveTo = null,
+    int? VehicleTypeId = null,
+    string? VehicleTypeName = null,
+    // false: khoản dịch vụ đang bị tắt, không đưa vào kỳ thu hay đổi giá được (AC-013)
+    bool Available = true,
+    int? ServiceProviderId = null,
+    string? ServiceProviderName = null,
+    IReadOnlyList<FeeTierRateResponse>? TierRates = null,
+    IReadOnlyList<FeeApartmentRateResponse>? ApartmentRates = null);
+
+public sealed record FeeTierRateResponse(
+    int Id,
+    decimal FromQty,
+    decimal? ToQty,
+    decimal Rate,
+    DateOnly EffectiveFrom,
+    DateOnly? EffectiveTo);
+
+public sealed record FeeApartmentRateResponse(
+    int Id,
+    int ApartmentId,
+    string ApartmentCode,
+    decimal Rate,
+    DateOnly EffectiveFrom,
+    DateOnly? EffectiveTo);
+
+public sealed record AppliedTierResponse(decimal FromQty, decimal? ToQty, decimal Rate);
+
+/// <summary>Đơn giá một căn hộ được áp dụng vào một ngày: giá riêng > bậc thang hoặc theo loại > chung (G6-13).</summary>
+public sealed record AppliedPriceResponse(
+    int FeeItemId,
+    int ApartmentId,
+    string ApartmentCode,
+    DateOnly Date,
+    RateSource Source,
+    decimal? Rate,
+    IReadOnlyList<AppliedTierResponse>? Tiers,
+    DateOnly EffectiveFrom);
 
 public sealed record FeeRateResponse(
     int Id,

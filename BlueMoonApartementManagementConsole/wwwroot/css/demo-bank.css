@@ -1,0 +1,124 @@
+/* Trang ngân hàng demo (PBI-020). Dùng token màu của theme (dashboard.css); gọn cho màn hình điện thoại. */
+.demo-bank-wrapper {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 16px;
+    background: var(--surface-soft, #f6f9fd);
+    font-family: var(--font-sans, system-ui, sans-serif);
+    color: var(--text, #33465c);
+}
+
+.demo-bank {
+    width: 100%;
+    max-width: 480px;
+    background: var(--card, #fff);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.demo-bank-header {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.demo-bank-header h1 {
+    font-size: 1.15rem;
+    margin: 0;
+}
+
+.demo-bank-header p,
+.demo-bank-hint {
+    margin: 2px 0 0;
+    color: var(--muted, #526176);
+    font-size: 0.875rem;
+}
+
+.demo-bank-logo {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    color: var(--primary-contrast, #fff);
+    background: var(--primary, #2b5fd9);
+}
+
+.demo-bank-info {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px 12px;
+    margin: 0 0 16px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--surface-soft, #f6f9fd);
+}
+
+.demo-bank-info dt {
+    color: var(--muted, #526176);
+    font-size: 0.875rem;
+}
+
+.demo-bank-info dd {
+    margin: 0;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.demo-bank-amount {
+    font-size: 1.25rem;
+    font-weight: 700 !important;
+    color: var(--primary, #2b5fd9);
+}
+
+.demo-bank-actions {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.demo-bank-actions button {
+    min-height: 44px;
+    border-radius: 10px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.demo-bank-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.demo-bank-primary {
+    border: none;
+    color: var(--primary-contrast, #fff);
+    background: var(--button-bg, #315fae);
+}
+
+.demo-bank-secondary {
+    border: 1px solid var(--border, #e5e7eb);
+    color: var(--text, #33465c);
+    background: var(--card, #fff);
+}
+
+.demo-bank-alert,
+.demo-bank-result {
+    margin: 12px 0;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--hover-bg, #f2f6fc);
+    border: 1px solid var(--border, #e5e7eb);
+}
+
+.demo-bank-result[data-outcome="DaKhop"] {
+    background: var(--success-soft, #e7f7f0);
+    border-color: var(--success, #0f9d6b);
+}

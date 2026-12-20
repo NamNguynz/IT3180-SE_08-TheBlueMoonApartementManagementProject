@@ -48,23 +48,24 @@ public sealed class ResidentListRepository(AppDbContext db, IPersonalDataEncrypt
         return new PagedResult<ResidentListRow>(itemsAfterDecrypt, matched.Count, query.Page, query.PageSize);
     }
 
-    public async Task<List<ResidentListRow>> QueryAllAsync(
+    public async Task<List<ResidentExportRow>> QueryForExportAsync(
         ResidentListQuery query, CancellationToken ct = default)
     {
-        var filtered = BuildFilteredQuery(query);
+        // Người đã chuyển đi không còn thuộc chung cư nên không nằm trong file xuất.
+        var rows = await BuildFilteredQuery(query)
+            .Where(r => r.ResidenceStatus != ResidenceStatus.DaChuyenDi)
+            .OrderBy(r => r.FullName)
+            .ThenBy(r => r.Id)
+            .Select(r => new ResidentExportRow(
+                r.Household.Apartment.Code, r.Household.HouseholdNumber, r.FullName,
+                r.Relationship, r.ResidenceStatus, r.DateOfBirth, r.Gender, r.PlaceOfBirth, r.Hometown,
+                r.Ethnicity, r.Religion, r.Workplace, r.IdentityNumber))
+            .ToListAsync(ct);
 
-        if (!HasEncryptedFilter(query))
-        {
-            return await filtered
-                .OrderBy(r => r.FullName)
-                .ThenBy(r => r.Id)
-                .Select(r => new ResidentListRow(
-                    r.Id, r.FullName, r.DateOfBirth, r.Gender, r.PlaceOfBirth, r.Hometown,
-                    r.Ethnicity, r.Religion, r.Workplace, r.IdentityNumber))
-                .ToListAsync(ct);
-        }
-
-        return (await MatchEncryptedAsync(query, filtered, ct)).Select(ToRow).ToList();
+        // Dân tộc/Tôn giáo đã được EF giải mã khi đọc ra, nên lọc tiếp trong bộ nhớ.
+        return HasEncryptedFilter(query)
+            ? rows.Where(r => MatchesEncrypted(query, r.Ethnicity, r.Religion)).ToList()
+            : rows;
     }
 
     private static bool HasEncryptedFilter(ResidentListQuery query) =>
@@ -74,12 +75,15 @@ public sealed class ResidentListRepository(AppDbContext db, IPersonalDataEncrypt
         ResidentListQuery query, IQueryable<ResidentEntity> filtered, CancellationToken ct)
     {
         var candidates = await filtered.OrderBy(r => r.FullName).ThenBy(r => r.Id).ToListAsync(ct);
-        var ethnicity = query.Ethnicity?.Trim();
-        var religion = query.Religion?.Trim();
+        return candidates.Where(r => MatchesEncrypted(query, r.Ethnicity, r.Religion)).ToList();
+    }
 
-        return candidates.Where(r =>
-            (string.IsNullOrWhiteSpace(ethnicity) || Contains(r.Ethnicity, ethnicity)) &&
-            (string.IsNullOrWhiteSpace(religion) || Contains(r.Religion, religion))).ToList();
+    private static bool MatchesEncrypted(ResidentListQuery query, string? ethnicity, string? religion)
+    {
+        var ethnicityTerm = query.Ethnicity?.Trim();
+        var religionTerm = query.Religion?.Trim();
+        return (string.IsNullOrWhiteSpace(ethnicityTerm) || Contains(ethnicity, ethnicityTerm)) &&
+               (string.IsNullOrWhiteSpace(religionTerm) || Contains(religion, religionTerm));
     }
 
     private IQueryable<ResidentEntity> BuildFilteredQuery(ResidentListQuery query)

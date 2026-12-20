@@ -3,11 +3,14 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
 @using BlueMoonApartementManagementConsole.Models
 @using BlueMoonApartementManagementConsole.Models.Entities
 
 @inject NavigationManager Nav
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject IOptions<FeatureOptions> Features
 
 <AuthorizeView Context="auth">
     <Authorized>
@@ -57,9 +60,13 @@
                     </NavLink>
 
                     <AuthorizeView Roles="CU_DAN">
-                        <NavLink class="nav-link" href="/cu-dan">
+                        <NavLink class="nav-link" href="/cu-dan" Match="NavLinkMatch.All">
                             <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/person.svg'); width: 18px; height: 18px;"></span>
                             <span>Hộ của tôi</span>
+                        </NavLink>
+                        <NavLink class="nav-link" href="/cu-dan/tuong-tac">
+                            <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/bell.svg'); width: 18px; height: 18px;"></span>
+                            <span>Tương tác cư dân</span>
                         </NavLink>
                     </AuthorizeView>
 
@@ -90,9 +97,27 @@
                                 <NavLink class="nav-link" href="/tai-chinh/khoan-thu">Khoản thu và đơn giá</NavLink>
                                 <NavLink class="nav-link" href="/ky-thu">Kỳ thu</NavLink>
                                 <NavLink class="nav-link" href="/thu-tien">Ghi nhận thanh toán</NavLink>
+                                <NavLink class="nav-link" href="/doi-soat">Đối soát chuyển khoản</NavLink>
                                 <NavLink class="nav-link" href="/cong-no">Công nợ</NavLink>
+                                <NavLink class="nav-link" href="/dong-gop">Đợt đóng góp</NavLink>
                             </div>
                         </details>
+
+                        @if (Features.Value.ServicesV2)
+                        {
+                            <details class="nav-group" open>
+                                <summary class="nav-title">
+                                    <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/layers.svg')"></span>
+                                    <span>Dịch vụ khác</span>
+                                    <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                                </summary>
+                                <div class="nav-items">
+                                    <NavLink class="nav-link" href="/dich-vu/gui-xe">Gửi xe</NavLink>
+                                    <NavLink class="nav-link" href="/dich-vu/dien-nuoc">Điện nước</NavLink>
+                                    <NavLink class="nav-link" href="/dich-vu/bao-tri">Bảo trì riêng</NavLink>
+                                </div>
+                            </details>
+                        }
 
                         <details class="nav-group" open>
                             <summary class="nav-title">
@@ -118,6 +143,9 @@
                                 <NavLink class="nav-link" href="/quan-tri/tai-khoan">Tài khoản và phân quyền</NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/duyet-tai-khoan">Duyệt tài khoản</NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/duyet-cu-dan">Duyệt liên kết cư dân</NavLink>
+                                <NavLink class="nav-link" href="/quan-tri/tuong-tac">Thông báo và phản ánh</NavLink>
+                                <NavLink class="nav-link" href="/quan-tri/bieu-quyet">Biểu quyết</NavLink>
+                                <NavLink class="nav-link" href="/quan-tri/co-so-vat-chat">CSVC và bảo trì</NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/nhat-ky">Nhật ký</NavLink>
                             </div>
                         </details>
@@ -199,12 +227,16 @@
                             <span class="theme-toggle-text">Modern</span>
                         </button>
 
-                        @* TODO: bật chuông khi có API thông báo. Hiện chỉ hiển thị giao diện. *@
-                        <button type="button" class="icon-btn notif-btn" disabled
-                                aria-label="Thông báo (chưa hỗ trợ)" title="Thông báo sẽ có trong phiên bản sau">
-                            <span class="icon icon-lg" aria-hidden="true" style="--icon: url('/images/svg/bell.svg')"></span>
-                            <span class="notif-dot" aria-hidden="true"></span>
-                        </button>
+                        @if (role == "CU_DAN" || role == "BQT")
+                        {
+                            var notificationsUrl = role == "CU_DAN"
+                                ? "/cu-dan/tuong-tac#resident-notifications"
+                                : "/quan-tri/tuong-tac#admin-notifications";
+                            <a class="icon-btn notif-btn" href="@notificationsUrl"
+                               aria-label="Mở thông báo" title="Mở thông báo">
+                                <span class="icon icon-lg" aria-hidden="true" style="--icon: url('/images/svg/bell.svg')"></span>
+                            </a>
+                        }
 
                         <span class="status-pill">
                             <span class="status-dot" aria-hidden="true"></span>
@@ -262,7 +294,12 @@
         ["don-gia"] = "Đơn giá",
         ["ky-thu"] = "Kỳ thu",
         ["thu-tien"] = "Ghi nhận thanh toán",
+        ["doi-soat"] = "Đối soát chuyển khoản",
         ["cong-no"] = "Công nợ",
+        ["dong-gop"] = "Đợt đóng góp",
+        ["dich-vu/gui-xe"] = "Gửi xe",
+        ["dich-vu/dien-nuoc"] = "Điện nước",
+        ["dich-vu/bao-tri"] = "Bảo trì riêng",
         ["bao-cao/thu-cong-no"] = "Thu và công nợ",
         ["bao-cao/thu-chi"] = "Thu chi",
         ["quan-tri/tai-khoan"] = "Tài khoản và phân quyền",
@@ -270,6 +307,10 @@
         ["quan-tri/duyet-cu-dan"] = "Duyệt liên kết cư dân",
         ["quan-tri/nhat-ky"] = "Nhật ký",
         ["cu-dan"] = "Hộ của tôi",
+        ["cu-dan/tuong-tac"] = "Tương tác cư dân",
+        ["quan-tri/tuong-tac"] = "Thông báo và phản ánh",
+        ["quan-tri/bieu-quyet"] = "Biểu quyết",
+        ["quan-tri/co-so-vat-chat"] = "CSVC và bảo trì",
         ["ho-so"] = "Hồ sơ cá nhân",
         ["tai-chinh/khoan-thu"] = "Khoản thu và đơn giá"
     };

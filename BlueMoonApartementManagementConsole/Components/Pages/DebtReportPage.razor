@@ -34,9 +34,9 @@
             Loại khoản thu
             <select name="loaiKhoan" aria-label="Loại khoản thu">
                 <option value="">Tất cả loại khoản</option>
-                @foreach (var feeType in ReportLabels.FeeTypes)
+                @foreach (var feeType in ReportLabels.DebtFeeTypes)
                 {
-                    <option value="@feeType">@ReportLabels.FeeTypeLabels[feeType.ToString()]</option>
+                    <option value="@feeType">@ReportLabels.DebtFeeTypeLabels[feeType.ToString()]</option>
                 }
             </select>
         </label>

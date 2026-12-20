@@ -1,0 +1,67 @@
+@page "/cu-dan/tuong-tac"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+@using Microsoft.AspNetCore.Authorization
+
+<HeadContent>
+    <link rel="stylesheet" href="@Assets["css/community.css"]" />
+</HeadContent>
+
+<section id="resident-community-page" class="page community-page">
+    <header class="page-head">
+        <h1>Tương tác cư dân</h1>
+        <p class="muted">Theo dõi thông báo, gửi phản ánh và tham gia biểu quyết của hộ gia đình.</p>
+    </header>
+    <div id="community-message" class="alert" role="alert" hidden></div>
+
+    <section class="card-box" id="resident-notifications" aria-labelledby="resident-notifications-title">
+        <h2 id="resident-notifications-title" class="card-title">Thông báo vận hành</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Ngày đăng</th><th>Tiêu đề</th><th>Nội dung</th><th>Đối tượng</th><th>Trạng thái</th><th></th></tr></thead>
+                <tbody id="resident-notification-rows"></tbody>
+            </table>
+        </div>
+        <p id="resident-notifications-empty" class="muted" hidden>Chưa có thông báo.</p>
+    </section>
+
+    <section class="card-box" id="resident-complaints" aria-labelledby="resident-complaints-title">
+        <h2 id="resident-complaints-title" class="card-title">Gửi phản ánh, khiếu nại</h2>
+        <form id="resident-complaint-form" class="filter-bar" enctype="multipart/form-data">
+            <label>Loại phản ánh
+                <select name="type" required>
+                    <option value="Phản ánh">Phản ánh</option>
+                    <option value="Khiếu nại">Khiếu nại</option>
+                </select>
+            </label>
+            <label class="community-wide-field">Nội dung
+                <textarea name="content" required maxlength="4000" rows="4"></textarea>
+            </label>
+            <label>Tệp đính kèm (tối đa 3 tệp JPG, PNG hoặc PDF; mỗi tệp tối đa 5 MB)
+                <input name="attachments" type="file" accept=".jpg,.jpeg,.png,.pdf" multiple />
+            </label>
+            <div class="filter-actions"><button type="submit" class="btn-approve">Gửi phản ánh</button></div>
+        </form>
+
+        <h3>Phản ánh của tôi</h3>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Mã tra cứu</th><th>Ngày gửi</th><th>Loại</th><th>Nội dung</th><th>Tệp</th><th>Trạng thái</th><th>Phản hồi</th></tr></thead>
+                <tbody id="resident-complaint-rows"></tbody>
+            </table>
+        </div>
+        <p id="resident-complaints-empty" class="muted" hidden>Bạn chưa gửi phản ánh nào.</p>
+    </section>
+
+    <section class="card-box" id="resident-votes" aria-labelledby="resident-votes-title">
+        <h2 id="resident-votes-title" class="card-title">Lấy ý kiến, biểu quyết</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Chiến dịch</th><th>Thời gian</th><th>Trạng thái</th><th>Phương án / thao tác</th></tr></thead>
+                <tbody id="resident-vote-rows"></tbody>
+            </table>
+        </div>
+        <p id="resident-votes-empty" class="muted" hidden>Chưa có chiến dịch biểu quyết.</p>
+        <div id="resident-vote-charts" class="community-chart-list"></div>
+    </section>
+</section>

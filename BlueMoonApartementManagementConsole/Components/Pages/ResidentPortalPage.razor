@@ -3,9 +3,19 @@
 @layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
 
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
 @using BlueMoonApartementManagementConsole.Models
+@inject IOptions<FeatureOptions> Features
+
+@inject IOptions<FeatureOptions> Features
 
 <PageTitle>Hộ của tôi - Bluemoon</PageTitle>
+
+@* Khung thanh toán QR trong tab Khoản cần đóng (PBI-020) *@
+<HeadContent>
+    <link rel="stylesheet" href="@Assets["css/qr-payment.css"]" />
+</HeadContent>
 
 <section class="page resident-portal">
     <div class="page-head">
@@ -14,6 +24,20 @@
     </div>
 
     <div id="rpAlert" class="alert" role="alert" hidden></div>
+
+    <section class="card-box" aria-labelledby="rpNotificationsTitle">
+        <div class="ap-section-heading">
+            <h2 id="rpNotificationsTitle" class="card-title">Thông báo mới</h2>
+            <a class="btn-link" href="/cu-dan/tuong-tac">Mở tương tác cư dân</a>
+        </div>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Ngày đăng</th><th>Tiêu đề</th><th>Nội dung</th></tr></thead>
+                <tbody id="rpNotificationSummaryRows"></tbody>
+            </table>
+        </div>
+        <p id="rpNotificationSummaryEmpty" class="muted" hidden>Chưa có thông báo mới.</p>
+    </section>
 
     <div class="tabs" role="tablist" aria-label="Cổng cư dân">
         <button type="button" class="tab-button is-active" role="tab" id="rpTabHouseholdBtn"
@@ -32,6 +56,13 @@
                 aria-selected="false" aria-controls="rpTabPayments" data-rp-tab="rpTabPayments">
             Lịch sử thanh toán
         </button>
+        @if (Features.Value.ServicesV2)
+        {
+            <button type="button" class="tab-button" role="tab" id="rpTabServicesBtn"
+                    aria-selected="false" aria-controls="rpTabServices" data-rp-tab="rpTabServices">
+                Dịch vụ
+            </button>
+        }
     </div>
 
     <div id="rpTabHousehold" class="tab-panel is-active" role="tabpanel" aria-labelledby="rpTabHouseholdBtn">
@@ -138,7 +169,9 @@
         </section>
     </div>
 
-    <div id="rpTabDues" class="tab-panel" role="tabpanel" aria-labelledby="rpTabDuesBtn">
+    @* data-qr-enabled: cờ Features:DemoBank; tắt thì resident-portal.js không hiện phần thanh toán QR *@
+    <div id="rpTabDues" class="tab-panel" role="tabpanel" aria-labelledby="rpTabDuesBtn"
+         data-qr-enabled="@(Features.Value.DemoBank ? "true" : "false")">
         <div id="rpDuesList"></div>
         <p id="rpDuesEmpty" class="muted" hidden>Chưa có khoản nào cần đóng.</p>
     </div>
@@ -163,6 +196,54 @@
             <p id="rpPaymentEmpty" class="muted" hidden>Chưa có lần nộp nào được ghi nhận.</p>
         </div>
     </div>
+
+    @* G6-5: dịch vụ của chính hộ mình (xe đang gửi, phí gửi xe, chỉ số điện nước). Cờ tắt thì không có tab, JS không gọi API. *@
+    @if (Features.Value.ServicesV2)
+    {
+        <div id="rpTabServices" class="tab-panel" role="tabpanel" aria-labelledby="rpTabServicesBtn">
+            <p id="rpServicesError" class="muted" hidden></p>
+            <div id="rpServicesContent">
+                <section class="card-box" aria-labelledby="rpVehiclesTitle">
+                    <h2 id="rpVehiclesTitle" class="card-title">Xe đang gửi</h2>
+                    <div class="fee-table-scroll">
+                        <table class="data-table">
+                            <thead><tr><th>Loại xe</th><th>Biển số</th><th>Chỗ đỗ</th><th>Đăng ký từ</th></tr></thead>
+                            <tbody id="rpVehicleList"></tbody>
+                        </table>
+                    </div>
+                    <p id="rpVehicleEmpty" class="muted" hidden>Hộ chưa đăng ký xe nào.</p>
+                </section>
+
+                <section class="card-box" aria-labelledby="rpParkingFeesTitle">
+                    <h2 id="rpParkingFeesTitle" class="card-title">Phí gửi xe theo kỳ</h2>
+                    <div class="fee-table-scroll">
+                        <table class="data-table">
+                            <thead><tr><th>Kỳ thu</th><th>Khoản thu</th><th>Số xe</th><th>Đơn giá</th><th>Số tiền</th></tr></thead>
+                            <tbody id="rpParkingFeeList"></tbody>
+                        </table>
+                    </div>
+                    <p id="rpParkingFeeEmpty" class="muted" hidden>Chưa có kỳ thu nào tính phí gửi xe cho hộ.</p>
+                </section>
+
+                <section class="card-box" aria-labelledby="rpUsagesTitle">
+                    <h2 id="rpUsagesTitle" class="card-title">Chỉ số điện, nước</h2>
+                    <div class="fee-table-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Tháng tiêu thụ</th><th>Dịch vụ</th><th>Nhà cung cấp</th><th>Chỉ số cũ</th><th>Chỉ số mới</th>
+                                    <th>Lượng dùng</th><th>Kỳ thu hộ</th><th>Đơn giá</th><th>Số tiền</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rpUsageList"></tbody>
+                        </table>
+                    </div>
+                    <p id="rpUsageEmpty" class="muted" hidden>Chưa có chỉ số điện, nước nào của hộ.</p>
+                    <p class="muted small">Chỉ số của tháng nào được tính tiền ở kỳ thu hộ của tháng sau. Internet xem ở tab Khoản cần đóng.</p>
+                </section>
+            </div>
+        </div>
+    }
 
     <datalist id="rpRelationshipLabels">
         @foreach (var (relationship, label) in ResidentRelationshipLabels.All)
@@ -189,6 +270,12 @@
     </datalist>
     <datalist id="rpPaymentStatusLabels">
         @foreach (var (status, label) in PaymentLabels.Statuses)
+        {
+            <option value="@status">@label</option>
+        }
+    </datalist>
+    <datalist id="rpIntentStatusLabels">
+        @foreach (var (status, label) in OnlinePaymentLabels.IntentStatuses)
         {
             <option value="@status">@label</option>
         }

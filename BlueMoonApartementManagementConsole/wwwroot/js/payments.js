@@ -4,6 +4,8 @@
     const rootId = 'payments';
     let periods = [];
     let collection = null;   // tình hình thu của kỳ đang chọn
+    let collectionRequest = 0;
+    let billRequest = 0;
     let bill = null;          // khoản phải thu của hộ đang mở hộp thoại
     let pendingBody = null;   // nội dung đã nhập, chờ Kế toán xác nhận
     let pendingProof = null;  // ảnh minh chứng đã chọn, chờ Kế toán xác nhận
@@ -33,7 +35,8 @@
     // Giá trị cho ô datetime-local theo giờ máy: yyyy-MM-ddTHH:mm
     const localDateTime = (date) =>
         `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-    const periodName = (period) => `Tháng ${pad(period.month)}/${period.year}`;
+    // Kỳ phí chung cư và kỳ thu hộ cùng tháng là hai kỳ khác nhau nên tên phải có loại kỳ (G6-14)
+    const periodName = (period) => `${period.kind === 'ThuHo' ? 'Thu hộ' : 'Phí chung cư'} ${pad(period.month)}/${period.year}`;
 
     // Nhãn lấy từ datalist (trang sinh ra từ PaymentLabels.cs)
     const labels = (selector) => Object.fromEntries([...$(selector).options].map((o) => [o.value, o.textContent.trim()]));
@@ -99,16 +102,21 @@
 
     // ---- Kỳ thu và tình hình thu ----
 
+    const isSelectedPeriod = (id) => $('#pmPeriod')?.value === String(id);
+
     const loadPeriods = async () => {
+        const select = $('#pmPeriod');
+        const request = ++collectionRequest;
+        const current = () => request === collectionRequest && select === $('#pmPeriod');
         try {
             const response = await api('/api/ky-thu');
-            if (response.status === 401) return;
+            if (!current() || response.status === 401) return;
             if (!response.ok) {
                 showAlert(messageFor(response, 'Không tải được danh sách kỳ thu.'));
                 return;
             }
             periods = response.data ?? [];
-            $('#pmPeriod').replaceChildren(...periods.map((period) => {
+            select.replaceChildren(...periods.map((period) => {
                 const option = document.createElement('option');
                 option.value = period.id;
                 option.textContent = `${periodName(period)} · hạn nộp ${formatDate(period.dueDate)}`;
@@ -118,26 +126,37 @@
             $('#pmPeriodView').hidden = periods.length === 0;
             if (periods.length > 0) await loadCollection(); // kỳ mới nhất được chọn sẵn
         } catch {
-            showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
+            if (current()) showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
         }
     };
 
     // Tải lỗi thì ẩn bảng, để không còn hiện số liệu của kỳ cũ dưới ô đã chọn kỳ khác (dễ ghi nhầm kỳ)
     const loadCollection = async () => {
-        const periodId = $('#pmPeriod').value;
+        const select = $('#pmPeriod');
+        const periodId = select.value;
+        // So cả lượt tải để phân biệt hai lần chọn cùng một kỳ theo thứ tự A → B → A.
+        const request = ++collectionRequest;
+        const current = () => request === collectionRequest && select === $('#pmPeriod') && select.value === periodId;
+        collection = null;
+        $('#pmPeriodView').hidden = true;
         if (!periodId) return;
         try {
             const response = await api(`/api/thu-tien/ky-thu/${periodId}`);
-            if (response.status === 401) return;
+            if (!current() || response.status === 401) return;
             if (!response.ok) {
-                $('#pmPeriodView').hidden = true;
                 showAlert(messageFor(response, 'Không tải được tình hình thu của kỳ.'));
                 return;
             }
+            if (!isSelectedPeriod(response.data?.billingPeriodId)) {
+                showAlert('Dữ liệu không khớp kỳ thu đang chọn. Vui lòng tải lại.');
+                return;
+            }
             collection = response.data;
+            $('#pmAlert').hidden = true;
             $('#pmPeriodView').hidden = false;
             renderCollection();
         } catch {
+            if (!current()) return;
             $('#pmPeriodView').hidden = true;
             showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
         }
@@ -206,11 +225,19 @@
     // ---- Hộp thoại ghi nhận ----
 
     const openBill = async (householdId) => {
+        const source = collection;
+        if (!source || !isSelectedPeriod(source.billingPeriodId)) return;
+        const request = ++billRequest;
+        const current = () => request === billRequest && source === collection && isSelectedPeriod(source.billingPeriodId);
         try {
-            const response = await api(`/api/thu-tien/ky-thu/${collection.billingPeriodId}/ho/${householdId}`);
-            if (response.status === 401) return;
+            const response = await api(`/api/thu-tien/ky-thu/${source.billingPeriodId}/ho/${householdId}`);
+            if (!current() || response.status === 401) return;
             if (!response.ok) {
                 showAlert(messageFor(response, 'Không tải được khoản phải thu của hộ.'));
+                return;
+            }
+            if (response.data.billingPeriodId !== source.billingPeriodId || response.data.householdId !== householdId) {
+                showAlert('Khoản phải thu không khớp kỳ hoặc hộ đang chọn. Vui lòng tải lại.');
                 return;
             }
             $('#pmReceipt').hidden = true;
@@ -220,13 +247,13 @@
             $('#pmDialog').hidden = false;
             (bill.remaining > 0 ? $('#pmForm').elements.namedItem('amount') : $('.pm-dialog-close')).focus();
         } catch {
-            showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
+            if (current()) showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
         }
     };
 
     const showBill = (data) => {
         bill = data;
-        $('#pmDialogPeriod').textContent = `Kỳ thu ${periodName(bill).toLocaleLowerCase('vi')} · hạn nộp ${formatDate(bill.dueDate)}`;
+        $('#pmDialogPeriod').textContent = `${periodName(bill)} · hạn nộp ${formatDate(bill.dueDate)}`;
         $('#pmDialogTitle').textContent = `Hộ ${bill.householdNumber} · Căn ${bill.apartmentCode} (${bill.building})`;
 
         $('#pmLines').replaceChildren(...bill.lines.map((line) => {
@@ -337,7 +364,7 @@
 
         const after = bill.remaining - amount;
         $('#pmConfirmText').textContent =
-            `Ghi nhận ${formatMoney(amount)} đ (${methodLabel(method)}) cho hộ ${bill.householdNumber}, ` +
+            `Ghi nhận ${formatMoney(amount)} đ (${methodLabel(method)}) cho hộ ${bill.householdNumber}, kỳ ${periodName(bill)}, ` +
             `nhận lúc ${formatTime(pendingBody.paidAt)}. ` +
             `Ảnh: ${file.name}. ` +
             (after > 0
@@ -350,6 +377,14 @@
 
     const onConfirm = async (button) => {
         if (!pendingBody || !pendingProof) return;
+        const { billingPeriodId, householdId } = pendingBody;
+        if (!isSelectedPeriod(billingPeriodId) || billingPeriodId !== collection?.billingPeriodId ||
+            billingPeriodId !== bill?.billingPeriodId || householdId !== bill?.householdId) {
+            showAlert('Kỳ thu hoặc hộ đã thay đổi. Vui lòng mở lại khoản phải thu.', false, '#pmDialogAlert');
+            return;
+        }
+        const submittedBill = bill;
+        const current = () => inRoot(button) && bill === submittedBill && isSelectedPeriod(billingPeriodId);
         button.disabled = true;
         try {
             const formData = new FormData();
@@ -358,12 +393,13 @@
             }
             formData.append('proofImage', pendingProof);
             const response = await api('/api/thu-tien', { method: 'POST', body: formData });
-            if (response.status === 401) return;
+            if (!current() || response.status === 401) return;
             if (!response.ok) {
                 setConfirming(false);
                 // Dữ liệu có thể vừa đổi (người khác ghi): tải lại để thấy số còn thiếu mới.
                 // Tải lại trước rồi mới hiện lỗi, vì openBill ẩn khung thông báo của hộp thoại.
-                if (response.status === 409) await openBill(bill.householdId);
+                if (response.status === 409) await openBill(householdId);
+                if (!inRoot(button) || !isSelectedPeriod(billingPeriodId) || bill?.householdId !== householdId) return;
                 showAlert(messageFor(response, 'Không ghi nhận được lần nộp.'), false, '#pmDialogAlert');
                 return;
             }
@@ -380,6 +416,7 @@
             receipt.hidden = false;
             await loadCollection();
         } catch {
+            if (!current()) return;
             setConfirming(false);
             showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.', false, '#pmDialogAlert');
         } finally {
@@ -389,7 +426,7 @@
 
     const onClick = async (event) => {
         const pagerButton = event.target.closest('#pmPrev, #pmNext');
-        if (pagerButton && inRoot(pagerButton)) {
+        if (pagerButton && inRoot(pagerButton) && collection) {
             page = Number(pagerButton.dataset.page);
             renderCollection();
             return;
@@ -432,6 +469,10 @@
             return;
         }
         if (id === 'pmPeriod') {
+            $('#pmDialog').hidden = true;
+            bill = null;
+            pendingBody = null;
+            pendingProof = null;
             page = 1;
             void loadCollection();
         }

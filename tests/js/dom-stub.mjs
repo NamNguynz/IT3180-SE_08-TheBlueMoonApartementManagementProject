@@ -11,6 +11,15 @@ import vm from 'node:vm';
 const JS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
     '../../BlueMoonApartementManagementConsole/wwwroot/js');
 
+/** style giả: chỉ có setProperty/getPropertyValue, đủ cho biến CSS như --cell-size. */
+export function fakeStyle() {
+    const values = {};
+    return {
+        setProperty: (name, value) => { values[name] = String(value); },
+        getPropertyValue: (name) => values[name] ?? ''
+    };
+}
+
 /** Phần tử giả. Ghi bằng innerHTML/outerHTML/insertAdjacentHTML sẽ ném lỗi: trang phải ghi chữ bằng textContent. */
 export class FakeElement {
     constructor(tag = 'div', props = {}) {
@@ -25,10 +34,17 @@ export class FakeElement {
         this.children = [];
         this.parentElement = null;
         this.attributes = {};
+        this.style = fakeStyle();
         Object.assign(this, props);
     }
 
     appendChild(child) {
+        // Khi gắn vào cha mới, trình duyệt chuyển phần tử ra khỏi cha cũ.
+        if (child.parentElement) {
+            const siblings = child.parentElement.children;
+            const index = siblings.indexOf(child);
+            if (index !== -1) siblings.splice(index, 1);
+        }
         child.parentElement = this;
         this.children.push(child);
         return child;
@@ -39,8 +55,9 @@ export class FakeElement {
     }
 
     replaceChildren(...children) {
-        children.forEach((c) => { c.parentElement = this; });
-        this.children = children;
+        for (const child of this.children) child.parentElement = null;
+        this.children = [];
+        this.append(...children);
     }
 
     /** classList đọc, ghi trên className, giống trình duyệt. */
@@ -70,12 +87,21 @@ export class FakeElement {
         return name === 'id' ? this.id : (this.attributes[name] ?? null);
     }
 
-    /** Bộ chọn đơn giản: '#id', '.class' hoặc tên thẻ; nhiều bộ chọn cách nhau bằng dấu phẩy. */
+    /**
+     * Bộ chọn đơn giản: '#id', '.class', '[data-ten-thuoc-tinh]' (có thuộc tính data-*), '[data-ten-thuoc-tinh="giá trị"]' hoặc tên thẻ;
+     * nhiều bộ chọn cách nhau bằng dấu phẩy. Thuộc tính data-* đọc từ dataset kiểu camelCase như trình duyệt (data-pk-tab ↔ pkTab).
+     */
     matches(selector) {
-        return selector.split(',').map((s) => s.trim()).some((s) =>
-            s.startsWith('#') ? this.id === s.slice(1)
-                : s.startsWith('.') ? this.classList.contains(s.slice(1))
-                    : this.tagName === s.toUpperCase());
+        return selector.split(',').map((s) => s.trim()).some((s) => {
+            if (s.startsWith('#')) return this.id === s.slice(1);
+            if (s.startsWith('.')) return this.classList.contains(s.slice(1));
+            const data = /^\[data-([a-z0-9-]+)(?:="([^"]*)")?\]$/.exec(s);
+            if (data) {
+                const key = data[1].replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
+                return data[2] === undefined ? this.dataset[key] !== undefined : String(this.dataset[key]) === data[2];
+            }
+            return this.tagName === s.toUpperCase();
+        });
     }
 
     closest(selector) {
@@ -153,28 +179,42 @@ export const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /**
  * Nạp một file trong wwwroot/js vào trang giả.
  * elements: các phần tử có id trên trang. respond(url, init): trả phản hồi cho mỗi lần fetch.
+ * elementFromPoint (tùy chọn): (x, y) => phần tử tại tọa độ đó, cho trang tìm ô khi kéo chuột.
+ * confirm (tùy chọn): (thông điệp) => true/false, trả lời hộp thoại window.confirm. Mặc định đồng ý.
  * rootId (tùy chọn): id của phần tử bao cả trang. Khi có rootId, phần tử chưa có cha được gắn vào root,
  * và id nào trang hỏi mà test không khai báo thì tạo tự động (test không kiểm các phần tử này).
+ * absent (tùy chọn): các id mà nếu test không khai báo thì getElementById trả null như trình duyệt, để test được trang
+ * thiếu một phần (vd: tab chỉ có khi bật cờ).
  */
-export async function loadPage(scriptName, { elements, respond, rootId, pathname = '/' }) {
-    const byId = new Map(elements.map((e) => [e.id, e]));
+export async function loadPage(scriptName, {
+    elements, respond, rootId, absent = [], pathname = '/', elementFromPoint = () => null, confirm = () => true
+}) {
+    let byId = new Map();
+    let root = null;
     const listeners = {};
+    const blazorListeners = {};
     const requests = [];
     const created = [];
 
-    let root = null;
-    if (rootId) {
-        root = byId.get(rootId) ?? new FakeElement('section', { id: rootId });
-        byId.set(rootId, root);
-        for (const e of elements) {
-            if (e !== root && !e.parentElement) root.appendChild(e);
+    /** Đặt các phần tử của một trang vào DOM giả (lúc nạp trang, và mỗi lần Blazor thay DOM khi chuyển trang). */
+    const installPage = (pageElements, pageRootId) => {
+        byId = new Map(pageElements.map((e) => [e.id, e]));
+        root = null;
+        if (pageRootId) {
+            root = byId.get(pageRootId) ?? new FakeElement('section', { id: pageRootId });
+            byId.set(pageRootId, root);
+            for (const e of pageElements) {
+                if (e !== root && !e.parentElement) root.appendChild(e);
+            }
         }
-    }
+    };
+    installPage(elements, rootId);
+
     const findById = (id) => {
         if (byId.has(id)) return byId.get(id);
         const found = root?.querySelector(`#${id}`);
         if (found) return found;
-        if (!root) return null;
+        if (!root || absent.includes(id)) return null;
         const auto = new FakeElement('div', { id });
         root.appendChild(auto);
         byId.set(id, auto);
@@ -189,6 +229,12 @@ export async function loadPage(scriptName, { elements, respond, rootId, pathname
             const last = selector.trim().split(/\s+/).at(-1);
             return last.startsWith('#') ? findById(last.slice(1)) : root?.querySelector(last) ?? null;
         },
+        // Như querySelector: chỉ hiểu bộ chọn đơn giản, với bộ chọn có nhiều phần thì dùng phần cuối ('.a .b' -> '.b')
+        querySelectorAll: (selector) => {
+            const last = selector.trim().split(/\s+/).at(-1);
+            return last.startsWith('#') ? [findById(last.slice(1))].filter(Boolean) : root?.querySelectorAll(last) ?? [];
+        },
+        elementFromPoint: (x, y) => elementFromPoint(x, y),
         createElement: (tag) => {
             const e = new FakeElement(tag);
             created.push(e);
@@ -220,20 +266,58 @@ export async function loadPage(scriptName, { elements, respond, rootId, pathname
         location.assign('/login?ReturnUrl=' + encodeURIComponent(location.pathname + location.search));
     };
 
+    // Giống blazor.web.js: window.Blazor.addEventListener('enhancedload', fn); chỉ nhận enhancedload.
+    const Blazor = {
+        addEventListener: (type, fn) => { (blazorListeners[type] ??= []).push(fn); }
+    };
+
+    const confirms = [];
+    const window = {
+        redirectToLogin,
+        Blazor,
+        addEventListener: () => { },
+        removeEventListener: () => { },
+        confirm: (message) => {
+            confirms.push(message);
+            return confirm(message);
+        }
+    };
+
     const context = vm.createContext({
-        document, window: { redirectToLogin }, location, fetch, URLSearchParams, setTimeout, console, Option, MutationObserver
+        document, window, location, fetch, URLSearchParams, FormData, setTimeout, console, Option, MutationObserver
     });
     const source = readFileSync(path.join(JS_DIR, scriptName), 'utf8');
     vm.runInContext(source, context, { filename: scriptName });
     await flush();
 
-    /** Phát một sự kiện như trình duyệt (click, submit, change) rồi chờ trang xử lý xong. */
-    const dispatch = async (type, target) => {
-        const event = { type, target, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    /**
+     * Phát một sự kiện như trình duyệt (click, submit, change, pointerdown...) rồi chờ trang xử lý xong.
+     * extra: thuộc tính thêm của sự kiện, vd { clientX, clientY, button: 0 } cho sự kiện chuột.
+     */
+    const dispatch = async (type, target, extra = {}) => {
+        const event = { type, target, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...extra };
         for (const fn of listeners[type] ?? []) await fn(event);
         await flush();
         return event;
     };
 
-    return { requests, created, location, dispatch, lastUrl: () => requests.at(-1)?.url };
+    /**
+     * Giả lập chuyển trang bằng enhanced navigation của Blazor: DOM cũ bị thay bằng DOM của trang mới
+     * (phần tử mới hoàn toàn), script KHÔNG được nạp lại, rồi Blazor phát sự kiện enhancedload.
+     * Trang đích không có phần tử của trang mình thì truyền elements khác (hoặc rỗng).
+     */
+    const emitEnhancedLoad = async ({ elements: nextElements, rootId: nextRootId } = { elements: [] }) => {
+        installPage(nextElements, nextRootId);
+        for (const fn of blazorListeners.enhancedload ?? []) await fn();
+        await flush();
+    };
+
+    return {
+        requests, created, confirms, location, dispatch, emitEnhancedLoad,
+        lastUrl: () => requests.at(-1)?.url,
+        /** Số hàm đã gắn vào document cho một loại sự kiện (kiểm không gắn trùng sau mỗi lần chuyển trang). */
+        listenerCount: (type) => (listeners[type] ?? []).length,
+        /** Số hàm đã đăng ký với window.Blazor cho một loại sự kiện (enhancedload). */
+        blazorListenerCount: (type) => (blazorListeners[type] ?? []).length
+    };
 }

@@ -117,6 +117,39 @@ public sealed class DebtServiceTests
         AssertInvalid(result, "Hộ HK-B đã nộp đủ kỳ thu tháng 10/2026, không cần nhắc.");
     }
 
+    [Fact]
+    public async Task RemindersOfAUtilityPeriod_NameThePeriodAsAUtilityPeriod()
+    {
+        const int UtilityPeriod = 3;
+        _repo.AddDue(UtilityPeriod, 2026, 11, new DateOnly(2026, 11, 30), 1, "HK-A", "A-501", "Tòa A", 80_000m, BillingPeriodKind.ThuHo);
+        _repo.Paid.Add(new DebtPaidRow(UtilityPeriod, 1, 80_000m));
+
+        var paidInFull = await _service.RecordRemindersAsync(1, "ketoan", new RecordRemindersRequest
+        {
+            Items = [new(UtilityPeriod, 1)], Channel = ReminderChannel.DienThoai
+        });
+        var unknownHousehold = await _service.RecordRemindersAsync(1, "ketoan", new RecordRemindersRequest
+        {
+            Items = [new(UtilityPeriod, 2)], Channel = ReminderChannel.DienThoai
+        });
+
+        AssertInvalid(paidInFull, "Hộ HK-A đã nộp đủ kỳ thu hộ tháng 11/2026, không cần nhắc.");
+        AssertInvalid(unknownHousehold, "Hộ #2 không có khoản phải thu trong kỳ thu hộ tháng 11/2026.");
+        var rows = (await _service.GetDebtsAsync(UtilityPeriod))!.Rows;
+        Assert.Empty(rows);
+    }
+
+    [Fact]
+    public async Task DebtRows_CarryThePeriodKind()
+    {
+        _repo.AddDue(3, 2026, 11, new DateOnly(2026, 11, 30), 1, "HK-A", "A-501", "Tòa A", 80_000m, BillingPeriodKind.ThuHo);
+
+        var rows = (await _service.GetDebtsAsync(null))!.Rows;
+
+        Assert.Equal(BillingPeriodKind.ThuHo, Assert.Single(rows, r => r.BillingPeriodId == 3).Kind);
+        Assert.All(rows.Where(r => r.BillingPeriodId != 3), r => Assert.Equal(BillingPeriodKind.PhiChungCu, r.Kind));
+    }
+
     public static TheoryData<RecordRemindersRequest, string> InvalidRequests => new()
     {
         { new() { Items = [new(October, 1)] }, "Hãy chọn cách nhắc nộp." },
@@ -173,8 +206,9 @@ public sealed class DebtServiceTests
         public List<DebtReminderEntity> Reminders { get; } = [];
 
         public void AddDue(int periodId, int year, int month, DateOnly dueDate,
-            int householdId, string number, string apartment, string building, decimal amount) =>
-            Dues.Add(new DebtDueRow(periodId, year, month, dueDate, householdId, number, apartment, building, amount));
+            int householdId, string number, string apartment, string building, decimal amount,
+            BillingPeriodKind kind = BillingPeriodKind.PhiChungCu) =>
+            Dues.Add(new DebtDueRow(periodId, year, month, kind, dueDate, householdId, number, apartment, building, amount));
 
         public Task<bool> PeriodExistsAsync(int periodId, CancellationToken ct = default) =>
             Task.FromResult(Dues.Any(d => d.BillingPeriodId == periodId));

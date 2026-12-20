@@ -110,13 +110,16 @@ cudan_01 (Cư Dân)              tự đăng ký ở B1
 
 | Tài khoản | Menu mong đợi | Không được thấy |
 |---|---|---|
-| `bqt_a` | Trang chủ, **Căn hộ & cư dân**, **Tài chính**, **Báo cáo**, **Quản trị** | — |
-| `ketoan_a1` | Trang chủ, **Tài chính**, **Báo cáo** | Căn hộ & cư dân, Quản trị |
-| `cudan_01` | Chỉ **Trang chủ** | Căn hộ & cư dân, Tài chính, Báo cáo, Quản trị |
+| `bqt_a` | Trang chủ, **Căn hộ & cư dân**, **Tài chính**, **Dịch vụ khác**, **Báo cáo**, **Quản trị** | — |
+| `ketoan_a1` | Trang chủ, **Tài chính**, **Dịch vụ khác**, **Báo cáo** | Căn hộ & cư dân, Quản trị |
+| `cudan_01` | Chỉ **Trang chủ** | Căn hộ & cư dân, Tài chính, Dịch vụ khác, Báo cáo, Quản trị |
+
+Nhóm **Dịch vụ khác** (Gửi xe, Điện nước, Bảo trì riêng) chỉ hiện khi cờ phát hành `Features:ServicesV2` bật (mặc định bật, PBI-039, PBI-040). Cờ tắt thì không vai trò nào thấy; phần này kiểm ở `ServicesPagesTests`.
 
 | Kết quả thực tế | Pass/Fail | Ghi chú |
 |---|---|---|
-| Tự động `B3_MenuGroups_DependOnRole`, ngày 25/11/2026 | Pass | |
+| Tự động `B3_MenuGroups_DependOnRole`, ngày 25/11/2026 | Pass | Khi menu chưa có nhóm Dịch vụ khác |
+| Tự động `B3_MenuGroups_DependOnRole`, ngày 15/12/2026 | Pass | Menu có nhóm Dịch vụ khác (BQT, Kế toán) |
 
 ### B4. Chặn truy cập trang quản trị bằng URL
 

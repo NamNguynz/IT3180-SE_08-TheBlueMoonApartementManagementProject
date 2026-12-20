@@ -21,13 +21,34 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<FeeItemEntity> FeeItems => Set<FeeItemEntity>();
     public DbSet<FeeRateEntity> FeeRates => Set<FeeRateEntity>();
     public DbSet<FeeTypeRateEntity> FeeTypeRates => Set<FeeTypeRateEntity>();
+    public DbSet<FeeTierRateEntity> FeeTierRates => Set<FeeTierRateEntity>();
+    public DbSet<FeeApartmentRateEntity> FeeApartmentRates => Set<FeeApartmentRateEntity>();
+    public DbSet<ServiceProviderEntity> ServiceProviders => Set<ServiceProviderEntity>();
+    public DbSet<UtilityUsageEntity> UtilityUsages => Set<UtilityUsageEntity>();
     public DbSet<BillingPeriodEntity> BillingPeriods => Set<BillingPeriodEntity>();
     public DbSet<BillingPeriodItemEntity> BillingPeriodItems => Set<BillingPeriodItemEntity>();
     public DbSet<BillingPeriodItemTypeRateEntity> BillingPeriodItemTypeRates => Set<BillingPeriodItemTypeRateEntity>();
+    public DbSet<BillingPeriodItemTierEntity> BillingPeriodItemTiers => Set<BillingPeriodItemTierEntity>();
     public DbSet<ReceivableEntity> Receivables => Set<ReceivableEntity>();
     public DbSet<PaymentEntity> Payments => Set<PaymentEntity>();
     public DbSet<DebtReminderEntity> DebtReminders => Set<DebtReminderEntity>();
     public DbSet<BuildingEntity> Buildings => Set<BuildingEntity>();
+    public DbSet<VehicleTypeEntity> VehicleTypes => Set<VehicleTypeEntity>();
+    public DbSet<ParkingZoneEntity> ParkingZones => Set<ParkingZoneEntity>();
+    public DbSet<ParkingSlotEntity> ParkingSlots => Set<ParkingSlotEntity>();
+    public DbSet<VehicleEntity> Vehicles => Set<VehicleEntity>();
+    public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
+    public DbSet<NotificationReadEntity> NotificationReads => Set<NotificationReadEntity>();
+    public DbSet<ComplaintEntity> Complaints => Set<ComplaintEntity>();
+    public DbSet<VoteCampaignEntity> VoteCampaigns => Set<VoteCampaignEntity>();
+    public DbSet<VoteOptionEntity> VoteOptions => Set<VoteOptionEntity>();
+    public DbSet<BallotEntity> Ballots => Set<BallotEntity>();
+    public DbSet<FacilityItemEntity> FacilityItems => Set<FacilityItemEntity>();
+    public DbSet<MaintenanceTaskEntity> MaintenanceTasks => Set<MaintenanceTaskEntity>();
+    public DbSet<ContributionCampaignEntity> ContributionCampaigns => Set<ContributionCampaignEntity>();
+    public DbSet<ContributionEntity> Contributions => Set<ContributionEntity>();
+    public DbSet<PaymentIntentEntity> PaymentIntents => Set<PaymentIntentEntity>();
+    public DbSet<BankTransactionEntity> BankTransactions => Set<BankTransactionEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -286,11 +307,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
         {
             e.ToTable("fee_items", t =>
             {
-                t.HasCheckConstraint("ck_fee_items_fee_type", "\"FeeType\" IN ('BatBuoc','TuNguyen','BaoTriRieng')");
+                t.HasCheckConstraint("ck_fee_items_fee_type", "\"FeeType\" IN ('BatBuoc','TuNguyen','BaoTriRieng','ThuHo')");
                 t.HasCheckConstraint("ck_fee_items_fee_scope", "\"FeeScope\" IN ('Chung','ChiDinh')");
                 t.HasCheckConstraint("ck_fee_items_fee_cycle", "\"FeeCycle\" IN ('MotLan','Thang','Nam')");
-                t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh')");
-                t.HasCheckConstraint("ck_fee_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai')");
+                t.HasCheckConstraint("ck_fee_items_calculation_basis", "\"CalculationBasis\" IN ('DienTich','NhanKhau','Ho','CoDinh','PhuongTien','ChiSo')");
+                // IS NOT DISTINCT FROM: dòng có CalculationBasis NULL cũng không được gắn loại xe
+                t.HasCheckConstraint("ck_fee_items_vehicle_type",
+                    "(\"CalculationBasis\" IS NOT DISTINCT FROM 'PhuongTien') = (\"VehicleTypeId\" IS NOT NULL)");
+                t.HasCheckConstraint("ck_fee_items_vehicle_fee",
+                    "\"VehicleTypeId\" IS NULL OR (\"FeeType\" = 'BatBuoc' AND \"FeeScope\" = 'Chung' AND \"FeeCycle\" = 'Thang' AND \"RateMode\" = 'Chung')");
+                t.HasCheckConstraint("ck_fee_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai','BacThang')");
+                // Khoản thu hộ (PBI-040): gắn đúng một nhà cung cấp, toàn chung cư, hàng tháng, tính theo chỉ số hoặc theo hộ
+                t.HasCheckConstraint("ck_fee_items_service_provider",
+                    "(\"FeeType\" = 'ThuHo') = (\"ServiceProviderId\" IS NOT NULL)");
+                t.HasCheckConstraint("ck_fee_items_utility_fee",
+                    "\"FeeType\" <> 'ThuHo' OR (\"FeeScope\" = 'Chung' AND \"FeeCycle\" = 'Thang' " +
+                    "AND \"CalculationBasis\" IS NOT NULL AND \"CalculationBasis\" IN ('ChiSo','Ho'))");
+                t.HasCheckConstraint("ck_fee_items_meter_basis",
+                    "\"CalculationBasis\" IS DISTINCT FROM 'ChiSo' OR \"FeeType\" = 'ThuHo'");
+                t.HasCheckConstraint("ck_fee_items_tier_mode",
+                    "\"RateMode\" <> 'BacThang' OR \"CalculationBasis\" IS NOT DISTINCT FROM 'ChiSo'");
+                t.HasCheckConstraint("ck_fee_items_type_mode",
+                    "\"RateMode\" <> 'TheoLoai' OR \"CalculationBasis\" IS NOT DISTINCT FROM 'DienTich' OR \"FeeType\" = 'ThuHo'");
             });
             e.HasKey(f => f.Id);
             e.Property(f => f.Code).HasMaxLength(30).IsRequired();
@@ -307,6 +345,99 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.Property(f => f.EffectiveTo).HasColumnType("date");
             e.HasOne<AppUserEntity>().WithMany()
              .HasForeignKey(f => f.CreatedById)
+             .OnDelete(DeleteBehavior.Restrict);
+            // Mỗi loại xe một khoản thu, để một xe không bị tính tiền hai lần
+            e.HasIndex(f => f.VehicleTypeId).IsUnique().HasFilter("\"VehicleTypeId\" IS NOT NULL");
+            e.HasOne(f => f.VehicleType).WithMany()
+             .HasForeignKey(f => f.VehicleTypeId)
+             .OnDelete(DeleteBehavior.Restrict);
+            // Mỗi nhà cung cấp một khoản thu hộ
+            e.HasIndex(f => f.ServiceProviderId).IsUnique().HasFilter("\"ServiceProviderId\" IS NOT NULL");
+            e.HasOne(f => f.ServiceProvider).WithMany()
+             .HasForeignKey(f => f.ServiceProviderId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-040: nhà cung cấp điện, nước, internet. Số tài khoản lưu bản mã (G6-7), không có cột băm.
+        modelBuilder.Entity<ServiceProviderEntity>(e =>
+        {
+            e.ToTable("service_providers", t =>
+                t.HasCheckConstraint("ck_service_providers_type", "\"ServiceType\" IN ('Dien','Nuoc','Internet')"));
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Name).HasMaxLength(100).IsRequired();
+            e.Property(p => p.ServiceType).HasConversion<string>().HasMaxLength(20);
+            e.Property(p => p.Phone).HasMaxLength(20);
+            e.Property(p => p.BankAccount).HasColumnType("text").HasConversion(encrypted);
+            e.Property(p => p.Unit).HasMaxLength(20).IsRequired();
+            e.HasIndex(p => new { p.ServiceType, p.Name }).IsUnique();
+        });
+
+        // PBI-040: chỉ số công tơ theo tháng tiêu thụ. Mỗi (hộ, nhà cung cấp, tháng) một bản ghi.
+        modelBuilder.Entity<UtilityUsageEntity>(e =>
+        {
+            e.ToTable("utility_usages", t =>
+            {
+                t.HasCheckConstraint("ck_utility_usages_month", "\"Month\" BETWEEN 1 AND 12");
+                t.HasCheckConstraint("ck_utility_usages_reading",
+                    "\"PreviousReading\" >= 0 AND \"CurrentReading\" >= \"PreviousReading\"");
+            });
+            e.HasKey(u => u.Id);
+            e.Ignore(u => u.Consumption);
+            // Vừa khớp cột Quantity của dòng phải thu (10, 2), nên lượng dùng không bao giờ tràn
+            e.Property(u => u.PreviousReading).HasPrecision(10, 2);
+            e.Property(u => u.CurrentReading).HasPrecision(10, 2);
+            e.HasIndex(u => new { u.HouseholdId, u.ServiceProviderId, u.Year, u.Month }).IsUnique();
+            e.HasIndex(u => new { u.ServiceProviderId, u.Year, u.Month });
+            e.HasOne(u => u.Household).WithMany()
+             .HasForeignKey(u => u.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(u => u.ServiceProvider).WithMany()
+             .HasForeignKey(u => u.ServiceProviderId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(u => u.RecordedBy).WithMany()
+             .HasForeignKey(u => u.RecordedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FeeTierRateEntity>(e =>
+        {
+            e.ToTable("fee_tier_rates", t =>
+            {
+                t.HasCheckConstraint("ck_fee_tier_rates_rate", "\"Rate\" >= 0");
+                t.HasCheckConstraint("ck_fee_tier_rates_range",
+                    "\"FromQty\" >= 0 AND (\"ToQty\" IS NULL OR \"ToQty\" > \"FromQty\")");
+                t.HasCheckConstraint("ck_fee_tier_rates_period", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" > \"EffectiveFrom\"");
+            });
+            e.HasKey(r => r.Id);
+            e.Property(r => r.FromQty).HasPrecision(18, 2);
+            e.Property(r => r.ToQty).HasPrecision(18, 2);
+            e.Property(r => r.Rate).HasPrecision(18, 2);
+            e.Property(r => r.EffectiveFrom).HasColumnType("date").IsRequired();
+            e.Property(r => r.EffectiveTo).HasColumnType("date");
+            // Một bảng bậc là các dòng cùng ngày hiệu lực, mỗi bậc bắt đầu ở một mức khác nhau
+            e.HasIndex(r => new { r.FeeItemId, r.EffectiveFrom, r.FromQty }).IsUnique();
+            e.HasOne(r => r.FeeItem).WithMany(f => f.TierRates)
+             .HasForeignKey(r => r.FeeItemId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<FeeApartmentRateEntity>(e =>
+        {
+            e.ToTable("fee_apartment_rates", t =>
+            {
+                t.HasCheckConstraint("ck_fee_apartment_rates_rate", "\"Rate\" >= 0");
+                t.HasCheckConstraint("ck_fee_apartment_rates_period", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" > \"EffectiveFrom\"");
+            });
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Rate).HasPrecision(18, 2);
+            e.Property(r => r.EffectiveFrom).HasColumnType("date").IsRequired();
+            e.Property(r => r.EffectiveTo).HasColumnType("date");
+            e.HasIndex(r => new { r.FeeItemId, r.ApartmentId, r.EffectiveFrom }).IsUnique();
+            e.HasOne(r => r.FeeItem).WithMany(f => f.ApartmentRates)
+             .HasForeignKey(r => r.FeeItemId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(r => r.Apartment).WithMany()
+             .HasForeignKey(r => r.ApartmentId)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -356,14 +487,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             {
                 t.HasCheckConstraint("ck_billing_periods_month", "\"Month\" BETWEEN 1 AND 12");
                 t.HasCheckConstraint("ck_billing_periods_due_date", "\"DueDate\" >= \"ChargeDate\"");
+                t.HasCheckConstraint("ck_billing_periods_kind", "\"Kind\" IN ('PhiChungCu','ThuHo')");
             });
             e.HasKey(p => p.Id);
+            e.Property(p => p.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
             e.Property(p => p.ChargeDate).HasColumnType("date").IsRequired();
             e.Property(p => p.DueDate).HasColumnType("date").IsRequired();
             e.Property(p => p.Note).HasMaxLength(500);
-            // Một tháng chỉ có một kỳ thu: các khoản phát sinh sau đó được bổ sung vào kỳ có sẵn,
+            // Một tháng có tối đa một kỳ mỗi loại: các khoản phát sinh sau đó được bổ sung vào kỳ cùng loại có sẵn,
             // để báo cáo thu/công nợ tổng hợp được cả tháng (xem BillingPeriodService.CreateAsync).
-            e.HasIndex(p => new { p.Year, p.Month }).IsUnique();
+            e.HasIndex(p => new { p.Year, p.Month, p.Kind }).IsUnique();
             e.HasOne(p => p.CreatedBy).WithMany()
              .HasForeignKey(p => p.CreatedById)
              .OnDelete(DeleteBehavior.Restrict);
@@ -374,7 +507,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.ToTable("billing_period_items", t =>
             {
                 t.HasCheckConstraint("ck_billing_period_items_rate", "\"Rate\" >= 0");
-                t.HasCheckConstraint("ck_billing_period_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai')");
+                t.HasCheckConstraint("ck_billing_period_items_rate_mode", "\"RateMode\" IN ('Chung','TheoLoai','BacThang')");
             });
             e.HasKey(i => i.Id);
             e.Property(i => i.RateMode).HasConversion<string>().HasMaxLength(20).IsRequired();
@@ -390,6 +523,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             // Chế độ TheoLoai không có một dòng đơn giá chung để trỏ tới
             e.HasOne(i => i.FeeRate).WithMany()
              .HasForeignKey(i => i.FeeRateId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BillingPeriodItemTierEntity>(e =>
+        {
+            e.ToTable("billing_period_item_tiers", t =>
+            {
+                t.HasCheckConstraint("ck_billing_period_item_tiers_rate", "\"Rate\" >= 0");
+                t.HasCheckConstraint("ck_billing_period_item_tiers_range",
+                    "\"FromQty\" >= 0 AND (\"ToQty\" IS NULL OR \"ToQty\" > \"FromQty\")");
+            });
+            e.HasKey(t => t.Id);
+            e.Property(t => t.FromQty).HasPrecision(18, 2);
+            e.Property(t => t.ToQty).HasPrecision(18, 2);
+            e.Property(t => t.Rate).HasPrecision(18, 2);
+            e.HasIndex(t => new { t.BillingPeriodItemId, t.FromQty }).IsUnique();
+            e.HasOne(t => t.BillingPeriodItem).WithMany(i => i.Tiers)
+             .HasForeignKey(t => t.BillingPeriodItemId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.FeeTierRate).WithMany()
+             .HasForeignKey(t => t.FeeTierRateId)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -421,8 +575,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
                 t.HasCheckConstraint("ck_receivables_quantity", "\"Quantity\" > 0");
                 t.HasCheckConstraint("ck_receivables_rate", "\"Rate\" >= 0");
                 t.HasCheckConstraint("ck_receivables_amount", "\"Amount\" >= 0");
+                t.HasCheckConstraint("ck_receivables_rate_source", "\"RateSource\" IN ('Chung','TheoLoai','BacThang','GiaRieng')");
             });
             e.HasKey(r => r.Id);
+            e.Property(r => r.RateSource).HasConversion<string>().HasMaxLength(20).IsRequired();
             e.Property(r => r.Quantity).HasPrecision(10, 2);
             e.Property(r => r.Rate).HasPrecision(18, 2);
             e.Property(r => r.Amount).HasPrecision(18, 2);
@@ -469,6 +625,130 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
              .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // PBI-012: đợt đóng góp tự nguyện, không sinh khoản phải thu; tạo xong không sửa, không xóa
+        modelBuilder.Entity<ContributionCampaignEntity>(e =>
+        {
+            e.ToTable("contribution_campaigns", t =>
+            {
+                t.HasCheckConstraint("ck_contribution_campaigns_dates", "\"EndDate\" >= \"StartDate\"");
+                t.HasCheckConstraint("ck_contribution_campaigns_target",
+                    "\"TargetAmount\" IS NULL OR \"TargetAmount\" > 0");
+            });
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Name).HasMaxLength(200).IsRequired();
+            e.Property(c => c.Description).HasMaxLength(1000);
+            e.Property(c => c.TargetAmount).HasPrecision(18, 2);
+            e.HasIndex(c => c.Name).IsUnique();
+            e.HasOne(c => c.CreatedBy).WithMany()
+             .HasForeignKey(c => c.CreatedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-012: từng lần hộ đóng góp, chỉ thêm, không sửa, không xóa (như lần nộp tiền)
+        modelBuilder.Entity<ContributionEntity>(e =>
+        {
+            e.ToTable("contributions", t =>
+            {
+                t.HasCheckConstraint("ck_contributions_amount", "\"Amount\" > 0");
+                t.HasCheckConstraint("ck_contributions_method", "\"Method\" IN ('TienMat','ChuyenKhoan')");
+                t.HasCheckConstraint("ck_contributions_transfer_reference",
+                    "\"Method\" <> 'ChuyenKhoan' OR \"Reference\" IS NOT NULL");
+            });
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Amount).HasPrecision(18, 2);
+            e.Property(c => c.Method).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.Reference).HasMaxLength(200);
+            e.Property(c => c.ContributorName).HasMaxLength(100);
+            e.Property(c => c.Note).HasMaxLength(500);
+            e.Property(c => c.ProofImagePath).HasMaxLength(260);
+            e.HasIndex(c => new { c.CampaignId, c.HouseholdId });
+            // Báo cáo thu chi lọc theo ngày ghi nhận
+            e.HasIndex(c => c.RecordedAt);
+            e.HasOne(c => c.Campaign).WithMany(c => c.Contributions)
+             .HasForeignKey(c => c.CampaignId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.Household).WithMany()
+             .HasForeignKey(c => c.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.RecordedBy).WithMany()
+             .HasForeignKey(c => c.RecordedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-020: mã thanh toán QR của cư dân; mỗi hộ, mỗi kỳ tối đa một mã đang chờ thanh toán
+        modelBuilder.Entity<PaymentIntentEntity>(e =>
+        {
+            e.ToTable("payment_intents", t =>
+            {
+                t.HasCheckConstraint("ck_payment_intents_amount", "\"Amount\" > 0");
+                t.HasCheckConstraint("ck_payment_intents_status",
+                    "\"Status\" IN ('ChoThanhToan','DaThanhToan','HetHan','Huy')");
+                t.HasCheckConstraint("ck_payment_intents_expires", "\"ExpiresAt\" > \"CreatedAt\"");
+            });
+            e.HasKey(i => i.Id);
+            e.Property(i => i.Reference).HasMaxLength(10).IsRequired();
+            e.Property(i => i.Amount).HasPrecision(18, 2);
+            e.Property(i => i.TransferContent).HasMaxLength(200).IsRequired();
+            e.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(i => i.Reference).IsUnique();
+            e.HasIndex(i => new { i.HouseholdId, i.BillingPeriodId, i.Status });
+            // Hai lần bấm "Tạo mã" cùng lúc cũng không sinh được hai mã đang chờ cho cùng hộ, cùng kỳ
+            e.HasIndex(i => new { i.HouseholdId, i.BillingPeriodId })
+             .IsUnique()
+             .HasFilter("\"Status\" = 'ChoThanhToan'")
+             .HasDatabaseName("ux_payment_intents_one_pending");
+            e.HasOne(i => i.Household).WithMany()
+             .HasForeignKey(i => i.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(i => i.BillingPeriod).WithMany()
+             .HasForeignKey(i => i.BillingPeriodId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(i => i.CreatedBy).WithMany()
+             .HasForeignKey(i => i.CreatedById)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(i => i.Payment).WithMany()
+             .HasForeignKey(i => i.PaymentId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-020: giao dịch ngân hàng báo về; mã giao dịch ngân hàng duy nhất để gửi trùng không xử lý hai lần
+        modelBuilder.Entity<BankTransactionEntity>(e =>
+        {
+            e.ToTable("bank_transactions", t =>
+            {
+                t.HasCheckConstraint("ck_bank_transactions_amount", "\"Amount\" > 0");
+                t.HasCheckConstraint("ck_bank_transactions_status",
+                    "\"Status\" IN ('ChuaKhop','DaKhop','TuChoi')");
+                // Đã khớp thì phải có lần nộp; còn trong hàng đợi thì chưa có
+                t.HasCheckConstraint("ck_bank_transactions_payment",
+                    "(\"Status\" = 'DaKhop') = (\"PaymentId\" IS NOT NULL)");
+            });
+            e.HasKey(b => b.Id);
+            e.Property(b => b.ExternalId).HasMaxLength(100).IsRequired();
+            e.Property(b => b.Gateway).HasMaxLength(30).IsRequired();
+            e.Property(b => b.AccountNumber).HasMaxLength(30).IsRequired();
+            e.Property(b => b.Content).HasMaxLength(500).IsRequired();
+            e.Property(b => b.TransferType).HasMaxLength(10).IsRequired();
+            e.Property(b => b.Amount).HasPrecision(18, 2);
+            e.Property(b => b.ReferenceCode).HasMaxLength(100);
+            e.Property(b => b.RawPayload).HasColumnType("text").IsRequired();
+            e.Property(b => b.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(b => b.MatchNote).HasMaxLength(300);
+            e.Property(b => b.ReviewNote).HasMaxLength(500);
+            e.HasIndex(b => b.ExternalId).IsUnique();
+            // Hàng đợi đối soát lọc theo trạng thái, mới nhất trước
+            e.HasIndex(b => new { b.Status, b.ReceivedAt });
+            e.HasOne(b => b.Intent).WithMany()
+             .HasForeignKey(b => b.IntentId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(b => b.Payment).WithMany()
+             .HasForeignKey(b => b.PaymentId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(b => b.ReviewedBy).WithMany()
+             .HasForeignKey(b => b.ReviewedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
         // PBI-019: các lần nhắc nộp, chỉ thêm, không sửa, không xóa (lưu vết đôn đốc thu)
         modelBuilder.Entity<DebtReminderEntity>(e =>
         {
@@ -477,6 +757,116 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
                 t.HasCheckConstraint("ck_debt_reminders_remaining", "\"Remaining\" > 0");
                 t.HasCheckConstraint("ck_debt_reminders_channel",
                     "\"Channel\" IN ('GiayBao','DienThoai','TrucTiep','TinNhan')");
+            });
+
+            modelBuilder.Entity<NotificationEntity>(e =>
+            {
+                e.ToTable("notifications");
+                e.HasKey(n => n.Id);
+                e.Property(n => n.Title).HasMaxLength(150).IsRequired();
+                e.Property(n => n.Content).HasMaxLength(5000).IsRequired();
+                e.Property(n => n.Audience).HasConversion<string>().HasMaxLength(20).IsRequired();
+                e.Property(n => n.PublishedAt).IsRequired();
+                e.HasIndex(n => n.PublishedAt);
+                e.HasOne(n => n.Household).WithMany().HasForeignKey(n => n.HouseholdId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(n => n.CreatedBy).WithMany().HasForeignKey(n => n.CreatedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<NotificationReadEntity>(e =>
+            {
+                e.ToTable("notification_reads");
+                e.HasKey(r => r.Id);
+                e.Property(r => r.ReadAt).IsRequired();
+                e.HasIndex(r => new { r.NotificationId, r.UserId }).IsUnique();
+                e.HasOne(r => r.Notification).WithMany(n => n.Reads).HasForeignKey(r => r.NotificationId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<ComplaintEntity>(e =>
+            {
+                e.ToTable("complaints");
+                e.HasKey(c => c.Id);
+                e.Property(c => c.Code).HasMaxLength(40).IsRequired();
+                e.Property(c => c.Type).HasMaxLength(50).IsRequired();
+                e.Property(c => c.Content).HasMaxLength(4000).IsRequired();
+                e.Property(c => c.AttachmentsJson).HasColumnType("text").IsRequired();
+                e.Property(c => c.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+                e.Property(c => c.Reply).HasMaxLength(2000);
+                e.Property(c => c.CreatedAt).IsRequired();
+                e.Property(c => c.UpdatedAt).IsRequired();
+                e.HasIndex(c => c.Code).IsUnique();
+                e.HasIndex(c => new { c.HouseholdId, c.CreatedAt });
+                e.HasOne(c => c.Household).WithMany().HasForeignKey(c => c.HouseholdId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(c => c.CreatedBy).WithMany().HasForeignKey(c => c.CreatedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<VoteCampaignEntity>(e =>
+            {
+                e.ToTable("vote_campaigns");
+                e.HasKey(c => c.Id);
+                e.Property(c => c.Title).HasMaxLength(150).IsRequired();
+                e.Property(c => c.Description).HasMaxLength(3000).IsRequired();
+                e.Property(c => c.StartsAt).IsRequired();
+                e.Property(c => c.EndsAt).IsRequired();
+                e.HasIndex(c => new { c.PublishedAt, c.StartsAt, c.EndsAt });
+                e.HasOne(c => c.CreatedBy).WithMany().HasForeignKey(c => c.CreatedById)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<VoteOptionEntity>(e =>
+            {
+                e.ToTable("vote_options");
+                e.HasKey(o => o.Id);
+                e.Property(o => o.Label).HasMaxLength(200).IsRequired();
+                e.HasIndex(o => new { o.CampaignId, o.Label }).IsUnique();
+                e.HasOne(o => o.Campaign).WithMany(c => c.Options).HasForeignKey(o => o.CampaignId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<BallotEntity>(e =>
+            {
+                e.ToTable("ballots");
+                e.HasKey(b => b.Id);
+                e.Property(b => b.SubmittedAt).IsRequired();
+                e.HasIndex(b => new { b.CampaignId, b.HouseholdId }).IsUnique();
+                e.HasOne(b => b.Campaign).WithMany(c => c.Ballots).HasForeignKey(b => b.CampaignId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(b => b.Option).WithMany(o => o.Ballots).HasForeignKey(b => b.OptionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(b => b.Household).WithMany().HasForeignKey(b => b.HouseholdId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(b => b.Resident).WithMany().HasForeignKey(b => b.ResidentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<FacilityItemEntity>(e =>
+            {
+                e.ToTable("facility_items");
+                e.HasKey(i => i.Id);
+                e.Property(i => i.Code).HasMaxLength(30).IsRequired();
+                e.Property(i => i.Name).HasMaxLength(150).IsRequired();
+                e.Property(i => i.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+                e.Property(i => i.Note).HasMaxLength(1000);
+                e.HasIndex(i => i.Code).IsUnique();
+            });
+
+            modelBuilder.Entity<MaintenanceTaskEntity>(e =>
+            {
+                e.ToTable("maintenance_tasks");
+                e.HasKey(t => t.Id);
+                e.Property(t => t.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+                e.Property(t => t.Assignee).HasMaxLength(100);
+                e.Property(t => t.Note).HasMaxLength(2000);
+                e.Property(t => t.UpdatedAt).IsRequired();
+                e.HasIndex(t => new { t.ItemId, t.UpdatedAt });
+                e.HasOne(t => t.Item).WithMany(i => i.MaintenanceTasks).HasForeignKey(t => t.ItemId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
             e.HasKey(r => r.Id);
             e.Property(r => r.Remaining).HasPrecision(18, 2);
@@ -493,22 +883,94 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
              .HasForeignKey(r => r.RemindedById)
              .OnDelete(DeleteBehavior.Restrict);
         });
+
+        // PBI-039: gửi xe. Mỗi bảng thuộc module Parking; hộ chỉ được tham chiếu bằng khóa ngoại.
+        modelBuilder.Entity<VehicleTypeEntity>(e =>
+        {
+            e.ToTable("vehicle_types");
+            e.HasKey(v => v.Id);
+            e.Property(v => v.Name).HasMaxLength(50).IsRequired();
+            e.HasIndex(v => v.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<ParkingZoneEntity>(e =>
+        {
+            e.ToTable("parking_zones", t =>
+                t.HasCheckConstraint("ck_parking_zones_size",
+                    "\"Rows\" BETWEEN 1 AND 50 AND \"Cols\" BETWEEN 1 AND 50"));
+            e.HasKey(z => z.Id);
+            e.Property(z => z.Code).HasMaxLength(10).IsRequired();
+            e.Property(z => z.Name).HasMaxLength(100).IsRequired();
+            e.Property(z => z.Note).HasMaxLength(500);
+            e.HasIndex(z => z.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<ParkingSlotEntity>(e =>
+        {
+            e.ToTable("parking_slots", t =>
+            {
+                t.HasCheckConstraint("ck_parking_slots_status", "\"Status\" IN ('Trong','ChoGuiXe','DaGanHo')");
+                // Trạng thái "đã gán hộ" khi và chỉ khi có hộ
+                t.HasCheckConstraint("ck_parking_slots_household",
+                    "(\"Status\" = 'DaGanHo') = (\"HouseholdId\" IS NOT NULL)");
+                t.HasCheckConstraint("ck_parking_slots_position", "\"Row\" >= 1 AND \"Col\" >= 1");
+            });
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Code).HasMaxLength(20).IsRequired();
+            e.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(s => s.Code).IsUnique();
+            e.HasIndex(s => new { s.ZoneId, s.Row, s.Col }).IsUnique();
+            e.HasIndex(s => s.HouseholdId);
+            e.HasOne(s => s.Zone).WithMany(z => z.Slots)
+             .HasForeignKey(s => s.ZoneId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(s => s.Household).WithMany()
+             .HasForeignKey(s => s.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<VehicleEntity>(e =>
+        {
+            e.ToTable("vehicles", t =>
+                t.HasCheckConstraint("ck_vehicles_plate_hash", "(\"Plate\" IS NULL) = (\"PlateHash\" IS NULL)"));
+            e.HasKey(v => v.Id);
+            // G6-7: biển số lưu bản mã; PlateHash (SaveChanges tự tính) để kiểm trùng và tìm đúng cả biển
+            e.Property(v => v.Plate).HasColumnType("text").HasConversion(encrypted);
+            e.Property(v => v.PlateHash).HasMaxLength(64);
+            // Biển số chỉ được trùng với xe đã ngừng gửi (biển sang tay người khác thì đăng ký lại được)
+            e.HasIndex(v => v.PlateHash).IsUnique()
+                .HasFilter("\"PlateHash\" IS NOT NULL AND \"IsActive\"");
+            // Một chỗ đỗ không gán cho hai xe
+            e.HasIndex(v => v.SlotId).IsUnique().HasFilter("\"SlotId\" IS NOT NULL");
+            e.HasIndex(v => v.HouseholdId);
+            e.HasOne(v => v.Household).WithMany()
+             .HasForeignKey(v => v.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(v => v.VehicleType).WithMany()
+             .HasForeignKey(v => v.VehicleTypeId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(v => v.Slot).WithMany()
+             .HasForeignKey(v => v.SlotId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        UpdateIdentityNumberHashes();
+        UpdatePersonalDataHashes();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        UpdateIdentityNumberHashes();
+        UpdatePersonalDataHashes();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    /// <summary>Mọi chỗ thêm/sửa nhân khẩu đều được tính lại hash số giấy tờ, không phải nhớ gọi riêng.</summary>
-    private void UpdateIdentityNumberHashes()
+    /// <summary>
+    /// Mọi chỗ thêm/sửa nhân khẩu và phương tiện đều được tính lại hash số giấy tờ, biển số, không phải nhớ gọi riêng.
+    /// </summary>
+    private void UpdatePersonalDataHashes()
     {
         foreach (var entry in ChangeTracker.Entries<ResidentEntity>())
         {
@@ -519,6 +981,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             resident.IdentityNumberHash = resident.IdentityNumber is null
                 ? null
                 : personalData.HashIdentity(resident.IdentityNumber);
+        }
+
+        foreach (var entry in ChangeTracker.Entries<VehicleEntity>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified))
+                continue;
+
+            var vehicle = entry.Entity;
+            vehicle.PlateHash = vehicle.Plate is null ? null : personalData.HashPlate(vehicle.Plate);
         }
     }
 }

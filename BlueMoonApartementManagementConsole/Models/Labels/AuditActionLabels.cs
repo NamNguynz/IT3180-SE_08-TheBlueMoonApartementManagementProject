@@ -9,7 +9,7 @@ namespace BlueMoonApartementManagementConsole.Models;
 /// </summary>
 public static class AuditActionLabels
 {
-    /// <summary>Thứ tự hiển thị ở ô lọc: tài khoản, hồ sơ căn hộ/hộ khẩu, khoản thu.</summary>
+    /// <summary>Thứ tự hiển thị ở ô lọc: tài khoản, hồ sơ căn hộ/hộ khẩu, khoản thu, gửi xe.</summary>
     public static IReadOnlyList<(AuditAction Action, string Label)> All { get; } =
     [
         (AuditAction.LoginSuccess, "Đăng nhập thành công"),
@@ -41,6 +41,26 @@ public static class AuditActionLabels
         (AuditAction.RecordPayment, "Ghi nhận thu tiền"),
         (AuditAction.RecordDebtReminder, "Ghi nhận nhắc nộp"),
         (AuditAction.CreateBuilding, "Tạo tòa nhà"),
+        (AuditAction.CreateVehicleType, "Thêm loại xe"),
+        (AuditAction.UpdateVehicleType, "Cập nhật loại xe"),
+        (AuditAction.CreateParkingZone, "Tạo bãi gửi xe"),
+        (AuditAction.UpdateParkingSlots, "Cập nhật chỗ gửi xe"),
+        (AuditAction.AssignParkingSlot, "Gán chỗ gửi xe cho hộ"),
+        (AuditAction.CreateVehicle, "Đăng ký phương tiện"),
+        (AuditAction.UpdateVehicle, "Cập nhật phương tiện"),
+        (AuditAction.StopVehicle, "Ngừng gửi xe"),
+        (AuditAction.CreateServiceProvider, "Thêm nhà cung cấp dịch vụ"),
+        (AuditAction.UpdateServiceProvider, "Cập nhật nhà cung cấp dịch vụ"),
+        (AuditAction.SetApartmentRate, "Đặt giá riêng cho căn hộ"),
+        (AuditAction.StopApartmentRate, "Ngừng giá riêng của căn hộ"),
+        (AuditAction.RecordUtilityUsage, "Ghi nhận chỉ số điện nước"),
+        (AuditAction.UpdateUtilityUsage, "Sửa chỉ số điện nước"),
+        (AuditAction.SupplementBillingPeriod, "Bổ sung hộ vào kỳ thu hộ"),
+        (AuditAction.CreateContributionCampaign, "Tạo đợt đóng góp"),
+        (AuditAction.RecordContribution, "Ghi nhận đóng góp"),
+        (AuditAction.AutoMatchBankTransfer, "Tự động khớp chuyển khoản"),
+        (AuditAction.ManualMatchBankTransfer, "Khớp tay chuyển khoản"),
+        (AuditAction.RejectBankTransfer, "Từ chối giao dịch chuyển khoản"),
         (AuditAction.ExportReport, "Xuất báo cáo")
     ];
 }

@@ -20,7 +20,7 @@ public sealed class ResidentController(IResidentListService residents) : Control
         [FromQuery] ResidentListQuery query, CancellationToken ct) =>
         Ok(await residents.QueryAsync(query, ct));
 
-    /// <summary>Xuất đúng danh sách theo bộ lọc hiện tại, không giới hạn theo trang.</summary>
+    /// <summary>Xuất danh sách theo bộ lọc hiện tại (trừ người đã chuyển đi), không giới hạn theo trang.</summary>
     [HttpGet("xuat")]
     public async Task<IActionResult> Export([FromQuery] ResidentListQuery query, CancellationToken ct)
     {

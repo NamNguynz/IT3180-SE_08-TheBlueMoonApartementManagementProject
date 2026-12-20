@@ -257,12 +257,12 @@
             window.BlueMoonCharts?.destroy('irTypeChart');
             return;
         }
-        if (root !== mountedRoot) {
-            mountedRoot = root;
-            const kySelect = filterForm().elements.namedItem('ky');
-            const mocInput = filterForm().elements.namedItem('moc');
-            if (!kySelect.value) kySelect.value = 'Thang';
-            if (!mocInput.value) mocInput.value = localToday();
+        mountedRoot = root;
+        // Khi quay lại, Blazor có thể giữ section nhưng đặt lại các ô lọc.
+        const fields = filterForm().elements;
+        if (!field('ky')) fields.namedItem('ky').value = 'Thang';
+        if (!field('moc') && !field('from') && !field('to')) {
+            fields.namedItem('moc').value = localToday();
         }
         if (!bound) {
             document.addEventListener('click', onClick);
