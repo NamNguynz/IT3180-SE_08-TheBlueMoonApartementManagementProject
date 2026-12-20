@@ -952,6 +952,43 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeNoticeEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BillingPeriodId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NotificationId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SentById")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId");
+
+                    b.HasIndex("NotificationId");
+
+                    b.HasIndex("SentById");
+
+                    b.HasIndex("BillingPeriodId", "HouseholdId")
+                        .IsUnique();
+
+                    b.ToTable("fee_notices", (string)null);
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeRateEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -2295,6 +2332,41 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Navigation("ServiceProvider");
 
                     b.Navigation("VehicleType");
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeNoticeEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.BillingPeriodEntity", "BillingPeriod")
+                        .WithMany()
+                        .HasForeignKey("BillingPeriodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.HouseholdEntity", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.NotificationEntity", "Notification")
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "SentBy")
+                        .WithMany()
+                        .HasForeignKey("SentById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BillingPeriod");
+
+                    b.Navigation("Household");
+
+                    b.Navigation("Notification");
+
+                    b.Navigation("SentBy");
                 });
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeRateEntity", b =>
