@@ -1,0 +1,26 @@
+/* Trang Báo cáo cư trú (PBI-025): dùng chung reports.css, file này chỉ chỉnh phần riêng của trang. */
+
+/* Hai bảng số liệu ngắn chia đôi (reports.css chia 1.5 : 1 cho biểu đồ, bảng bên phải bị hẹp quá) */
+.report-residence .rp-charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+    .report-residence .rp-charts {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* .data-table td trong dashboard.css đặt nowrap, nhãn dài đẩy cột số ra ngoài khung; ở hai bảng này cho xuống dòng */
+.report-residence .rp-charts .data-table td {
+    white-space: normal;
+}
+
+/* Hai nút xuất file không bị gãy chữ khi mô tả trang dài */
+.report-residence .page-head-row .filter-actions {
+    flex-shrink: 0;
+}
+
+.report-residence .page-head-row .btn-secondary {
+    white-space: nowrap;
+}

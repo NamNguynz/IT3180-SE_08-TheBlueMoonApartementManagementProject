@@ -88,8 +88,9 @@ public sealed class ResidentListService(IResidentListRepository repo, IAuditServ
     /// <summary>
     /// Che số CCCD, chỉ giữ 4 số cuối: "001080000001" thành "********0001".
     /// Chuỗi từ 4 ký tự trở xuống bị che hết, để không lộ nguyên số khi dữ liệu nhập thiếu.
+    /// Báo cáo cư trú (PBI-025) dùng lại hàm này để hai file xuất che CCCD giống nhau.
     /// </summary>
-    private static string MaskIdentityNumber(string? identityNumber)
+    public static string MaskIdentityNumber(string? identityNumber)
     {
         if (string.IsNullOrWhiteSpace(identityNumber))
             return string.Empty;

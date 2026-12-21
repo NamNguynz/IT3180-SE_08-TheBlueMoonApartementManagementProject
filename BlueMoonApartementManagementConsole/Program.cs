@@ -76,6 +76,8 @@ builder.Services.AddScoped<IBankTransactionService, BankTransactionService>();
 builder.Services.AddScoped<IReconciliationService, ReconciliationService>();
 builder.Services.AddScoped<IFeeDocumentRepository, FeeDocumentRepository>();
 builder.Services.AddScoped<IFeeDocumentService, FeeDocumentService>();
+builder.Services.AddScoped<IResidenceReportRepository, ResidenceReportRepository>();
+builder.Services.AddScoped<IResidenceReportService, ResidenceReportService>();
 builder.Services.AddScoped<IDebtRepository, DebtRepository>();
 builder.Services.AddScoped<IDebtService, DebtService>();
 builder.Services.AddScoped<IDebtReportRepository, DebtReportRepository>();

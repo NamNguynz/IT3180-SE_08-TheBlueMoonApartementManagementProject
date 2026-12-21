@@ -33,6 +33,7 @@ public class AuthorizationMetadataTests
     [InlineData(typeof(HouseholdProfileController))]
     [InlineData(typeof(ResidentChangeController))]
     [InlineData(typeof(ResidentController))]
+    [InlineData(typeof(ResidenceReportController))]
     public void AdminControllers_RequireAdminPolicy(Type controller)
     {
         var attrs = AuthorizeOf(controller);
@@ -117,6 +118,7 @@ public class AuthorizationMetadataTests
     [InlineData(typeof(HouseholdProfileController))]
     [InlineData(typeof(ResidentChangeController))]
     [InlineData(typeof(ResidentController))]
+    [InlineData(typeof(ResidenceReportController))]
     [InlineData(typeof(BillingPeriodController))]
     [InlineData(typeof(PaymentController))]
     [InlineData(typeof(DebtController))]
@@ -145,6 +147,7 @@ public class AuthorizationMetadataTests
     [InlineData(typeof(ApartmentListPage))]
     [InlineData(typeof(ResidentListPage))]
     [InlineData(typeof(ResidentChangesPage))]
+    [InlineData(typeof(ResidenceReportPage))]
     public void AdminPages_RequireAdminPolicy(Type page)
     {
         var attrs = AuthorizeOf(page);
