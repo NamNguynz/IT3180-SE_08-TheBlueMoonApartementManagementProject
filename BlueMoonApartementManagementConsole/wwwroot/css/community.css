@@ -29,6 +29,12 @@
     overflow-wrap: anywhere;
 }
 
+/* .data-table td trong dashboard.css đặt nowrap và mạnh hơn .community-content-cell,
+   nên nội dung dài không xuống dòng mà tràn ngang cả trang. Selector này mạnh hơn để ô được xuống dòng. */
+.data-table td.community-content-cell {
+    white-space: pre-wrap;
+}
+
 .community-actions {
     display: flex;
     flex-wrap: wrap;

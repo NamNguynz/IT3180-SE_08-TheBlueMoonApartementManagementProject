@@ -33,7 +33,8 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
         [
             ("/can-ho/danh-sach", "<h1>Danh sách căn hộ</h1>"),
             ("/nhan-khau/ho", "<h1>Danh sách nhân khẩu</h1>"),
-            ("/nhan-khau/bien-dong", "<h1>Biến động nhân khẩu</h1>")
+            ("/nhan-khau/bien-dong", "<h1>Biến động nhân khẩu</h1>"),
+            ("/nhan-khau/bao-cao-cu-tru", "<h1>Báo cáo cư trú</h1>")
         ];
     // 2 route tạm đã có trang thật thay thế nên đã xóa @page khỏi InDevelopmentFinancePage.
     // Không còn trong menu; gõ trực tiếp phải ra trang NotFound cho mọi vai trò.
@@ -48,6 +49,7 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
             ("/cong-no", "<h1>Công nợ và nhắc nộp</h1>"),
             ("/dong-gop", "<h1>Đợt đóng góp tự nguyện</h1>"),
             ("/doi-soat", "<h1>Đối soát chuyển khoản</h1>"),
+            ("/chung-tu", "<h1>Chứng từ thu phí</h1>"),
             ("/bao-cao/thu-cong-no", "<h1>Báo cáo thu và công nợ</h1>"),
             ("/bao-cao/thu-chi", "<h1>Báo cáo thu chi</h1>")
         ];

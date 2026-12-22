@@ -204,8 +204,69 @@
         return table;
     };
 
+    // ---- Chứng từ: giấy báo phí và biên nhận PDF (PBI-021) ----
+    // Danh sách chứng từ được tải lấy một lần mỗi lượt tải trang, thẻ Khoản cần đóng và Lịch sử nộp dùng chung.
+    // Người đã chuyển đi chỉ có chứng từ các kỳ cũ; quy tắc ở FeeDocumentService.
+
+    let documentsRequest = null;
+
+    const fetchDocuments = async () => {
+        const result = await api('/api/cu-dan/chung-tu');
+        const data = result.ok ? result.data : null;
+        return {
+            noticePeriodIds: new Set(data?.noticePeriodIds ?? []),
+            receipts: new Map((data?.receipts ?? []).map((receipt) => [receipt.paymentId, receipt.receiptNumber]))
+        };
+    };
+    const residentDocuments = () => {
+        documentsRequest ??= fetchDocuments();
+        return documentsRequest;
+    };
+
+    const documentButton = (text, url, fileName) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn-link';
+        button.textContent = text;
+        button.dataset.docUrl = url;
+        button.dataset.docFile = fileName;
+        return button;
+    };
+
+    // Lấy file qua fetch để báo lỗi rõ ràng (hết phiên, không còn quyền xem) thay vì mở trang JSON lỗi
+    const downloadDocument = async (button) => {
+        button.disabled = true;
+        try {
+            const response = await fetch(button.dataset.docUrl, { credentials: 'same-origin', headers: { Accept: 'application/pdf' } });
+            if (response.status === 401) {
+                window.redirectToLogin();
+                return;
+            }
+            if (!response.ok) {
+                let data = null;
+                try { data = await response.json(); } catch { /* bỏ qua */ }
+                showAlert(data?.message || 'Không tải được file PDF.', false);
+                return;
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            const match = (response.headers.get('content-disposition') ?? '').match(/filename="?([^";]+)"?/i);
+            link.download = match?.[1] ?? button.dataset.docFile;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+            showAlert('Không tải được file PDF. Vui lòng thử lại.', false);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
     const loadDues = async () => {
-        const result = await api('/api/cu-dan/khoan-can-dong');
+        const [result, documents] = await Promise.all([api('/api/cu-dan/khoan-can-dong'), residentDocuments()]);
         if (result.status === 401 || !result.ok) return;
         intents.clear();
 
@@ -254,6 +315,13 @@
                 `Phải nộp ${formatMoney(due.totalDue)} · Đã nộp ${formatMoney(due.totalPaid)} · Còn thiếu ${formatMoney(due.remaining)}`;
 
             card.append(heading, table, footer);
+            if (documents.noticePeriodIds.has(due.billingPeriodId)) {
+                const actions = document.createElement('p');
+                actions.className = 'small';
+                actions.append(documentButton('Tải giấy báo phí (PDF)',
+                    `/api/cu-dan/chung-tu/giay-bao/${due.billingPeriodId}`, 'giay-bao-phi.pdf'));
+                card.append(actions);
+            }
             if (qrEnabled() && Number(due.remaining) > 0) card.append(qrPanel(due));
             return card;
         }));
@@ -457,6 +525,7 @@
                 if (updated.status === 'DaThanhToan') {
                     showAlert(`Đã nhận thanh toán ${formatMoney(updated.amount)} theo mã ${updated.reference}. ` +
                         `Biên nhận ${updated.receiptNumber}.`, true);
+                    documentsRequest = null; // lần nộp mới có biên nhận mới
                     await Promise.all([loadDues(), loadPayments()]);
                 }
             }
@@ -470,7 +539,7 @@
     };
 
     const loadPayments = async () => {
-        const result = await api('/api/cu-dan/lich-su-thanh-toan');
+        const [result, documents] = await Promise.all([api('/api/cu-dan/lich-su-thanh-toan'), residentDocuments()]);
         if (result.status === 401 || !result.ok) return;
 
         const payments = result.data ?? [];
@@ -495,6 +564,15 @@
                 td.textContent = value;
                 tr.append(td);
             });
+            const receipt = document.createElement('td');
+            const receiptNumber = documents.receipts.get(payment.id);
+            if (receiptNumber) {
+                receipt.append(documentButton(`${receiptNumber} (PDF)`,
+                    `/api/cu-dan/chung-tu/bien-nhan/${payment.id}`, `bien-nhan-${receiptNumber}.pdf`));
+            } else {
+                receipt.textContent = '—';
+            }
+            tr.append(receipt);
             return tr;
         }));
     };
@@ -551,7 +629,12 @@
             return;
         }
         const goto = event.target.closest?.('[data-rp-goto]');
-        if (goto) switchTab(goto.dataset.rpGoto);
+        if (goto) {
+            switchTab(goto.dataset.rpGoto);
+            return;
+        }
+        const documentLink = event.target.closest?.('[data-doc-url]');
+        if (documentLink && root()) void downloadDocument(documentLink);
     });
     document.addEventListener('submit', onSubmit);
     document.addEventListener('change', (event) => {
@@ -624,6 +707,7 @@
 
     const load = () => {
         if (!root()) return;
+        documentsRequest = null;
         syncClaimMode();
         loadHousehold();
         loadClaims();

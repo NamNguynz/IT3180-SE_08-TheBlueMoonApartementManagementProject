@@ -46,6 +46,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<ContributionEntity> Contributions => Set<ContributionEntity>();
     public DbSet<PaymentIntentEntity> PaymentIntents => Set<PaymentIntentEntity>();
     public DbSet<BankTransactionEntity> BankTransactions => Set<BankTransactionEntity>();
+    public DbSet<FeeNoticeEntity> FeeNotices => Set<FeeNoticeEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -736,6 +737,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
              .OnDelete(DeleteBehavior.Restrict);
             e.HasOne(b => b.ReviewedBy).WithMany()
              .HasForeignKey(b => b.ReviewedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PBI-021: giấy báo phí đã gửi lên cổng cư dân; mỗi hộ, mỗi kỳ một lần nên bấm gửi lại không gửi trùng
+        modelBuilder.Entity<FeeNoticeEntity>(e =>
+        {
+            e.ToTable("fee_notices");
+            e.HasKey(n => n.Id);
+            e.HasIndex(n => new { n.BillingPeriodId, n.HouseholdId }).IsUnique();
+            e.HasIndex(n => n.HouseholdId);
+            e.HasIndex(n => n.NotificationId);
+            e.HasIndex(n => n.SentById);
+            e.HasOne(n => n.BillingPeriod).WithMany()
+             .HasForeignKey(n => n.BillingPeriodId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(n => n.Household).WithMany()
+             .HasForeignKey(n => n.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(n => n.Notification).WithMany()
+             .HasForeignKey(n => n.NotificationId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(n => n.SentBy).WithMany()
+             .HasForeignKey(n => n.SentById)
              .OnDelete(DeleteBehavior.Restrict);
         });
 

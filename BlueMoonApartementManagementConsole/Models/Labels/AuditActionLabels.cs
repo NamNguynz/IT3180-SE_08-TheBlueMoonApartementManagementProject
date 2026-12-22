@@ -61,6 +61,8 @@ public static class AuditActionLabels
         (AuditAction.AutoMatchBankTransfer, "Tự động khớp chuyển khoản"),
         (AuditAction.ManualMatchBankTransfer, "Khớp tay chuyển khoản"),
         (AuditAction.RejectBankTransfer, "Từ chối giao dịch chuyển khoản"),
-        (AuditAction.ExportReport, "Xuất báo cáo")
+        (AuditAction.ExportReport, "Xuất báo cáo"),
+        (AuditAction.SendFeeNotices, "Gửi giấy báo phí lên cổng cư dân"),
+        (AuditAction.ExportFeeDocument, "Xuất giấy báo phí, biên nhận")
     ];
 }
