@@ -8,6 +8,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 
 public sealed class ResidentPortalService(
     IResidentPortalRepository repo,
+    IResidentPeriodAccessService periodAccess,
     IAuditService audit,
     TimeProvider clock) : IResidentPortalService
 {
@@ -160,16 +161,21 @@ public sealed class ResidentPortalService(
         int userId, CancellationToken ct = default) =>
         (await repo.GetClaimsByUserAsync(userId, ct)).Select(Map).ToList();
 
-    /// <summary>PBI-017: các kỳ thu của hộ mình, gồm từng khoản, đơn giá, cơ sở tính và số còn thiếu.</summary>
+    /// <summary>
+    /// PBI-017: các kỳ thu của hộ mình, gồm từng khoản, đơn giá, cơ sở tính và số còn thiếu.
+    /// Người đã chuyển đi chỉ thấy các kỳ trước khi chuyển (G5-14, cùng quy tắc với chứng từ và mã QR).
+    /// </summary>
     public async Task<IReadOnlyList<ResidentDueResponse>> GetMyDuesAsync(
         int userId, CancellationToken ct = default)
     {
-        var householdId = await repo.GetHouseholdIdByUserIdAsync(userId, ct);
-        if (householdId is null)
+        var access = await periodAccess.GetAsync(userId, ct);
+        if (access is null)
             return [];
 
-        var receivables = await repo.GetReceivablesByHouseholdAsync(householdId.Value, ct);
-        var payments = await repo.GetPaymentsByHouseholdAsync(householdId.Value, ct);
+        var receivables = (await repo.GetReceivablesByHouseholdAsync(access.HouseholdId, ct))
+            .Where(r => access.CanSee(r.BillingPeriodItem.BillingPeriod.ChargeDate))
+            .ToList();
+        var payments = await repo.GetPaymentsByHouseholdAsync(access.HouseholdId, ct);
         var paidByPeriod = payments
             .GroupBy(p => p.BillingPeriodId)
             .ToDictionary(g => g.Key, g => g.Sum(p => p.Amount));
@@ -215,18 +221,24 @@ public sealed class ResidentPortalService(
             .ToList();
     }
 
-    /// <summary>PBI-018: lịch sử các lần nộp đã được Kế toán xác nhận của hộ mình.</summary>
+    /// <summary>
+    /// PBI-018: lịch sử các lần nộp đã được Kế toán xác nhận của hộ mình.
+    /// Người đã chuyển đi chỉ thấy lần nộp của các kỳ trước khi chuyển (G5-14).
+    /// </summary>
     public async Task<IReadOnlyList<ResidentPaymentResponse>> GetMyPaymentHistoryAsync(
         int userId, CancellationToken ct = default)
     {
-        var householdId = await repo.GetHouseholdIdByUserIdAsync(userId, ct);
-        if (householdId is null)
+        var access = await periodAccess.GetAsync(userId, ct);
+        if (access is null)
             return [];
 
-        var payments = await repo.GetPaymentsByHouseholdAsync(householdId.Value, ct);
-        return payments.Select(p => new ResidentPaymentResponse(
-            p.Id, p.BillingPeriod.Year, p.BillingPeriod.Month, p.BillingPeriod.Kind, p.Amount,
-            p.PaidAt, p.RecordedAt, p.Method, p.Reference, p.Note)).ToList();
+        var payments = await repo.GetPaymentsByHouseholdAsync(access.HouseholdId, ct);
+        return payments
+            .Where(p => access.CanSee(p.BillingPeriod.ChargeDate))
+            .Select(p => new ResidentPaymentResponse(
+                p.Id, p.BillingPeriod.Year, p.BillingPeriod.Month, p.BillingPeriod.Kind, p.Amount,
+                p.PaidAt, p.RecordedAt, p.Method, p.Reference, p.Note))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<ResidentClaimResponse>> GetPendingClaimsAsync(

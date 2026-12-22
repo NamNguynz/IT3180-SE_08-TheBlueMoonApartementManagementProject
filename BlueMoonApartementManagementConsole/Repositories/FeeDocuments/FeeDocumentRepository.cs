@@ -5,9 +5,6 @@ using Npgsql;
 
 namespace BlueMoonApartementManagementConsole.Repositories;
 
-/// <summary>Nhân khẩu gắn với tài khoản cư dân: hộ và tình trạng cư trú (để áp quy tắc người đã chuyển đi).</summary>
-public sealed record ResidentOfUser(int ResidentId, int HouseholdId, ResidenceStatus ResidenceStatus);
-
 /// <summary>Một kỳ thu có khoản phải thu của hộ, kèm ngày tính phí.</summary>
 public sealed record HouseholdPeriodRow(int BillingPeriodId, DateOnly ChargeDate);
 
@@ -24,6 +21,12 @@ public interface IFeeDocumentRepository
 
     Task<PaymentEntity?> GetPaymentAsync(int paymentId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Lần nộp do hệ thống tự ghi khi khớp chuyển khoản theo mã QR (PBI-020): có giao dịch ngân hàng đã khớp
+    /// vào lần nộp này mà không có người duyệt. Lần khớp tay luôn có người duyệt.
+    /// </summary>
+    Task<bool> IsAutoMatchedAsync(int paymentId, CancellationToken ct = default);
+
     /// <summary>Hộ đã được gửi giấy báo của kỳ → lúc gửi.</summary>
     Task<Dictionary<int, DateTimeOffset>> GetSentNoticesAsync(int periodId, CancellationToken ct = default);
 
@@ -32,11 +35,6 @@ public interface IFeeDocumentRepository
     /// vừa được người khác gửi giấy báo cùng kỳ (index unique kỳ + hộ).
     /// </summary>
     Task<bool> AddNoticesAsync(IReadOnlyList<FeeNoticeEntity> notices, CancellationToken ct = default);
-
-    Task<ResidentOfUser?> GetResidentOfUserAsync(int userId, CancellationToken ct = default);
-
-    /// <summary>Ngày chuyển đi (biến động "Chuyển đi" gần nhất) của nhân khẩu; null nếu không có.</summary>
-    Task<DateOnly?> GetMoveOutDateAsync(int residentId, CancellationToken ct = default);
 
     Task<List<HouseholdPeriodRow>> GetHouseholdPeriodsAsync(int householdId, CancellationToken ct = default);
 
@@ -66,6 +64,10 @@ public sealed class FeeDocumentRepository(AppDbContext db) : IFeeDocumentReposit
     public Task<PaymentEntity?> GetPaymentAsync(int paymentId, CancellationToken ct = default) =>
         PaymentsWithDetails().FirstOrDefaultAsync(p => p.Id == paymentId, ct);
 
+    public Task<bool> IsAutoMatchedAsync(int paymentId, CancellationToken ct = default) =>
+        db.BankTransactions.AsNoTracking().AnyAsync(b =>
+            b.PaymentId == paymentId && b.Status == BankTransactionStatus.DaKhop && b.ReviewedById == null, ct);
+
     public Task<Dictionary<int, DateTimeOffset>> GetSentNoticesAsync(int periodId, CancellationToken ct = default) =>
         db.FeeNotices.AsNoTracking()
             .Where(n => n.BillingPeriodId == periodId)
@@ -92,19 +94,6 @@ public sealed class FeeDocumentRepository(AppDbContext db) : IFeeDocumentReposit
             return false;
         }
     }
-
-    public Task<ResidentOfUser?> GetResidentOfUserAsync(int userId, CancellationToken ct = default) =>
-        db.Residents.AsNoTracking()
-            .Where(r => r.UserId == userId)
-            .Select(r => new ResidentOfUser(r.Id, r.HouseholdId, r.ResidenceStatus))
-            .FirstOrDefaultAsync(ct);
-
-    public Task<DateOnly?> GetMoveOutDateAsync(int residentId, CancellationToken ct = default) =>
-        db.ResidentChanges.AsNoTracking()
-            .Where(c => c.ResidentId == residentId && c.Type == ResidentChangeType.ChuyenDi)
-            .OrderByDescending(c => c.FromDate)
-            .Select(c => (DateOnly?)c.FromDate)
-            .FirstOrDefaultAsync(ct);
 
     public Task<List<HouseholdPeriodRow>> GetHouseholdPeriodsAsync(int householdId, CancellationToken ct = default) =>
         db.Receivables.AsNoTracking()

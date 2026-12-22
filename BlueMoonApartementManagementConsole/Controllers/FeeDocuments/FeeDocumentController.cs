@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BlueMoonApartementManagementConsole.Models;
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -39,7 +40,7 @@ public sealed class FeeDocumentController(IFeeDocumentService service, IAuditSer
             return BadRequest(new ApiError("INVALID", "Kỳ thu chưa có khoản phải thu của hộ nào."));
 
         await audit.LogAsync(AuditAction.ExportFeeDocument, ActorName, ActorId, periodId.ToString(),
-            $"Xuất giấy báo phí của {notices.Count} hộ, kỳ {periodId}", ct);
+            $"Xuất giấy báo phí của {notices.Count} hộ, {PeriodPhrase(notices[0].Period)}", ct);
         return Pdf(FeeDocumentPdf.Notices(notices), FeeDocumentFileNames.AllNotices(notices[0].Period));
     }
 
@@ -52,7 +53,7 @@ public sealed class FeeDocumentController(IFeeDocumentService service, IAuditSer
 
         var notice = notices[0];
         await audit.LogAsync(AuditAction.ExportFeeDocument, ActorName, ActorId, periodId.ToString(),
-            $"Xuất giấy báo phí hộ {notice.Household.HouseholdNumber}, kỳ {periodId}", ct);
+            $"Xuất giấy báo phí hộ {notice.Household.HouseholdNumber}, {PeriodPhrase(notice.Period)}", ct);
         return Pdf(FeeDocumentPdf.Notices(notices), FeeDocumentFileNames.Notice(notice.Period, notice.Household.ApartmentCode));
     }
 
@@ -80,6 +81,10 @@ public sealed class FeeDocumentController(IFeeDocumentService service, IAuditSer
             _ => BadRequest(new ApiError("INVALID", result.Message ?? "Dữ liệu không hợp lệ."))
         };
     }
+
+    /// <summary>"kỳ thu tháng 12/2026" thay cho id kỳ, để người đọc nhật ký biết ngay là kỳ nào.</summary>
+    private static string PeriodPhrase(DocumentPeriod period) =>
+        BillingPeriodLabels.Phrase(period.Kind, period.Year, period.Month);
 
     private FileContentResult Pdf(byte[] bytes, string fileName)
     {

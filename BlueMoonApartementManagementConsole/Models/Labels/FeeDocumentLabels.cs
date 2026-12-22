@@ -38,4 +38,10 @@ public static class FeeDocumentLabels
     public const string EInvoiceUnavailable =
         "Chưa có mẫu hóa đơn điện tử và đơn vị cung cấp chữ ký số được xác nhận, nên hệ thống không xuất hóa đơn điện tử. " +
         "Có thể xuất giấy báo phí hoặc biên nhận (chứng từ nội bộ).";
+
+    /// <summary>
+    /// "Người ghi nhận" trên biên nhận của lần nộp hệ thống tự ghi khi khớp chuyển khoản theo mã QR (PBI-020).
+    /// Lần nộp đó lưu người tạo mã (chính cư dân), không phải người thu tiền, nên không in tên tài khoản.
+    /// </summary>
+    public const string AutoMatchedRecorder = "Hệ thống (tự khớp chuyển khoản)";
 }

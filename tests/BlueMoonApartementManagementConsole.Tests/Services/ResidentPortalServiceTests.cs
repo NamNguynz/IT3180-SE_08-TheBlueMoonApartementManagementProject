@@ -18,6 +18,7 @@ public class ResidentPortalServiceTests
     private readonly FakeResidentPortalRepository _repo = new();
     private readonly FakeAuditService _audit = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero));
+    private readonly FakeResidentPeriodAccessRepository _periodAccess;
     private readonly ResidentPortalService _service;
     private readonly HouseholdEntity _household;
     private readonly ResidentEntity _head;
@@ -25,7 +26,8 @@ public class ResidentPortalServiceTests
 
     public ResidentPortalServiceTests()
     {
-        _service = new ResidentPortalService(_repo, _audit, _clock);
+        _periodAccess = new FakeResidentPeriodAccessRepository(_repo.Residents);
+        _service = new ResidentPortalService(_repo, new ResidentPeriodAccessService(_periodAccess), _audit, _clock);
 
         var building = new BuildingEntity { Id = 1, Name = "Tòa A" };
         var apartment = new ApartmentEntity { Id = 1, Code = "A-101", Building = building };
@@ -432,6 +434,24 @@ public class ResidentPortalServiceTests
         Assert.Empty(await _service.GetMyPaymentHistoryAsync(99));
     }
 
+    [Fact]
+    public async Task DuesAndPayments_MovedOut_KeepOnlyPeriodsChargedUpToTheMoveOutDate()
+    {
+        _head.UserId = 5;
+        _head.ResidenceStatus = ResidenceStatus.DaChuyenDi;
+        SeedBilling(); // kỳ 12/2026, ngày tính phí 01/12/2026
+
+        // G5-14: chuyển đi 30/11 thì kỳ tính phí 01/12 là kỳ mới, không còn hiện
+        _periodAccess.MoveOutDates[_head.Id] = new DateOnly(2026, 11, 30);
+        Assert.Empty(await _service.GetMyDuesAsync(5));
+        Assert.Empty(await _service.GetMyPaymentHistoryAsync(5));
+
+        // Chuyển đi đúng ngày tính phí: kỳ đó là kỳ cũ, vẫn thấy số còn thiếu và lần đã nộp
+        _periodAccess.MoveOutDates[_head.Id] = new DateOnly(2026, 12, 1);
+        Assert.Equal(290_000m, Assert.Single(await _service.GetMyDuesAsync(5)).Remaining);
+        Assert.Equal(200_000m, Assert.Single(await _service.GetMyPaymentHistoryAsync(5)).Amount);
+    }
+
     private sealed class FakeResidentPortalRepository : IResidentPortalRepository
     {
         private int _nextClaimId = 1;
@@ -495,5 +515,20 @@ public class ResidentPortalServiceTests
             SaveCount++;
             return Task.CompletedTask;
         }
+    }
+
+    /// <summary>Đọc nhân khẩu từ cùng danh sách với kho cổng cư dân; ngày chuyển đi đặt theo id nhân khẩu.</summary>
+    private sealed class FakeResidentPeriodAccessRepository(List<ResidentEntity> residents) : IResidentPeriodAccessRepository
+    {
+        public Dictionary<int, DateOnly> MoveOutDates { get; } = [];
+
+        public Task<ResidentOfUser?> GetResidentOfUserAsync(int userId, CancellationToken ct = default) =>
+            Task.FromResult(residents
+                .Where(r => r.UserId == userId)
+                .Select(r => new ResidentOfUser(r.Id, r.HouseholdId, r.ResidenceStatus))
+                .FirstOrDefault());
+
+        public Task<DateOnly?> GetMoveOutDateAsync(int residentId, CancellationToken ct = default) =>
+            Task.FromResult(MoveOutDates.TryGetValue(residentId, out var day) ? day : (DateOnly?)null);
     }
 }
