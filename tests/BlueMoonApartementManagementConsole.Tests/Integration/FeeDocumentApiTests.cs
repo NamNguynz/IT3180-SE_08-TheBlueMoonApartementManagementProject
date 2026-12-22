@@ -50,6 +50,14 @@ public class FeeDocumentApiTests(BlueMoonAppFactory factory) : IClassFixture<Blu
             await notices.ExecuteDeleteAsync();
             await db.Notifications.Where(n => notificationIds.Contains(n.Id)).ExecuteDeleteAsync();
             await db.ResidentChanges.Where(c => c.Resident.Household.Apartment.Code.StartsWith(_prefix)).ExecuteDeleteAsync();
+            // Giao dịch ngân hàng demo giữ khóa tới mã QR và lần nộp; mã QR giữ khóa tới lần nộp, kỳ, hộ, tài khoản
+            var intents = db.PaymentIntents.Where(i => _periodIds.Contains(i.BillingPeriodId));
+            foreach (var intentId in await intents.Select(i => i.Id).ToListAsync())
+            {
+                var externalPrefix = DemoBank.ExternalIdPrefix(intentId);
+                await db.BankTransactions.Where(t => t.ExternalId.StartsWith(externalPrefix)).ExecuteDeleteAsync();
+            }
+            await intents.ExecuteDeleteAsync();
             await db.Payments.Where(p => _periodIds.Contains(p.BillingPeriodId)).ExecuteDeleteAsync();
             await db.BillingPeriods.Where(p => _periodIds.Contains(p.Id)).ExecuteDeleteAsync();
             await db.FeeRates.Where(r => r.FeeItem.Code.StartsWith(_prefix)).ExecuteDeleteAsync();
@@ -117,6 +125,11 @@ public class FeeDocumentApiTests(BlueMoonAppFactory factory) : IClassFixture<Blu
         await AssertPdfAsync(await accountant.GetAsync($"/api/chung-tu/bien-nhan/{first}"), $"bien-nhan-BN-{first:D6}.pdf");
         Assert.Equal(3, await CountAsync(db => db.AuditLogs.CountAsync(l =>
             l.Action == AuditAction.ExportFeeDocument && l.Username == roles.Accountant.Username)));
+        // Nhật ký xuất giấy báo ghi tên kỳ để người đọc hiểu ngay, không ghi id kỳ
+        var periodPhrase = $"kỳ thu tháng {Today.Month:00}/{Today.Year}";
+        Assert.Equal(2, await CountAsync(db => db.AuditLogs.CountAsync(l =>
+            l.Action == AuditAction.ExportFeeDocument && l.Username == roles.Accountant.Username &&
+            l.Detail!.EndsWith(periodPhrase))));
 
         // Không có thì 404, không tạo chứng từ rỗng
         Assert.Equal(HttpStatusCode.NotFound, (await accountant.GetAsync($"/api/chung-tu/ky-thu/{periodId}/giay-bao/{int.MaxValue}")).StatusCode);
@@ -145,12 +158,14 @@ public class FeeDocumentApiTests(BlueMoonAppFactory factory) : IClassFixture<Blu
         Assert.Equal((households.Count, 0), (sent.Sent, sent.AlreadySent));
         Assert.All(households, h => Assert.NotNull(h.NoticeSentAt));
 
-        // Cư dân hộ A thấy đúng một thông báo riêng của hộ mình, có số tiền của kỳ và chỗ tải PDF
+        // Cư dân hộ A thấy đúng một thông báo riêng của hộ mình, có hạn nộp và chỗ xem số tiền, tải PDF.
+        // Thông báo không chép số tiền: số đổi theo các lần nộp, còn thông báo thì giữ nguyên
         var notifications = await ReadAsync<List<NotificationResponse>>(await resident.GetAsync("/api/cong-dong/thong-bao"), HttpStatusCode.OK);
         var mine = Assert.Single(notifications, n => n.Title == $"Giấy báo phí tháng {Today.Month:00}/{Today.Year}");
         Assert.Equal((NotificationAudience.Household, $"{_prefix}-A"), (mine.Audience, mine.HouseholdNumber));
-        Assert.Contains("phải nộp 350.000 đ, đã nộp 0 đ, còn phải nộp 350.000 đ", mine.Content);
+        Assert.Contains($"hạn nộp {FeeDocumentFormat.Date(Today.AddDays(15))}", mine.Content);
         Assert.Contains("Khoản cần đóng", mine.Content);
+        Assert.DoesNotContain("350.000", mine.Content);
 
         // Bấm gửi lần nữa: không hộ nào nhận thêm, không ghi thêm nhật ký
         var again = await ReadAsync<SendFeeNoticesResponse>(await SendNoticesAsync(accountant, periodId), HttpStatusCode.OK);
@@ -200,6 +215,93 @@ public class FeeDocumentApiTests(BlueMoonAppFactory factory) : IClassFixture<Blu
         Assert.Contains(periodId, documents.NoticePeriodIds);
         Assert.Equal([ownPayment], documents.Receipts.Select(r => r.PaymentId));
         Assert.Equal(HttpStatusCode.OK, (await resident.GetAsync($"/api/cu-dan/chung-tu/bien-nhan/{ownPayment}")).StatusCode);
+    }
+
+    /// <summary>
+    /// G5-14 là một quy tắc chung: kỳ nào người đã chuyển đi không được xem thì ẩn ở mọi chỗ trên cổng cư dân
+    /// (thẻ Khoản cần đóng, lịch sử nộp, mã QR, chứng từ), không chỗ ẩn chỗ hiện.
+    /// </summary>
+    [SkippableFact]
+    public async Task MovedOutResident_SeesTheSamePeriodsInDuesHistoryQrAndDocuments()
+    {
+        SkipIfNoDatabase();
+        var admin = await factory.CreateSignedInAdminClientAsync();
+        var roles = await ServicesTestSupport.SeedRolesAsync(_accounts, "gb");
+        var feeId = await CreateFeeItemAsync(admin);
+        var householdId = await CreateHouseholdAsync(admin, "A", area: 50m, head: "Lê Văn Chuyển"); // 350.000 đ
+        var periodId = await CreatePeriodAsync(admin, feeId);
+        var payment = await RecordPaymentAsync(admin, periodId, householdId, 100_000m);
+        await LinkResidentAsync(householdId, roles.Resident.Id);
+        var resident = await LoginAsync(roles.Resident, UserRole.CU_DAN);
+        var intent = await ReadAsync<PaymentIntentResponse>(await CreateIntentAsync(resident, periodId, 50_000m), HttpStatusCode.Created);
+
+        // Chuyển đi hôm qua: kỳ tính phí hôm nay là kỳ mới, không còn hiện ở đâu; mã QR đã tạo cũng như không tồn tại
+        await MoveOutAsync(roles.Resident.Id, Today.AddDays(-1));
+        Assert.Empty(await GetDuesAsync(resident));
+        Assert.Empty(await GetPaymentHistoryAsync(resident));
+        Assert.Empty(await GetPendingIntentsAsync(resident));
+        Assert.Equal(HttpStatusCode.NotFound, (await resident.GetAsync($"/api/cu-dan/thanh-toan/{intent.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await resident.GetAsync($"/api/cu-dan/thanh-toan/{intent.Id}/qr")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await CreateIntentAsync(resident, periodId, 50_000m)).StatusCode);
+        Assert.DoesNotContain(periodId, (await GetResidentDocumentsAsync(resident)).NoticePeriodIds);
+
+        // Chuyển đi đúng ngày tính phí: kỳ đó là kỳ cũ, mọi chỗ đều thấy lại
+        await SetMoveOutDateAsync(roles.Resident.Id, Today);
+        var due = Assert.Single(await GetDuesAsync(resident));
+        Assert.Equal((periodId, 250_000m), (due.BillingPeriodId, due.Remaining));
+        Assert.Equal([payment], (await GetPaymentHistoryAsync(resident)).Select(p => p.Id));
+        Assert.Equal([intent.Id], (await GetPendingIntentsAsync(resident)).Select(i => i.Id));
+        Assert.Contains(periodId, (await GetResidentDocumentsAsync(resident)).NoticePeriodIds);
+    }
+
+    /// <summary>
+    /// "Người ghi nhận" trên biên nhận: họ tên người thu hoặc người khớp tay. Lần nộp hệ thống tự ghi khi khớp chuyển
+    /// khoản QR lưu người tạo mã (chính cư dân) làm người ghi, nên biên nhận ghi là hệ thống, không in tên cư dân.
+    /// </summary>
+    [SkippableFact]
+    public async Task Receipt_NamesTheAccountant_OrTheSystemForQrAutoMatch()
+    {
+        SkipIfNoDatabase();
+        var admin = await factory.CreateSignedInAdminClientAsync();
+        var roles = await ServicesTestSupport.SeedRolesAsync(_accounts, "gb");
+        var accountant = await LoginAsync(roles.Accountant, UserRole.KE_TOAN);
+        var feeId = await CreateFeeItemAsync(admin);
+        var householdId = await CreateHouseholdAsync(admin, "A", area: 50m, head: "Lê Văn Biên"); // 350.000 đ
+        var periodId = await CreatePeriodAsync(admin, feeId);
+        await LinkResidentAsync(householdId, roles.Resident.Id);
+        var resident = await LoginAsync(roles.Resident, UserRole.CU_DAN);
+
+        // Kế toán thu tiền mặt
+        var cash = await RecordPaymentAsync(accountant, periodId, householdId, 100_000m);
+
+        // Chuyển khoản đúng mã QR: hệ thống tự ghi lần nộp
+        var (_, exact) = await PayByQrAsync(resident, periodId, 50_000m, DemoTransferKind.Dung);
+        Assert.Equal(BankReceiveOutcome.DaKhop, exact.Outcome);
+        var autoMatched = PaymentIdOf(exact.ReceiptNumber!);
+
+        // Chuyển thiếu: giao dịch vào hàng đợi, Kế toán khớp tay
+        var (underIntent, under) = await PayByQrAsync(resident, periodId, 20_000m, DemoTransferKind.Thieu);
+        Assert.Equal(BankReceiveOutcome.ChoDoiSoat, under.Outcome);
+        var externalPrefix = DemoBank.ExternalIdPrefix(underIntent.Id);
+        var queued = Assert.Single(await ReadAsync<List<BankTransactionResponse>>(
+            await accountant.GetAsync("/api/doi-soat?trangThai=ChuaKhop"), HttpStatusCode.OK),
+            t => t.ExternalId.StartsWith(externalPrefix));
+        var matched = await ReadAsync<BankTransactionResponse>(await accountant.PostAsJsonAsync($"/api/doi-soat/{queued.Id}/khop",
+            new MatchBankTransactionRequest { BillingPeriodId = periodId, HouseholdId = householdId, Note = "Cư dân xác nhận chuyển thiếu" },
+            Json), HttpStatusCode.OK);
+        var manuallyMatched = PaymentIdOf(matched.ReceiptNumber!);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var documents = scope.ServiceProvider.GetRequiredService<IFeeDocumentService>();
+            Assert.Equal(roles.Accountant.FullName, (await documents.BuildReceiptAsync(cash))!.RecordedBy);
+            Assert.Equal(FeeDocumentLabels.AutoMatchedRecorder, (await documents.BuildReceiptAsync(autoMatched))!.RecordedBy);
+            Assert.Equal(roles.Accountant.FullName, (await documents.BuildReceiptAsync(manuallyMatched))!.RecordedBy);
+        }
+
+        // Cư dân tải được biên nhận của lần tự khớp
+        await AssertPdfAsync(await resident.GetAsync($"/api/cu-dan/chung-tu/bien-nhan/{autoMatched}"),
+            $"bien-nhan-BN-{autoMatched:D6}.pdf");
     }
 
     [SkippableFact]
@@ -254,6 +356,32 @@ public class FeeDocumentApiTests(BlueMoonAppFactory factory) : IClassFixture<Blu
 
     private static async Task<ResidentDocumentsResponse> GetResidentDocumentsAsync(HttpClient resident) =>
         await ReadAsync<ResidentDocumentsResponse>(await resident.GetAsync("/api/cu-dan/chung-tu"), HttpStatusCode.OK);
+
+    private static async Task<List<ResidentDueResponse>> GetDuesAsync(HttpClient resident) =>
+        await ReadAsync<List<ResidentDueResponse>>(await resident.GetAsync("/api/cu-dan/khoan-can-dong"), HttpStatusCode.OK);
+
+    private static async Task<List<ResidentPaymentResponse>> GetPaymentHistoryAsync(HttpClient resident) =>
+        await ReadAsync<List<ResidentPaymentResponse>>(await resident.GetAsync("/api/cu-dan/lich-su-thanh-toan"), HttpStatusCode.OK);
+
+    private static async Task<List<PaymentIntentResponse>> GetPendingIntentsAsync(HttpClient resident) =>
+        await ReadAsync<List<PaymentIntentResponse>>(await resident.GetAsync("/api/cu-dan/thanh-toan/dang-cho"), HttpStatusCode.OK);
+
+    private static Task<HttpResponseMessage> CreateIntentAsync(HttpClient resident, int periodId, decimal amount) =>
+        resident.PostAsJsonAsync("/api/cu-dan/thanh-toan",
+            new CreatePaymentIntentRequest { BillingPeriodId = periodId, Amount = amount }, Json);
+
+    /// <summary>Cư dân tạo mã QR rồi chuyển khoản ở ngân hàng demo (từng kiểu chuyển có test riêng ở PBI-020).</summary>
+    private static async Task<(PaymentIntentResponse Intent, DemoTransferResponse Transfer)> PayByQrAsync(
+        HttpClient resident, int periodId, decimal amount, DemoTransferKind kind)
+    {
+        var intent = await ReadAsync<PaymentIntentResponse>(await CreateIntentAsync(resident, periodId, amount), HttpStatusCode.Created);
+        var transfer = await ReadAsync<DemoTransferResponse>(await resident.PostAsJsonAsync(
+            $"/api/ngan-hang-demo/{intent.Reference}/chuyen-khoan", new DemoTransferRequest { Kind = kind }, Json), HttpStatusCode.OK);
+        return (intent, transfer);
+    }
+
+    /// <summary>Số biên nhận "BN-000123" là id lần nộp có 6 chữ số.</summary>
+    private static int PaymentIdOf(string receiptNumber) => int.Parse(receiptNumber["BN-".Length..]);
 
     private static async Task AssertPdfAsync(HttpResponseMessage response, string fileName)
     {

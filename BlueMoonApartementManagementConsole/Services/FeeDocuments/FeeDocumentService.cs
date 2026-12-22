@@ -14,12 +14,14 @@ namespace BlueMoonApartementManagementConsole.Services;
 ///              đã nộp = tổng các lần nộp tới lúc lập, còn phải nộp = phải nộp − đã nộp (không âm);
 ///   biên nhận: lần nộp đó, và tình hình kỳ tính tới hết lần nộp đó (các lần nộp có id ≤ id lần này).
 ///
-/// Cư dân chỉ xem chứng từ của hộ mình. Người đã chuyển đi giữ chứng từ các kỳ cũ, không thấy kỳ mới (G5):
-/// kỳ cũ là kỳ có ngày tính phí không sau ngày chuyển đi (biến động "Chuyển đi" gần nhất).
+/// Cư dân chỉ xem chứng từ của hộ mình. Người đã chuyển đi giữ chứng từ các kỳ cũ, không thấy kỳ mới (G5-14):
+/// kỳ cũ là kỳ có ngày tính phí không sau ngày chuyển đi. Quy tắc dùng chung với thẻ Khoản cần đóng và mã QR,
+/// nằm ở <see cref="ResidentPeriodAccessService"/>.
 /// </summary>
 public sealed class FeeDocumentService(
     IFeeDocumentRepository repo,
     IPaymentService payments,
+    IResidentPeriodAccessService periodAccess,
     IAuditService audit,
     TimeProvider clock) : IFeeDocumentService
 {
@@ -93,12 +95,17 @@ public sealed class FeeDocumentService(
             .Where(p => p.Id <= payment.Id)
             .Sum(p => p.Amount);
 
+        // Lần nộp tự khớp qua QR lưu người tạo mã (chính cư dân) làm người ghi, nên biên nhận ghi là hệ thống
+        var recordedBy = await repo.IsAutoMatchedAsync(payment.Id, ct)
+            ? FeeDocumentLabels.AutoMatchedRecorder
+            : DisplayName(payment.RecordedBy);
+
         return new PaymentReceiptDocument(
             PaymentService.ReceiptNumber(payment.Id),
             ToDocumentPeriod(payment.BillingPeriod),
             ToDocumentHousehold(payment.Household),
             payment.Amount, payment.PaidAt, payment.Method, payment.Reference, payment.PayerName, payment.Note,
-            payment.RecordedBy.Username, payment.RecordedAt,
+            recordedBy, payment.RecordedAt,
             amountDue, paidToDate, Math.Max(amountDue - paidToDate, 0),
             clock.GetUtcNow());
     }
@@ -193,19 +200,18 @@ public sealed class FeeDocumentService(
     /// <summary>Hộ của tài khoản và các kỳ được xem chứng từ; null nếu tài khoản chưa gắn với nhân khẩu nào.</summary>
     private async Task<ResidentAccess?> ResidentAccessAsync(int userId, CancellationToken ct)
     {
-        var resident = await repo.GetResidentOfUserAsync(userId, ct);
-        if (resident is null)
+        var access = await periodAccess.GetAsync(userId, ct);
+        if (access is null)
             return null;
 
-        var periods = await repo.GetHouseholdPeriodsAsync(resident.HouseholdId, ct);
-        if (resident.ResidenceStatus == ResidenceStatus.DaChuyenDi)
-        {
-            // Không có biến động "Chuyển đi" thì không biết ngày chuyển, nên không mở kỳ nào (an toàn hơn mở hết)
-            var movedOutOn = await repo.GetMoveOutDateAsync(resident.ResidentId, ct);
-            periods = movedOutOn is { } day ? periods.Where(p => p.ChargeDate <= day).ToList() : [];
-        }
-        return new ResidentAccess(resident.HouseholdId, periods.Select(p => p.BillingPeriodId).ToHashSet());
+        var periods = await repo.GetHouseholdPeriodsAsync(access.HouseholdId, ct);
+        return new ResidentAccess(access.HouseholdId,
+            periods.Where(p => access.CanSee(p.ChargeDate)).Select(p => p.BillingPeriodId).ToHashSet());
     }
+
+    /// <summary>Họ tên người ghi nhận trên biên nhận; tài khoản chưa có họ tên thì dùng tên đăng nhập.</summary>
+    private static string DisplayName(AppUserEntity user) =>
+        string.IsNullOrWhiteSpace(user.FullName) ? user.Username : user.FullName.Trim();
 
     /// <summary>Gộp theo khoản của kỳ như cổng cư dân (một khoản có thể có nhiều dòng phải thu, ví dụ nhiều xe).</summary>
     private static List<FeeNoticeLine> NoticeLines(IEnumerable<ReceivableEntity> receivables) =>
@@ -231,9 +237,10 @@ public sealed class FeeDocumentService(
     private static string NotificationTitle(DocumentPeriod period) =>
         $"Giấy báo phí {BillingPeriodLabels.MonthPhrase(period.Kind, period.Year, period.Month)}";
 
+    // Không chép số tiền vào thông báo: số đổi theo các lần nộp và lần bổ sung kỳ, còn thông báo thì giữ nguyên
+    // và mỗi hộ chỉ nhận một lần. Số mới nhất luôn ở thẻ Khoản cần đóng và trong file PDF (lập lại mỗi lần tải).
     private static string NotificationContent(FeeNoticeDocument notice) =>
-        $"Hộ {notice.Household.HouseholdNumber}, căn hộ {notice.Household.ApartmentCode}: " +
-        $"phải nộp {FeeDocumentFormat.Money(notice.AmountDue)}, đã nộp {FeeDocumentFormat.Money(notice.AmountPaid)}, " +
-        $"còn phải nộp {FeeDocumentFormat.Money(notice.Remaining)}, hạn nộp {FeeDocumentFormat.Date(notice.Period.DueDate)}. " +
-        "Tải giấy báo phí (PDF) ở thẻ Khoản cần đóng trên trang Hộ của tôi.";
+        $"Hộ {notice.Household.HouseholdNumber}, căn hộ {notice.Household.ApartmentCode}: đã có giấy báo phí, " +
+        $"hạn nộp {FeeDocumentFormat.Date(notice.Period.DueDate)}. Số phải nộp, đã nộp và còn phải nộp mới nhất " +
+        "xem ở thẻ Khoản cần đóng trên trang Hộ của tôi; tải giấy báo phí (PDF) cũng ở thẻ này.";
 }
