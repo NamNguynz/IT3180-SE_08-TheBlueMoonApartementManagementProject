@@ -77,6 +77,7 @@ async function open({ homeResponse = () => jsonResponse(200, home), duesResponse
             if (url === '/api/cong-dong/phan-anh') return jsonResponse(200, complaints);
             if (url === '/api/cu-dan/chung-tu') return jsonResponse(200, { noticePeriodIds: [], receipts: [] });
             if (url === '/api/cu-dan/ho-cua-toi') return jsonResponse(404, {});
+            if (url === '/api/cu-dan/gui-xe') return jsonResponse(200, { maxSlots: 3, usedSlots: 0, vehicles: [], slots: [], vehicleTypes: [] });
             return jsonResponse(200, []);
         }
     });

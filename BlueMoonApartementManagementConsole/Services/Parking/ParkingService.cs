@@ -382,7 +382,7 @@ public sealed class ParkingService(
     // ===== Kiểm tra dùng chung =====
 
     /// <summary>Chuẩn hóa biển số theo loại xe: loại cần biển thì bắt buộc, có nhập thì phải đúng định dạng.</summary>
-    private static (string? Plate, string? Error) ResolvePlate(VehicleTypeEntity type, string? raw)
+    internal static (string? Plate, string? Error) ResolvePlate(VehicleTypeEntity type, string? raw)
     {
         var normalized = PlateRules.Normalize(raw);
         if (normalized.Length == 0)

@@ -63,6 +63,13 @@ public class VehicleEntity
     public int? SlotId { get; set; }
     public ParkingSlotEntity? Slot { get; set; }
 
+    /// <summary>
+    /// Nhân khẩu sử dụng xe (cư dân tự đăng ký). Null với xe do BQT đăng ký hộ.
+    /// Có giá trị thì hạn mức tính theo người này, còn phí vẫn ghi cho hộ nơi người đó ở.
+    /// </summary>
+    public int? ResidentId { get; set; }
+    public ResidentEntity? Resident { get; set; }
+
     /// <summary>Ngừng gửi thì false: giữ lịch sử, không còn chiếm chỗ đỗ, không còn tính phí ở 6.3.</summary>
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }

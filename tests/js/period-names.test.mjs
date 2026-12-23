@@ -153,6 +153,7 @@ async function openPortal(dues, payments = []) {
             if (url === '/api/cu-dan/khoan-can-dong') return jsonResponse(200, dues);
             if (url === '/api/cu-dan/lich-su-thanh-toan') return jsonResponse(200, payments);
             if (url === '/api/cu-dan/ho-cua-toi') return jsonResponse(404, {});
+            if (url === '/api/cu-dan/gui-xe') return jsonResponse(200, { maxSlots: 3, usedSlots: 0, vehicles: [], slots: [], vehicleTypes: [] });
             return jsonResponse(200, []);
         }
     });

@@ -749,7 +749,147 @@
         el('rpHomeComplaintsEmpty').hidden = complaints.length > 0;
     };
 
+    // ---- Gửi xe: tự chọn chỗ trống (PBI-039) ----
+    // Hạn mức do máy chủ quyết định (ParkingOptions, mặc định 3 chỗ/người); giao diện chỉ khóa ô khi đã đủ.
+
+    let parkingState = null;
+    let selectedSlot = null;
+
+    const loadParking = async () => {
+        if (!el('rpTabParking')) return;
+        const result = await api('/api/cu-dan/gui-xe');
+        if (result.status === 401) return;
+        if (!result.ok) {
+            el('rpParkingSummary').textContent = result.data?.message || 'Không tải được dữ liệu gửi xe.';
+            return;
+        }
+        parkingState = result.data;
+        selectedSlot = null;
+        renderParking();
+    };
+
+    const renderParking = () => {
+        if (!parkingState) return;
+        const { maxSlots, usedSlots, vehicles, slots, vehicleTypes } = parkingState;
+        el('rpParkingSummary').textContent = `Bạn đang dùng ${usedSlots}/${maxSlots} chỗ gửi xe.`;
+        const full = usedSlots >= maxSlots;
+        el('rpParkingLimitBadge').textContent = full ? 'Đã đủ chỗ' : `Còn ${maxSlots - usedSlots} chỗ`;
+        el('rpParkingLimitBadge').className = full ? 'badge badge-warn' : 'badge badge-ok';
+
+        const typeSelect = el('rpParkingTypeSelect');
+        const currentType = typeSelect.value;
+        typeSelect.replaceChildren(new Option('Chọn loại xe', ''),
+            ...vehicleTypes.map((type) => new Option(type.name, String(type.id))));
+        if ([...typeSelect.children].some((option) => option.value === currentType))
+            typeSelect.value = currentType;
+
+        const zones = new Map();
+        slots.forEach((slot) => {
+            if (!zones.has(slot.zoneCode)) zones.set(slot.zoneCode, { name: slot.zoneName, slots: [] });
+            zones.get(slot.zoneCode).slots.push(slot);
+        });
+        el('rpParkingGrid').replaceChildren(...[...zones.entries()].map(([zoneCode, zone]) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'rp-slot-zone';
+            const heading = document.createElement('h3');
+            heading.textContent = `${zoneCode} – ${zone.name}`;
+            const cells = document.createElement('div');
+            cells.className = 'rp-slot-grid';
+            cells.style.setProperty('--cols', String(Math.max(...zone.slots.map((slot) => slot.col), 1)));
+            cells.append(...zone.slots.map((slot) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'rp-slot';
+                button.textContent = `${slot.row}-${String(slot.col).padStart(2, '0')}`;
+                button.title = slot.available ? `${slot.code} – còn trống`
+                    : `${slot.code} – đã có xe hoặc không dùng được`;
+                button.disabled = !slot.available || full;
+                button.dataset.slotId = String(slot.id);
+                button.classList.toggle('is-free', slot.available);
+                button.classList.toggle('is-selected', selectedSlot?.id === slot.id);
+                return button;
+            }));
+            wrap.append(heading, cells);
+            return wrap;
+        }));
+
+        const body = el('rpMyVehicleRows');
+        body.replaceChildren(...vehicles.map((vehicle) => {
+            const tr = document.createElement('tr');
+            [vehicle.vehicleTypeName, vehicle.plate ?? 'Không biển',
+                vehicle.slotCode ?? 'Chưa có chỗ', formatDate(vehicle.createdAt)]
+                .forEach((value) => tr.append(cell(value)));
+            const actions = document.createElement('td');
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'btn-link';
+            cancel.dataset.cancelVehicle = String(vehicle.id);
+            cancel.textContent = 'Hủy gửi';
+            actions.append(cancel);
+            tr.append(actions);
+            return tr;
+        }));
+        el('rpMyVehicleEmpty').hidden = vehicles.length > 0;
+
+        el('rpParkingSelectedSlot').value = selectedSlot?.code ?? '';
+        el('rpParkingSubmit').disabled = !selectedSlot || full;
+    };
+
+    const selectParkingSlot = (slotId) => {
+        const slot = parkingState?.slots.find((item) => item.id === slotId);
+        if (!slot?.available) return;
+        selectedSlot = slot;
+        renderParking();
+    };
+
+    const registerParking = async (form) => {
+        if (!selectedSlot) {
+            showAlert('Hãy chọn một chỗ trống trên lưới.', false);
+            return;
+        }
+        if (!form.reportValidity()) return;
+        const button = el('rpParkingSubmit');
+        button.disabled = true;
+        try {
+            const result = await api('/api/cu-dan/gui-xe', {
+                method: 'POST',
+                body: {
+                    vehicleTypeId: Number(form.elements.namedItem('vehicleTypeId').value) || null,
+                    plate: form.elements.namedItem('plate').value.trim() || null,
+                    slotId: selectedSlot.id
+                }
+            });
+            if (result.status === 401) return;
+            if (!result.ok) {
+                showAlert(result.data?.message || 'Không đăng ký được gửi xe.', false);
+                return;
+            }
+            form.reset();
+            showAlert(`Đã đăng ký gửi xe tại chỗ ${result.data.slotCode}.`, true);
+            await loadParking();
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    const cancelVehicleRegistration = async (vehicleId) => {
+        if (!window.confirm('Hủy gửi xe này và nhả chỗ đỗ?')) return;
+        const result = await api(`/api/cu-dan/gui-xe/${vehicleId}`, { method: 'DELETE' });
+        if (result.status === 401) return;
+        if (!result.ok) {
+            showAlert(result.data?.message || 'Không hủy được gửi xe.', false);
+            return;
+        }
+        showAlert('Đã hủy gửi xe và nhả chỗ đỗ.', true);
+        await loadParking();
+    };
+
     const onSubmit = async (event) => {
+        if (event.target.id === 'rpParkingForm') {
+            event.preventDefault();
+            await registerParking(event.target);
+            return;
+        }
         if (event.target.dataset?.qrForm && event.target.closest('#rpTabDues')) {
             event.preventDefault();
             await createIntent(event.target);
@@ -803,6 +943,16 @@
         const goto = event.target.closest?.('[data-rp-goto]');
         if (goto) {
             switchTab(goto.dataset.rpGoto);
+            return;
+        }
+        const slot = event.target.closest?.('[data-slot-id]');
+        if (slot && el('rpTabParking')?.contains(slot)) {
+            selectParkingSlot(Number(slot.dataset.slotId));
+            return;
+        }
+        const cancelVehicle = event.target.closest?.('[data-cancel-vehicle]');
+        if (cancelVehicle && el('rpTabParking')?.contains(cancelVehicle)) {
+            void cancelVehicleRegistration(Number(cancelVehicle.dataset.cancelVehicle));
             return;
         }
         const documentLink = event.target.closest?.('[data-doc-url]');
@@ -887,6 +1037,7 @@
         loadDues();
         loadPayments();
         loadServices();
+        loadParking();
         loadHomeComplaints();
     };
     load();

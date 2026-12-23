@@ -179,5 +179,61 @@ public sealed class ParkingRepository(AppDbContext db, IPersonalDataEncryptor pe
         return false;
     }
 
+    // ===== Cư dân tự chọn chỗ gửi xe =====
+
+    public Task<ResidentEntity?> GetResidentOfUserAsync(int userId, CancellationToken ct = default) =>
+        db.Residents.Include(r => r.Household).FirstOrDefaultAsync(r => r.UserId == userId, ct);
+
+    public async Task<IReadOnlyList<ResidentParkingSlotResponse>> GetResidentSlotBoardAsync(
+        CancellationToken ct = default) =>
+        await db.ParkingSlots.AsNoTracking()
+            .OrderBy(s => s.Zone.Code).ThenBy(s => s.Row).ThenBy(s => s.Col)
+            .Select(s => new ResidentParkingSlotResponse(
+                s.Id, s.Zone.Code, s.Zone.Name, s.Row, s.Col, s.Code,
+                s.Status == ParkingSlotStatus.Trong && !db.Vehicles.Any(v => v.SlotId == s.Id)))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<VehicleEntity>> GetActiveVehiclesOfResidentAsync(
+        int residentId, CancellationToken ct = default) =>
+        await db.Vehicles.AsNoTracking()
+            .Include(v => v.VehicleType)
+            .Include(v => v.Slot)
+            .Where(v => v.ResidentId == residentId && v.IsActive)
+            .OrderBy(v => v.Id)
+            .ToListAsync(ct);
+
+    public async Task<VehicleSaveResult> AddResidentVehicleWithinLimitAsync(
+        VehicleEntity vehicle, int maxSlots, CancellationToken ct = default)
+    {
+        // Serializable: đếm hạn mức và kiểm ô trống rồi mới thêm trong cùng giao dịch.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            var residentId = vehicle.ResidentId!.Value;
+            var active = await db.Vehicles.CountAsync(v => v.ResidentId == residentId && v.IsActive, ct);
+            if (active >= maxSlots)
+                return VehicleSaveResult.LimitExceeded;
+
+            if (vehicle.SlotId is int slotId)
+            {
+                var slotFree = await db.ParkingSlots.AnyAsync(
+                                    s => s.Id == slotId && s.Status == ParkingSlotStatus.Trong, ct)
+                                && !await db.Vehicles.AnyAsync(v => v.SlotId == slotId, ct);
+                if (!slotFree)
+                    return VehicleSaveResult.Conflict;
+            }
+
+            db.Vehicles.Add(vehicle);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return VehicleSaveResult.Saved;
+        }
+        catch (Exception exception) when (IsWriteRace(exception))
+        {
+            db.Entry(vehicle).State = EntityState.Detached;
+            return VehicleSaveResult.Conflict;
+        }
+    }
+
     public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
 }

@@ -68,6 +68,10 @@
                     aria-selected="false" aria-controls="rpTabServices" data-rp-tab="rpTabServices">
                 Dịch vụ
             </button>
+            <button type="button" class="tab-button" role="tab" id="rpTabParkingBtn"
+                    aria-selected="false" aria-controls="rpTabParking" data-rp-tab="rpTabParking">
+                Gửi xe
+            </button>
         }
     </div>
 
@@ -328,6 +332,52 @@
                     <p class="muted small">Chỉ số của tháng nào được tính tiền ở kỳ thu hộ của tháng sau. Internet xem ở tab Khoản cần đóng.</p>
                 </section>
             </div>
+        </div>
+    }
+
+    @* Gửi xe: cư dân tự chọn chỗ trống; hạn mức mỗi người do ParkingOptions quy định (mặc định 3). Cờ tắt thì không có tab. *@
+    @if (Features.Value.ServicesV2)
+    {
+        <div id="rpTabParking" class="tab-panel" role="tabpanel" aria-labelledby="rpTabParkingBtn">
+            <section class="card-box" aria-labelledby="rpParkingSlotsTitle">
+                <div class="ap-section-heading">
+                    <div>
+                        <h2 id="rpParkingSlotsTitle" class="card-title">Chọn chỗ gửi xe</h2>
+                        <p id="rpParkingSummary" class="muted small">Đang tải...</p>
+                    </div>
+                    <span id="rpParkingLimitBadge" class="badge badge-muted"></span>
+                </div>
+                <div id="rpParkingGrid" class="rp-slot-board"></div>
+            </section>
+
+            <section class="card-box" aria-labelledby="rpParkingRegisterTitle">
+                <h2 id="rpParkingRegisterTitle" class="card-title">Đăng ký xe vào chỗ đã chọn</h2>
+                <form id="rpParkingForm" class="filter-bar">
+                    <label>Chỗ đỗ đã chọn
+                        <input id="rpParkingSelectedSlot" readonly placeholder="Bấm một ô trống trên lưới" />
+                    </label>
+                    <label>Loại xe
+                        <select name="vehicleTypeId" id="rpParkingTypeSelect" required></select>
+                    </label>
+                    <label>Biển số (bỏ trống nếu loại xe không cần)
+                        <input name="plate" maxlength="20" placeholder="Ví dụ: 29A12345" />
+                    </label>
+                    <div class="filter-actions">
+                        <button type="submit" id="rpParkingSubmit" class="btn-approve" disabled>Đăng ký gửi xe</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card-box" aria-labelledby="rpMyVehiclesTitle">
+                <h2 id="rpMyVehiclesTitle" class="card-title">Xe tôi đang gửi</h2>
+                <div class="fee-table-scroll">
+                    <table class="data-table">
+                        <thead><tr><th>Loại xe</th><th>Biển số</th><th>Chỗ đỗ</th><th>Từ ngày</th><th></th></tr></thead>
+                        <tbody id="rpMyVehicleRows"></tbody>
+                    </table>
+                </div>
+                <p id="rpMyVehicleEmpty" class="muted" hidden>Bạn chưa gửi xe nào.</p>
+            </section>
         </div>
     }
 

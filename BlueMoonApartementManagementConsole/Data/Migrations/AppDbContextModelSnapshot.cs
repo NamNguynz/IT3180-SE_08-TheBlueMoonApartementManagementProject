@@ -2042,6 +2042,9 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int?>("ResidentId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("SlotId")
                         .HasColumnType("integer");
 
@@ -2055,6 +2058,8 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.HasIndex("PlateHash")
                         .IsUnique()
                         .HasFilter("\"PlateHash\" IS NOT NULL AND \"IsActive\"");
+
+                    b.HasIndex("ResidentId");
 
                     b.HasIndex("SlotId")
                         .IsUnique()
@@ -2846,6 +2851,11 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ResidentEntity", "Resident")
+                        .WithMany()
+                        .HasForeignKey("ResidentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ParkingSlotEntity", "Slot")
                         .WithMany()
                         .HasForeignKey("SlotId")
@@ -2858,6 +2868,8 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Household");
+
+                    b.Navigation("Resident");
 
                     b.Navigation("Slot");
 
