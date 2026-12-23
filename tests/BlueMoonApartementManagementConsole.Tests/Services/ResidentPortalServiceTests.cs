@@ -501,6 +501,13 @@ public class ResidentPortalServiceTests
             Task.FromResult(Residents.Where(r => r.UserId == userId)
                 .Select(r => (int?)r.HouseholdId).FirstOrDefault());
 
+        public Task<(string? PhoneNumber, string? Email)> GetContactByUserIdAsync(
+            int userId, CancellationToken ct = default)
+        {
+            var resident = Residents.FirstOrDefault(r => r.UserId == userId);
+            return Task.FromResult((resident?.PhoneNumber, resident?.Email));
+        }
+
         public Task<List<ReceivableEntity>> GetReceivablesByHouseholdAsync(
             int householdId, CancellationToken ct = default) =>
             Task.FromResult(Receivables.Where(r => r.HouseholdId == householdId).ToList());

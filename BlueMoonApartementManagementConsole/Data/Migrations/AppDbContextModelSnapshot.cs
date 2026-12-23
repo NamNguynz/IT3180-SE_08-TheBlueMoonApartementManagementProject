@@ -1741,6 +1741,9 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Property<DateTimeOffset>("DateOfBirth")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
+
                     b.Property<string>("Ethnicity")
                         .HasColumnType("text");
 
@@ -1781,6 +1784,9 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.Property<string>("Occupation")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnType("text");
 
                     b.Property<string>("PlaceOfBirth")
                         .HasMaxLength(100)

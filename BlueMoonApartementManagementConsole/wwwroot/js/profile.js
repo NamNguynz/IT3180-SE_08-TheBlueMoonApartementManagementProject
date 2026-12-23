@@ -84,6 +84,10 @@
                     day: '2-digit', month: '2-digit', year: 'numeric'
                 });
             }
+            const phone = el('profilePhone');
+            if (phone) phone.textContent = data.phoneNumber || '—';
+            const email = el('profileEmail');
+            if (email) email.textContent = data.email || '—';
         } catch {
             // Giữ dấu "—" nếu lỗi mạng
         }

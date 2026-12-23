@@ -324,6 +324,8 @@
                 resident.gender,
                 resident.dateOfBirth ? `Sinh ${dateInputValue(resident.dateOfBirth)}` : '',
                 resident.identityNumber ? `CCCD ${resident.identityNumber}` : '',
+                resident.phoneNumber ? `SĐT ${resident.phoneNumber}` : '',
+                resident.email ? resident.email : '',
                 // Chỉ ghi khi khác thường trú, để thẻ của đa số nhân khẩu không dài thêm
                 resident.residenceStatus && resident.residenceStatus !== 'ThuongTru'
                     ? residenceLabels[resident.residenceStatus] ?? resident.residenceStatus
@@ -402,7 +404,7 @@
         for (const field of [
             'fullName', 'alias', 'dateOfBirth', 'gender', 'relationship', 'placeOfBirth', 'hometown',
             'ethnicity', 'religion', 'occupation', 'workplace', 'identityNumber',
-            'identityIssuedAt', 'identityIssuePlace', 'previousResidence', 'notes'
+            'identityIssuedAt', 'identityIssuePlace', 'previousResidence', 'phoneNumber', 'email', 'notes'
         ]) {
             const value = resident?.[field];
             setFormValue(form, field, field === 'dateOfBirth' || field === 'identityIssuedAt'
@@ -436,6 +438,8 @@
             identityIssuedAt: dateTimeValue(formValue(form, 'identityIssuedAt')),
             identityIssuePlace: formValue(form, 'identityIssuePlace').trim() || null,
             previousResidence: formValue(form, 'previousResidence').trim() || null,
+            phoneNumber: formValue(form, 'phoneNumber').trim() || null,
+            email: formValue(form, 'email').trim() || null,
             notes: formValue(form, 'notes').trim() || null
         };
         if (id) resident.id = Number(id);

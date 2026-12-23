@@ -343,7 +343,7 @@ public sealed class ApartmentProfileService(
             resident.PlaceOfBirth, resident.Hometown, resident.Ethnicity, resident.Religion,
             resident.Occupation, resident.Workplace, resident.IdentityNumber, resident.IdentityIssuedAt,
             resident.IdentityIssuePlace, resident.PreviousResidence, resident.Notes, resident.ResidenceStatus,
-            resident.Relationship);
+            resident.Relationship, resident.PhoneNumber, resident.Email);
 
     /// <summary>Dùng chung với ResidentChangeService (chuyển đến, tạm trú) để hai nơi chuẩn hóa nhân khẩu giống nhau.</summary>
     internal static ResidentEntity CreateResident(ResidentProfileRequest request)
@@ -371,6 +371,8 @@ public sealed class ApartmentProfileService(
             : null;
         resident.IdentityIssuePlace = NormalizeOptional(request.IdentityIssuePlace);
         resident.PreviousResidence = NormalizeOptional(request.PreviousResidence);
+        resident.PhoneNumber = NormalizeOptional(request.PhoneNumber);
+        resident.Email = NormalizeOptional(request.Email);
         resident.Notes = NormalizeOptional(request.Notes);
         if (request.Relationship is { } relationship)
             resident.Relationship = relationship;
