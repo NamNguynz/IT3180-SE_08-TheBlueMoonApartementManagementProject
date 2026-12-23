@@ -26,7 +26,7 @@ public sealed class DemoBankController(
     public async Task<IActionResult> Get(string reference, CancellationToken ct)
     {
         if (!features.Value.DemoBank)
-            return NotFound(new ApiError("NOT_FOUND", "Ngân hàng demo chưa được bật."));
+            return NotFound(new ApiError("NOT_FOUND", "Trang ngân hàng chưa được bật."));
 
         var intent = await bank.GetDemoIntentAsync(UserId, reference, ct);
         return intent is null ? NotFound(new ApiError("NOT_FOUND", "Không tìm thấy mã thanh toán.")) : Ok(intent);
@@ -36,7 +36,7 @@ public sealed class DemoBankController(
     public async Task<IActionResult> Transfer(string reference, [FromBody] DemoTransferRequest request, CancellationToken ct)
     {
         if (!features.Value.DemoBank)
-            return NotFound(new ApiError("NOT_FOUND", "Ngân hàng demo chưa được bật."));
+            return NotFound(new ApiError("NOT_FOUND", "Trang ngân hàng chưa được bật."));
 
         var result = await bank.DemoTransferAsync(UserId, reference, request.Kind!.Value, ct);
         return result.Status switch

@@ -11,7 +11,7 @@
 @inject IOptions<FeatureOptions> Features
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 
-<PageTitle>Ngân hàng demo - Bluemoon</PageTitle>
+<PageTitle>@DemoBank.BankName</PageTitle>
 
 <HeadContent>
     <link rel="stylesheet" href="css/demo-bank.css?v=1" />
@@ -23,8 +23,8 @@
 @if (!Features.Value.DemoBank)
 {
     <section class="demo-bank">
-        <h1>Ngân hàng demo</h1>
-        <p>Ngân hàng demo chưa được bật.</p>
+        <h1>@DemoBank.BankName</h1>
+        <p>Trang ngân hàng chưa được bật.</p>
     </section>
 }
 else
@@ -32,10 +32,7 @@ else
     <section id="demoBank" class="demo-bank" data-reference="@Reference">
         <header class="demo-bank-header">
             <span class="demo-bank-logo" aria-hidden="true">BM</span>
-            <div>
-                <h1>@DemoBank.BankName</h1>
-                <p>Trang giả lập chuyển khoản để chạy thử, không dùng tiền thật.</p>
-            </div>
+            <h1>@DemoBank.BankName</h1>
         </header>
 
         <div id="dbAlert" class="demo-bank-alert" role="alert" aria-live="polite" hidden></div>
