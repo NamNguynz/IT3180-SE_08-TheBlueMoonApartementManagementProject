@@ -138,6 +138,8 @@ public sealed class CommunityService(
                 savedNames.Add(await attachments.SaveAsync(upload, ct));
 
             var now = clock.GetUtcNow();
+            // Chỉ gán khóa HouseholdId, không gán đối tượng Household: resident đọc bằng AsNoTracking nên EF coi hộ là
+            // bản ghi mới và chèn lại, gây lỗi trùng khóa PK_households.
             var complaint = new ComplaintEntity
             {
                 Code = $"PA-{now:yyyyMMdd}-{Guid.NewGuid():N}"[..32],
@@ -148,8 +150,7 @@ public sealed class CommunityService(
                 AttachmentsJson = JsonSerializer.Serialize(savedNames),
                 Status = ComplaintStatus.Received,
                 CreatedAt = now,
-                UpdatedAt = now,
-                Household = resident.Household
+                UpdatedAt = now
             };
             await repo.AddComplaintAsync(complaint, ct);
             committed = true;
