@@ -108,6 +108,67 @@ public class ResidentPortalServiceTests
         Assert.Null(await _service.GetMyHouseholdAsync(99));
     }
 
+    // ===== Trang chủ: căn hộ của tôi =====
+
+    [Fact]
+    public async Task GetMyHome_LivingApartmentAndOwnedApartments_AreMerged()
+    {
+        _head.UserId = 5;
+        var owned = new ApartmentEntity
+        {
+            Id = 3, Code = "B-201", Building = _household.Apartment!.Building, Floor = 2, Area = 80m
+        };
+        _repo.Ownerships.Add(Ownership(1, owned, ApartmentOwnershipRole.ChuSoHuu));
+        // Đang ở và cũng có quyền trên chính căn đó: gộp một dòng, vẫn giữ cờ đang ở.
+        _repo.Ownerships.Add(Ownership(2, _household.Apartment, ApartmentOwnershipRole.NguoiThue));
+
+        var result = await _service.GetMyHomeAsync(5);
+
+        Assert.NotNull(result);
+        Assert.Equal("Nguyễn Văn Chủ", result!.FullName);
+        Assert.Equal(2, result.Apartments.Count);
+        var living = Assert.Single(result.Apartments, a => a.ApartmentId == 1);
+        Assert.True(living.IsResiding);
+        Assert.Equal("A-101", living.Code);
+        Assert.Equal(ApartmentOwnershipRole.NguoiThue, living.OwnershipRole);
+        var other = Assert.Single(result.Apartments, a => a.ApartmentId == 3);
+        Assert.False(other.IsResiding);
+        Assert.Equal("B-201", other.Code);
+        Assert.Equal(ApartmentOwnershipRole.ChuSoHuu, other.OwnershipRole);
+    }
+
+    [Fact]
+    public async Task GetMyHome_IgnoresEndedOwnership()
+    {
+        _head.UserId = 5;
+        var apartment = new ApartmentEntity { Id = 4, Code = "C-301", Building = _household.Apartment!.Building };
+        var ownership = Ownership(3, apartment, ApartmentOwnershipRole.ChuSoHuu);
+        ownership.ToDate = new DateOnly(2026, 1, 1);
+        _repo.Ownerships.Add(ownership);
+
+        var result = await _service.GetMyHomeAsync(5);
+
+        Assert.NotNull(result);
+        Assert.DoesNotContain(result!.Apartments, a => a.ApartmentId == 4);
+    }
+
+    [Fact]
+    public async Task GetMyHome_UnlinkedAccount_ReturnsNull()
+    {
+        Assert.Null(await _service.GetMyHomeAsync(99));
+    }
+
+    private ApartmentOwnershipEntity Ownership(int id, ApartmentEntity apartment, ApartmentOwnershipRole role) => new()
+    {
+        Id = id,
+        ApartmentId = apartment.Id,
+        Apartment = apartment,
+        ResidentId = _head.Id,
+        Resident = _head,
+        Role = role,
+        FromDate = new DateOnly(2026, 1, 1)
+    };
+
     // ===== Gửi yêu cầu liên kết =====
 
     [Fact]
@@ -460,6 +521,7 @@ public class ResidentPortalServiceTests
         public List<ResidentClaimEntity> Claims { get; } = [];
         public List<ReceivableEntity> Receivables { get; } = [];
         public List<PaymentEntity> Payments { get; } = [];
+        public List<ApartmentOwnershipEntity> Ownerships { get; } = [];
         public int SaveCount { get; private set; }
 
         public Task<ResidentEntity?> GetResidentByUserIdAsync(int userId, CancellationToken ct = default) =>
@@ -500,6 +562,13 @@ public class ResidentPortalServiceTests
         public Task<int?> GetHouseholdIdByUserIdAsync(int userId, CancellationToken ct = default) =>
             Task.FromResult(Residents.Where(r => r.UserId == userId)
                 .Select(r => (int?)r.HouseholdId).FirstOrDefault());
+
+        public Task<List<ApartmentOwnershipEntity>> GetActiveOwnershipsByResidentAsync(
+            int residentId, CancellationToken ct = default) =>
+            Task.FromResult(Ownerships
+                .Where(o => o.ResidentId == residentId && o.ToDate == null)
+                .OrderBy(o => o.Apartment.Code)
+                .ToList());
 
         public Task<(string? PhoneNumber, string? Email)> GetContactByUserIdAsync(
             int userId, CancellationToken ct = default)

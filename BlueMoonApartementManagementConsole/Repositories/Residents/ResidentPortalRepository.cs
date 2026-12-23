@@ -20,6 +20,9 @@ public interface IResidentPortalRepository
     Task<List<ResidentClaimEntity>> GetPendingClaimsAsync(CancellationToken ct = default);
     Task<int?> GetHouseholdIdByUserIdAsync(int userId, CancellationToken ct = default);
 
+    /// <summary>Quyền sở hữu/thuê còn hiệu lực của nhân khẩu, kèm căn hộ và tòa nhà (trang chủ cư dân).</summary>
+    Task<List<ApartmentOwnershipEntity>> GetActiveOwnershipsByResidentAsync(int residentId, CancellationToken ct = default);
+
     /// <summary>SĐT/email của nhân khẩu gắn tài khoản (trang hồ sơ); (null, null) nếu chưa liên kết.</summary>
     Task<(string? PhoneNumber, string? Email)> GetContactByUserIdAsync(int userId, CancellationToken ct = default);
     Task<List<ReceivableEntity>> GetReceivablesByHouseholdAsync(int householdId, CancellationToken ct = default);
@@ -85,6 +88,14 @@ public sealed class ResidentPortalRepository(AppDbContext db) : IResidentPortalR
 
     public Task<int?> GetHouseholdIdByUserIdAsync(int userId, CancellationToken ct = default) =>
         db.Residents.Where(r => r.UserId == userId).Select(r => (int?)r.HouseholdId).FirstOrDefaultAsync(ct);
+
+    public Task<List<ApartmentOwnershipEntity>> GetActiveOwnershipsByResidentAsync(
+        int residentId, CancellationToken ct = default) =>
+        db.ApartmentOwnerships.AsNoTracking()
+            .Include(o => o.Apartment).ThenInclude(a => a.Building)
+            .Where(o => o.ResidentId == residentId && o.ToDate == null)
+            .OrderBy(o => o.Apartment.Code)
+            .ToListAsync(ct);
 
     public async Task<(string? PhoneNumber, string? Email)> GetContactByUserIdAsync(
         int userId, CancellationToken ct = default)

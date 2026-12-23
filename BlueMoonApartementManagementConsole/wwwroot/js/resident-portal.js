@@ -327,6 +327,7 @@
         }));
 
         if (qrEnabled()) await loadPendingIntents();
+        renderHomeDues(dues);
     };
 
     // ---- Thanh toán QR (PBI-020) ----
@@ -575,6 +576,177 @@
             tr.append(receipt);
             return tr;
         }));
+        renderHomePayments(payments);
+    };
+
+    // ---- Trang chủ: lời chào, căn hộ của tôi, công nợ, phản ánh, thanh toán gần đây ----
+    // Các khối này chỉ có ở tab Tổng quan; tab khác vẫn dùng dữ liệu tải chung ở trên nên không gọi API hai lần.
+
+    const ownershipLabels = () => labelsFrom('rpOwnershipRoleLabels');
+
+    const renderHomeApartments = (apartments) => {
+        const list = el('rpHomeApartmentList');
+        if (!list) return;
+        const roles = ownershipLabels();
+        list.replaceChildren(...apartments.map((apartment) => {
+            const item = document.createElement('article');
+            item.className = 'rp-home-item';
+            const head = document.createElement('div');
+            head.className = 'rp-home-item-head';
+            const code = document.createElement('strong');
+            code.textContent = apartment.code;
+            head.append(code);
+            if (apartment.isResiding) {
+                const badge = document.createElement('span');
+                badge.className = 'badge badge-ok';
+                badge.textContent = 'Đang ở';
+                head.append(badge);
+            }
+            if (apartment.ownershipRole) {
+                const badge = document.createElement('span');
+                badge.className = apartment.ownershipRole === 'ChuSoHuu' ? 'badge badge-ok' : 'badge badge-muted';
+                badge.textContent = roles[apartment.ownershipRole] ?? apartment.ownershipRole;
+                head.append(badge);
+            }
+            const meta = document.createElement('span');
+            meta.className = 'muted small';
+            meta.textContent = [
+                apartment.buildingName,
+                `Tầng ${apartment.floor}`,
+                `${formatNumber(apartment.area)} m²`
+            ].filter(Boolean).join(' · ');
+            item.append(head, meta);
+            return item;
+        }));
+        el('rpHomeApartmentEmpty').hidden = apartments.length > 0;
+        el('rpHomeApartmentCount').textContent = apartments.length ? `${apartments.length} căn hộ` : 'Chưa có';
+    };
+
+    const renderHome = (home) => {
+        el('rpHomeGreeting').textContent = `Xin chào, ${home.fullName}`;
+        const living = (home.apartments ?? []).find((apartment) => apartment.isResiding);
+        el('rpHomeSubtitle').textContent = living
+            ? `Bạn đang ở căn hộ ${living.code}${living.buildingName ? ` · ${living.buildingName}` : ''}.`
+            : 'Tài khoản chưa có căn hộ đang ở; dưới đây là các căn hộ bạn có quyền sở hữu hoặc thuê.';
+        renderHomeApartments(home.apartments ?? []);
+    };
+
+    const loadHome = async () => {
+        if (!el('rpHomeGreeting')) return;
+        const result = await api('/api/cu-dan/trang-chu');
+        if (result.status === 401) return;
+        if (result.status === 404) {
+            el('rpHomeGreeting').textContent = 'Xin chào';
+            el('rpHomeSubtitle').textContent =
+                'Tài khoản chưa được liên kết với nhân khẩu nào. Hãy gửi yêu cầu liên kết để Ban quản trị duyệt.';
+            renderHomeApartments([]);
+            return;
+        }
+        if (!result.ok) {
+            el('rpHomeSubtitle').textContent = result.data?.message || 'Không tải được thông tin trang chủ.';
+            return;
+        }
+        renderHome(result.data);
+    };
+
+    const renderHomeDues = (dues) => {
+        const stats = el('rpHomeDebtSummary');
+        if (!stats) return;
+
+        const totalRemaining = dues.reduce((sum, due) => sum + Number(due.remaining), 0);
+        const unpaidPeriods = dues.filter((due) => Number(due.remaining) > 0).length;
+        const badge = el('rpHomeDebtBadge');
+        badge.textContent = totalRemaining > 0 ? 'Còn khoản chưa đóng' : 'Đã đóng đủ';
+        badge.className = totalRemaining > 0 ? 'badge badge-warn' : 'badge badge-ok';
+
+        stats.replaceChildren(...[
+            ['Tổng còn thiếu', formatMoney(totalRemaining)],
+            ['Kỳ chưa đóng đủ', `${unpaidPeriods} kỳ`],
+            ['Số kỳ phát sinh', `${dues.length} kỳ`]
+        ].map(([label, value]) => {
+            const item = document.createElement('div');
+            item.className = 'rp-home-stat';
+            const term = document.createElement('span');
+            term.textContent = label;
+            const amount = document.createElement('strong');
+            amount.textContent = value;
+            item.append(term, amount);
+            return item;
+        }));
+
+        const container = el('rpHomeCurrentPeriod');
+        const current = [...dues].sort((a, b) =>
+            (b.year - a.year) || (b.month - a.month) || (b.billingPeriodId - a.billingPeriodId))[0];
+        if (!current) {
+            container.replaceChildren();
+            return;
+        }
+        const box = document.createElement('div');
+        box.className = 'rp-home-period';
+        const title = document.createElement('strong');
+        title.textContent = `Kỳ phí hiện tại: ${periodName(current)}`;
+        const meta = document.createElement('span');
+        meta.className = 'muted small';
+        meta.textContent =
+            `Hạn nộp ${formatDate(current.dueDate)} · Phải nộp ${formatMoney(current.totalDue)} · ` +
+            `Đã nộp ${formatMoney(current.totalPaid)} · Còn thiếu ${formatMoney(current.remaining)}`;
+        box.append(title, meta);
+        container.replaceChildren(box);
+    };
+
+    const renderHomePayments = (payments) => {
+        const body = el('rpHomePaymentRows');
+        if (!body) return;
+        const methods = labelsFrom('rpPaymentMethodLabels');
+        const recent = payments.slice(0, 5);
+        body.replaceChildren(...recent.map((payment) => {
+            const tr = document.createElement('tr');
+            [
+                periodName(payment),
+                formatMoney(payment.amount),
+                formatDate(payment.paidAt),
+                methods[payment.method] ?? payment.method
+            ].forEach((value) => tr.append(cell(value)));
+            return tr;
+        }));
+        el('rpHomePaymentEmpty').hidden = recent.length > 0;
+    };
+
+    const loadHomeComplaints = async () => {
+        if (!el('rpHomeComplaints')) return;
+        const result = await api('/api/cong-dong/phan-anh');
+        if (result.status === 401 || !result.ok) return;
+
+        const statusLabels = {
+            Received: 'Đã tiếp nhận', InProgress: 'Đang xử lý', Resolved: 'Đã giải quyết', Rejected: 'Từ chối'
+        };
+        const complaints = result.data ?? [];
+        el('rpHomeComplaints').replaceChildren(...complaints.slice(0, 5).map((complaint) => {
+            const item = document.createElement('article');
+            item.className = 'rp-home-item';
+            const head = document.createElement('div');
+            head.className = 'rp-home-item-head';
+            const code = document.createElement('strong');
+            code.textContent = complaint.code;
+            const type = document.createElement('span');
+            type.className = 'badge badge-muted';
+            type.textContent = complaint.type;
+            const status = document.createElement('span');
+            status.className = complaint.status === 'Resolved' ? 'badge badge-ok'
+                : complaint.status === 'Rejected' ? 'badge badge-warn' : 'badge badge-muted';
+            status.textContent = statusLabels[complaint.status] ?? complaint.status;
+            head.append(code, type, status);
+            const content = document.createElement('span');
+            content.className = 'muted small';
+            content.textContent = complaint.content;
+            const meta = document.createElement('span');
+            meta.className = 'muted small';
+            meta.textContent = `Gửi ${formatDateTime(complaint.createdAt)}` +
+                (complaint.reply ? ` · Phản hồi: ${complaint.reply}` : '');
+            item.append(head, content, meta);
+            return item;
+        }));
+        el('rpHomeComplaintsEmpty').hidden = complaints.length > 0;
     };
 
     const onSubmit = async (event) => {
@@ -709,11 +881,13 @@
         if (!root()) return;
         documentsRequest = null;
         syncClaimMode();
+        loadHome();
         loadHousehold();
         loadClaims();
         loadDues();
         loadPayments();
         loadServices();
+        loadHomeComplaints();
     };
     load();
     if (window.Blazor?.addEventListener) window.Blazor.addEventListener('enhancedload', load);
