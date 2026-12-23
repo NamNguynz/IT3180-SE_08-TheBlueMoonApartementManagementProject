@@ -10,7 +10,7 @@
 @* Dùng chung nút, lưới và bảng với 2 trang báo cáo tài chính; residence-report.css chỉnh phần riêng của trang *@
 <HeadContent>
     <link rel="stylesheet" href="css/reports.css?v=4" />
-    <link rel="stylesheet" href="css/residence-report.css?v=1" />
+    <link rel="stylesheet" href="css/residence-report.css?v=2" />
 </HeadContent>
 
 @* PBI-025 (gộp PBI-045): xử lý ở wwwroot/js/residence-report.js, gọi api/bao-cao/cu-tru.
@@ -58,9 +58,19 @@
     <div id="rrContent" hidden>
         <p id="rrRange" class="muted small"></p>
 
-        <div class="rp-charts">
-            <section class="card-box">
-                <h2>Biến động trong kỳ</h2>
+        <section class="card-box">
+            <div class="tabs" role="tablist" aria-label="Số liệu cư trú">
+                <button type="button" class="tab-button is-active" role="tab" id="rrTabChangesBtn"
+                        aria-selected="true" aria-controls="rrTabChanges" data-rr-tab="rrTabChanges">
+                    Biến động trong kỳ
+                </button>
+                <button type="button" class="tab-button" role="tab" id="rrTabSnapshotBtn"
+                        aria-selected="false" aria-controls="rrTabSnapshot" data-rr-tab="rrTabSnapshot">
+                    Hiện trạng cư trú
+                </button>
+            </div>
+
+            <div id="rrTabChanges" class="tab-panel is-active" role="tabpanel" aria-labelledby="rrTabChangesBtn">
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>
@@ -72,10 +82,9 @@
                         <tbody id="rrCounts"></tbody>
                     </table>
                 </div>
-            </section>
+            </div>
 
-            <section class="card-box">
-                <h2>Hiện trạng cư trú</h2>
+            <div id="rrTabSnapshot" class="tab-panel" role="tabpanel" aria-labelledby="rrTabSnapshotBtn">
                 <p class="muted small">Tại lúc lập báo cáo, không tính người đã chuyển đi.</p>
                 <div class="table-wrap">
                     <table class="data-table">
@@ -90,11 +99,11 @@
                         </tbody>
                     </table>
                 </div>
-            </section>
-        </div>
+            </div>
+        </section>
 
         <section class="card-box">
-            <h2>Danh sách biến động</h2>
+            <h2 class="card-title">Danh sách biến động</h2>
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
