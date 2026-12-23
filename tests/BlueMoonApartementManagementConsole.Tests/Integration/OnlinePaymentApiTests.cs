@@ -96,6 +96,7 @@ public class OnlinePaymentApiTests(BlueMoonAppFactory factory) : IClassFixture<B
             await bank.GetAsync($"/api/ngan-hang-demo/{intent.Reference}"), HttpStatusCode.OK);
         Assert.Equal((200_000m, intent.TransferContent, DemoBank.AccountNumber),
             (bankView.Amount, bankView.TransferContent, bankView.AccountNumber));
+        Assert.Equal("Ngân hàng BlueMoon", bankView.BankName);
 
         // AC-021: chuyển đúng mã, đúng số tiền thì tự ghi lần nộp
         var paid = await ReadAsync<DemoTransferResponse>(await TransferAsync(bank, intent.Reference, DemoTransferKind.Dung), HttpStatusCode.OK);
@@ -314,7 +315,7 @@ public class OnlinePaymentApiTests(BlueMoonAppFactory factory) : IClassFixture<B
         Assert.Contains("data-qr-enabled=\"false\"", portal);
 
         Assert.Equal(HttpStatusCode.NotFound, (await resident.GetAsync("/api/ngan-hang-demo/BMAAAAAAAA")).StatusCode);
-        Assert.Contains("Ngân hàng demo chưa được bật.", await (await resident.GetAsync("/ngan-hang-demo/BMAAAAAAAA")).Content.ReadAsStringAsync());
+        Assert.Contains("Trang ngân hàng chưa được bật.", await (await resident.GetAsync("/ngan-hang-demo/BMAAAAAAAA")).Content.ReadAsStringAsync());
     }
 
     // ===== Hỗ trợ =====

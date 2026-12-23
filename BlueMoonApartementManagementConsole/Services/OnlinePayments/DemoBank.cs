@@ -9,7 +9,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 public static class DemoBank
 {
     public const string Gateway = "Demo";
-    public const string BankName = "Ngân hàng demo BlueMoon";
+    public const string BankName = "Ngân hàng BlueMoon";
     public const string AccountNumber = "000123456789";
     public const string AccountName = "BAN QUAN TRI CHUNG CU BLUEMOON";
 
