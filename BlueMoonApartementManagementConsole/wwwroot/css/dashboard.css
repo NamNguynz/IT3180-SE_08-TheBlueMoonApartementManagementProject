@@ -2437,3 +2437,50 @@ input[type="file"]:focus-visible {
     align-items: center;
     text-decoration: none;
 }
+/* Gửi xe của cư dân: lưới chỗ đỗ tự chọn */
+.rp-slot-board {
+    display: grid;
+    gap: 16px;
+}
+
+.rp-slot-zone h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+}
+
+.rp-slot-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 8), minmax(2.2rem, 1fr));
+    gap: 6px;
+    max-width: 640px;
+}
+
+.rp-slot {
+    padding: 8px 4px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--muted);
+    cursor: not-allowed;
+}
+
+.rp-slot.is-free {
+    cursor: pointer;
+    color: var(--text);
+    border-color: var(--primary);
+}
+
+.rp-slot.is-free:hover {
+    background: var(--accent-soft);
+}
+
+.rp-slot.is-selected {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.rp-slot:disabled {
+    opacity: .55;
+}

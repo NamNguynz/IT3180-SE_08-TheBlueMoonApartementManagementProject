@@ -1024,9 +1024,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             // Một chỗ đỗ không gán cho hai xe
             e.HasIndex(v => v.SlotId).IsUnique().HasFilter("\"SlotId\" IS NOT NULL");
             e.HasIndex(v => v.HouseholdId);
+            e.HasIndex(v => v.ResidentId);
             e.HasOne(v => v.Household).WithMany()
              .HasForeignKey(v => v.HouseholdId)
              .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(v => v.Resident).WithMany()
+             .HasForeignKey(v => v.ResidentId)
+             .OnDelete(DeleteBehavior.SetNull);
             e.HasOne(v => v.VehicleType).WithMany()
              .HasForeignKey(v => v.VehicleTypeId)
              .OnDelete(DeleteBehavior.Restrict);

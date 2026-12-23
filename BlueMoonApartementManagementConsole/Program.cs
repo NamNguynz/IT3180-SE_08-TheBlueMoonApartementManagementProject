@@ -1,6 +1,7 @@
 using BlueMoonApartementManagementConsole.Data;
 using BlueMoonApartementManagementConsole.Data.Seed;
 using BlueMoonApartementManagementConsole.Infrastructure.Features;
+using BlueMoonApartementManagementConsole.Infrastructure;
 using BlueMoonApartementManagementConsole.Infrastructure.FileStorage;
 using BlueMoonApartementManagementConsole.Infrastructure.Security;
 using BlueMoonApartementManagementConsole.Infrastructure.Validation;
@@ -91,6 +92,9 @@ builder.Services.AddScoped<IIncomeReportService, IncomeReportService>();
 builder.Services.AddScoped<IReportExcelService, ReportExcelService>();
 builder.Services.AddScoped<IParkingRepository, ParkingRepository>();
 builder.Services.AddScoped<IParkingService, ParkingService>();
+builder.Services.AddScoped<IResidentParkingService, ResidentParkingService>();
+// Số chỗ đỗ tối đa mỗi nhân khẩu được tự đăng ký (mặc định 3, đổi bằng Parking__MaxSlotsPerResident).
+builder.Services.Configure<ParkingOptions>(builder.Configuration.GetSection(ParkingOptions.SectionName));
 builder.Services.AddScoped<IUtilityRepository, UtilityRepository>();
 builder.Services.AddScoped<IUtilityService, UtilityService>();
 builder.Services.AddScoped<IUtilityUsageService, UtilityUsageService>();

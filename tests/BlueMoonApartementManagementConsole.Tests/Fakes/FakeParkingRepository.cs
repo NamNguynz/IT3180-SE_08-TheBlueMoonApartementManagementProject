@@ -22,6 +22,9 @@ public sealed class FakeParkingRepository : IParkingRepository
     public List<ParkingZoneEntity> Zones { get; } = [];
     public List<VehicleEntity> Vehicles { get; } = [];
 
+    /// <summary>Nhân khẩu gắn tài khoản (UserId) để test phần cư dân tự đăng ký.</summary>
+    public List<ResidentEntity> Residents { get; } = [];
+
     /// <summary>Hộ tồn tại: Id → số hộ khẩu.</summary>
     public Dictionary<int, string> Households { get; } = [];
 
@@ -178,6 +181,46 @@ public sealed class FakeParkingRepository : IParkingRepository
                 new PostgresException("duplicate key", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation));
         }
         return Task.CompletedTask;
+    }
+
+    // ===== Cư dân tự chọn chỗ gửi xe =====
+
+    public Task<ResidentEntity?> GetResidentOfUserAsync(int userId, CancellationToken ct = default) =>
+        Task.FromResult(Residents.FirstOrDefault(r => r.UserId == userId));
+
+    public Task<IReadOnlyList<ResidentParkingSlotResponse>> GetResidentSlotBoardAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<ResidentParkingSlotResponse>>(Slots
+            .OrderBy(s => s.Zone.Code).ThenBy(s => s.Row).ThenBy(s => s.Col)
+            .Select(s => new ResidentParkingSlotResponse(
+                s.Id, s.Zone.Code, s.Zone.Name, s.Row, s.Col, s.Code,
+                s.Status == ParkingSlotStatus.Trong && Vehicles.All(v => v.SlotId != s.Id)))
+            .ToList());
+
+    public Task<IReadOnlyList<VehicleEntity>> GetActiveVehiclesOfResidentAsync(
+        int residentId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<VehicleEntity>>(Vehicles
+            .Where(v => v.ResidentId == residentId && v.IsActive)
+            .Select(Link)
+            .OrderBy(v => v.Id)
+            .ToList());
+
+    public Task<VehicleSaveResult> AddResidentVehicleWithinLimitAsync(
+        VehicleEntity vehicle, int maxSlots, CancellationToken ct = default)
+    {
+        if (NextAddResult is { } forced)
+        {
+            NextAddResult = null;
+            return Task.FromResult(forced);
+        }
+        var residentId = vehicle.ResidentId!.Value;
+        if (Vehicles.Count(v => v.ResidentId == residentId && v.IsActive) >= maxSlots)
+            return Task.FromResult(VehicleSaveResult.LimitExceeded);
+        if (vehicle.SlotId is int slotId && Vehicles.Any(v => v.SlotId == slotId))
+            return Task.FromResult(VehicleSaveResult.Conflict);
+
+        vehicle.Id = _nextVehicleId++;
+        Vehicles.Add(vehicle);
+        return Task.FromResult(VehicleSaveResult.Saved);
     }
 
     /// <summary>Điền navigation như khi repository thật Include.</summary>
