@@ -32,6 +32,14 @@ public class AccountManagementService(
                 Roles: u.RoleList.Select(r => r.ToString()).ToList())).ToList();
     }
 
+    public async Task<IReadOnlyList<UnlinkedResidentResponse>> GetUnlinkedResidentsAsync(CancellationToken ct = default)
+    {
+        if (residents is null) return [];
+        return (await residents.GetUnlinkedResidentsAsync(ct))
+            .Select(r => new UnlinkedResidentResponse(r.Id, r.FullName, r.Household?.HouseholdNumber ?? string.Empty))
+            .ToList();
+    }
+
     public async Task<ManageResult> CreateAsync(int actorId, CreateAccountRequest req, CancellationToken ct = default)
     {
         var byId = (await users.GetAllAsync(ct)).ToDictionary(u => u.Id);
@@ -40,21 +48,36 @@ public class AccountManagementService(
 
         var username = req.Username?.Trim() ?? string.Empty;
         var fullName = req.FullName?.Trim() ?? string.Empty;
+        var role = req.Role ?? UserRole.CU_DAN;
 
         if (username.Length is < 3 or > 50)
             return new(ManageStatus.Invalid, Message: "Tài khoản phải từ 3 đến 50 ký tự.");
         if (fullName.Length is 0 or > 100)
             return new(ManageStatus.Invalid, Message: "Tên người dùng phải từ 1 đến 100 ký tự.");
+        if (!Enum.IsDefined(role))
+            return new(ManageStatus.Invalid, Message: "Vai trò không hợp lệ.");
         if (await users.UsernameExistsAsync(username, ct))
             return new(ManageStatus.Conflict, Message: "Tài khoản này đã tồn tại.");
 
-        // Theo mô hình mới, tạo tài khoản chỉ tạo Cư dân; BQT/Kế toán được cấp sau trong cây quyền.
+        // Hồ sơ nhân khẩu liên kết là không bắt buộc; nếu chọn thì phải tồn tại và chưa có tài khoản.
+        ResidentEntity? resident = null;
+        if (req.ResidentId is int residentId)
+        {
+            if (residents is null)
+                return new(ManageStatus.Invalid, Message: "Không liên kết được hồ sơ nhân khẩu.");
+            resident = await residents.GetResidentByIdAsync(residentId, ct);
+            if (resident is null)
+                return new(ManageStatus.NotFound, Message: "Không tìm thấy nhân khẩu.");
+            if (resident.UserId is not null)
+                return new(ManageStatus.Conflict, Message: "Nhân khẩu đã được liên kết với tài khoản khác.");
+        }
+
         var tempPassword = GenerateTempPassword();
         var user = new AppUserEntity
         {
             Username = username,
             FullName = fullName,
-            Role = UserRole.CU_DAN,
+            Role = role,
             Status = UserStatus.Approved,
             IsActive = true,
             GrantedById = actor.Id,
@@ -62,13 +85,21 @@ public class AccountManagementService(
             ApprovedAt = DateTimeOffset.UtcNow,
             MustChangePassword = true
         };
-        user.AddRole(UserRole.CU_DAN);
+        user.AddRole(role);
         user.PasswordHash = hasher.HashPassword(user, tempPassword);
 
         await users.AddAsync(user, ct);
         await users.SaveChangesAsync(ct);
 
-        await audit.LogAsync(AuditAction.CreateAccount, actor.Username, actor.Id, user.Id.ToString(), $"Tạo tài khoản {user.Username}, vai trò {UserRole.CU_DAN}", ct);
+        if (resident is not null)
+        {
+            resident.UserId = user.Id;
+            await residents!.SaveChangesAsync(ct);
+        }
+
+        await audit.LogAsync(AuditAction.CreateAccount, actor.Username, actor.Id, user.Id.ToString(),
+            $"Tạo tài khoản {user.Username}, vai trò {role}" +
+            (resident is null ? "" : $", gắn hồ sơ nhân khẩu #{resident.Id}"), ct);
 
         return new(ManageStatus.Success, TempPassword: tempPassword, Id: user.Id);
     }

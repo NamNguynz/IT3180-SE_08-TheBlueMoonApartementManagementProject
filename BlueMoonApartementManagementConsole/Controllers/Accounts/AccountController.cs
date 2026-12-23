@@ -17,6 +17,11 @@ public class AccountController(IAccountManagementService accounts) : ControllerB
     public async Task<IActionResult> GetAll(CancellationToken ct) =>
         Ok(await accounts.GetAccountsAsync(ActorId, ct));
 
+    /// <summary>Hồ sơ nhân khẩu chưa gắn tài khoản, cho ô chọn khi tạo tài khoản.</summary>
+    [HttpGet("nhan-khau-chua-lien-ket")]
+    public async Task<IActionResult> GetUnlinkedResidents(CancellationToken ct) =>
+        Ok(await accounts.GetUnlinkedResidentsAsync(ct));
+
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateAccountRequest req, CancellationToken ct) =>
         ToResult(await accounts.CreateAsync(ActorId, req, ct));

@@ -34,11 +34,23 @@
             <label>Tên người dùng
                 <input name="fullName" maxlength="100" required />
             </label>
+            <label>Vai trò khởi điểm
+                <select name="role">
+                    <option value="CU_DAN" selected>Cư dân</option>
+                    <option value="KE_TOAN">Kế toán</option>
+                    <option value="BQT">Ban quản trị</option>
+                </select>
+            </label>
+            <label>Hồ sơ nhân khẩu (không bắt buộc)
+                <select name="residentId" id="createResidentSelect">
+                    <option value="">Không liên kết</option>
+                </select>
+            </label>
             <div class="filter-actions">
                 <button type="submit" class="btn-approve">Tạo tài khoản</button>
             </div>
         </form>
-        <p class="muted small">Tài khoản mới luôn được tạo với vai trò Cư dân. Cấp thêm Ban quản trị/Kế toán trong bảng bên dưới.</p>
+        <p class="muted small">Vai trò khởi điểm là vai trò của tài khoản mới. Có thể gắn luôn một hồ sơ nhân khẩu chưa có tài khoản; bỏ trống thì liên kết sau ở trang Duyệt liên kết cư dân.</p>
     </details>
 
     <form id="accFilter" class="filter-bar">

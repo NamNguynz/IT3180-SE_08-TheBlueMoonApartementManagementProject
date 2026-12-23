@@ -381,7 +381,7 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         var w = await SeedWorldAsync();
         var resident = await LoginAsync(factory, w.Roles.Resident, UserRole.CU_DAN);
         // Mỗi khối là một trang riêng từ khi tách cổng cư dân: gom HTML của cả nhóm lại để đối chiếu.
-        string[] pages = ["/cu-dan", "/cu-dan/ho-cua-toi", "/cu-dan/yeu-cau-lien-ket", "/cu-dan/khoan-can-dong",
+        string[] pages = ["/", "/cu-dan/ho-cua-toi", "/cu-dan/yeu-cau-lien-ket", "/cu-dan/khoan-can-dong",
             "/cu-dan/lich-su-thanh-toan", "/cu-dan/dich-vu", "/cu-dan/gui-xe"];
         var html = new System.Text.StringBuilder();
         foreach (var page in pages)

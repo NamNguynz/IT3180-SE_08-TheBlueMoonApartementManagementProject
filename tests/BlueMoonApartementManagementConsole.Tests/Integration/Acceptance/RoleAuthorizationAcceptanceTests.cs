@@ -292,7 +292,7 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
         var admin = await AdminAsync();
 
         // admin tạo bqt_a, bqt_b. bqt_a (được cấp BQT) đổi mật khẩu tạm rồi tạo ketoan_a1
-        var bqtA = await UiFlow.CreateAccountAsync(admin, Accounts.Name("bqt_a"), UserRole.BQT);
+        var bqtA = await UiFlow.CreateAccountAsync(admin, Accounts.Name("bqt_a"), UserRole.CU_DAN);
         await UiFlow.CreateAccountAsync(admin, Accounts.Name("bqt_b"), UserRole.BQT);
         await UiFlow.GrantRoleAsync(admin, bqtA.Id, UserRole.BQT);
         var browserA = await LoginAsync(Accounts.Name("bqt_a"), UserRole.BQT, bqtA.TempPassword);

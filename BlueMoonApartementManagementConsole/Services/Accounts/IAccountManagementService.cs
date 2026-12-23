@@ -10,6 +10,8 @@ namespace BlueMoonApartementManagementConsole.Services;
 public interface IAccountManagementService
 {
     Task<IReadOnlyList<AccountDto>> GetAccountsAsync(int actorId, CancellationToken ct = default);
+    /// <summary>Hồ sơ nhân khẩu chưa gắn tài khoản, cho ô chọn khi tạo tài khoản.</summary>
+    Task<IReadOnlyList<UnlinkedResidentResponse>> GetUnlinkedResidentsAsync(CancellationToken ct = default);
     Task<ManageResult> CreateAsync(int actorId, CreateAccountRequest request, CancellationToken ct = default);
     Task<ManageResult> GrantRoleAsync(int actorId, int targetId, UserRole role, CancellationToken ct = default);
     Task<ManageResult> RevokeRoleAsync(int actorId, int targetId, UserRole role, CancellationToken ct = default);
