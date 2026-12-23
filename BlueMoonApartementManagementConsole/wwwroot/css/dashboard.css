@@ -2360,3 +2360,80 @@ input[type="file"]:focus-visible {
     border-radius: 0;
     box-shadow: none;
 }
+/* Trang chủ cư dân (/cu-dan): lời chào, căn hộ của tôi, công nợ, phản ánh, thao tác nhanh */
+.rp-home-greeting .card-title {
+    margin: 2px 0 4px;
+}
+
+.rp-home-greeting .ap-eyebrow {
+    color: var(--muted);
+}
+
+.rp-home-list {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.rp-home-item {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card);
+}
+
+.rp-home-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.rp-home-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.rp-home-stat {
+    display: grid;
+    gap: 2px;
+    min-width: 9rem;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card);
+}
+
+.rp-home-stat span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.rp-home-stat strong {
+    font-size: 18px;
+}
+
+.rp-home-period {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-control);
+}
+
+.rp-home-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+}
+
+.rp-home-actions .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}

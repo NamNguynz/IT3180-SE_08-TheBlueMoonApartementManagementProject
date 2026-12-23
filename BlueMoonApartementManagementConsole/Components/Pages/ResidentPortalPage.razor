@@ -42,8 +42,12 @@
     </section>
 
     <div class="tabs" role="tablist" aria-label="Cổng cư dân">
-        <button type="button" class="tab-button is-active" role="tab" id="rpTabHouseholdBtn"
-                aria-selected="true" aria-controls="rpTabHousehold" data-rp-tab="rpTabHousehold">
+        <button type="button" class="tab-button is-active" role="tab" id="rpTabHomeBtn"
+                aria-selected="true" aria-controls="rpTabHome" data-rp-tab="rpTabHome">
+            Tổng quan
+        </button>
+        <button type="button" class="tab-button" role="tab" id="rpTabHouseholdBtn"
+                aria-selected="false" aria-controls="rpTabHousehold" data-rp-tab="rpTabHousehold">
             Hộ của tôi
         </button>
         <button type="button" class="tab-button" role="tab" id="rpTabClaimsBtn"
@@ -67,7 +71,86 @@
         }
     </div>
 
-    <div id="rpTabHousehold" class="tab-panel is-active" role="tabpanel" aria-labelledby="rpTabHouseholdBtn">
+    @* Trang chủ cư dân: lời chào, căn hộ đang ở/sở hữu, công nợ, kỳ phí hiện tại, phản ánh,
+       thao tác nhanh và lịch sử thanh toán gần đây. Dữ liệu lấy từ các API của chính tài khoản. *@
+    <div id="rpTabHome" class="tab-panel is-active" role="tabpanel" aria-labelledby="rpTabHomeBtn">
+        <section class="card-box rp-home-greeting" aria-labelledby="rpHomeGreeting">
+            <span class="ap-eyebrow">XIN CHÀO</span>
+            <h2 id="rpHomeGreeting" class="card-title">Đang tải...</h2>
+            <p id="rpHomeSubtitle" class="muted small"></p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomeApartmentsTitle">
+            <div class="ap-section-heading">
+                <h2 id="rpHomeApartmentsTitle" class="card-title">Căn hộ của tôi</h2>
+                <span id="rpHomeApartmentCount" class="badge badge-muted"></span>
+            </div>
+            <div id="rpHomeApartmentList" class="rp-home-list"></div>
+            <p id="rpHomeApartmentEmpty" class="muted" hidden>Tài khoản chưa gắn với căn hộ nào.</p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomeDebtTitle">
+            <div class="ap-section-heading">
+                <div>
+                    <h2 id="rpHomeDebtTitle" class="card-title">Công nợ và kỳ phí hiện tại</h2>
+                    <p class="muted small">Tổng còn thiếu của các kỳ chưa đóng đủ, kỳ mới nhất bên dưới.</p>
+                </div>
+                <span id="rpHomeDebtBadge" class="badge badge-muted">Đang tải...</span>
+            </div>
+            <div id="rpHomeDebtSummary" class="rp-home-stats"></div>
+            <div id="rpHomeCurrentPeriod"></div>
+            <p class="rp-home-actions">
+                <button type="button" class="btn-secondary" data-rp-goto="rpTabDues">Xem chi tiết khoản cần đóng</button>
+            </p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomeComplaintsTitle">
+            <div class="ap-section-heading">
+                <h2 id="rpHomeComplaintsTitle" class="card-title">Phản ánh của tôi</h2>
+                <a class="btn-link" href="/cu-dan/tuong-tac">Gửi phản ánh mới</a>
+            </div>
+            <div id="rpHomeComplaints" class="rp-home-list"></div>
+            <p id="rpHomeComplaintsEmpty" class="muted" hidden>Bạn chưa gửi phản ánh nào.</p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomePaymentsTitle">
+            <div class="ap-section-heading">
+                <h2 id="rpHomePaymentsTitle" class="card-title">Lịch sử thanh toán gần đây</h2>
+                <button type="button" class="btn-link" data-rp-goto="rpTabPayments">Xem tất cả</button>
+            </div>
+            <div class="fee-table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Kỳ</th>
+                            <th>Số tiền</th>
+                            <th>Ngày nộp</th>
+                            <th>Phương thức</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rpHomePaymentRows"></tbody>
+                </table>
+            </div>
+            <p id="rpHomePaymentEmpty" class="muted" hidden>Chưa có lần nộp nào được ghi nhận.</p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomeActionsTitle">
+            <h2 id="rpHomeActionsTitle" class="card-title">Thao tác nhanh</h2>
+            <div class="rp-home-actions">
+                <button type="button" class="btn-secondary" data-rp-goto="rpTabDues">Đóng phí / xem công nợ</button>
+                <button type="button" class="btn-secondary" data-rp-goto="rpTabPayments">Lịch sử thanh toán</button>
+                <button type="button" class="btn-secondary" data-rp-goto="rpTabHousehold">Hộ của tôi</button>
+                <button type="button" class="btn-secondary" data-rp-goto="rpTabClaims">Yêu cầu liên kết</button>
+                @if (Features.Value.ServicesV2)
+                {
+                    <button type="button" class="btn-secondary" data-rp-goto="rpTabServices">Dịch vụ của hộ</button>
+                }
+                <a class="btn-secondary" href="/cu-dan/tuong-tac">Tương tác cư dân</a>
+            </div>
+        </section>
+    </div>
+
+    <div id="rpTabHousehold" class="tab-panel" role="tabpanel" aria-labelledby="rpTabHouseholdBtn">
         <div id="rpHouseholdEmpty" class="empty-state" hidden>
             <p>Tài khoản chưa được liên kết với hộ gia đình nào.</p>
             <button type="button" class="btn-approve" data-rp-goto="rpTabClaims">Gửi yêu cầu liên kết</button>
@@ -275,6 +358,12 @@
         @foreach (var (status, label) in PaymentLabels.Statuses)
         {
             <option value="@status">@label</option>
+        }
+    </datalist>
+    <datalist id="rpOwnershipRoleLabels">
+        @foreach (var (role, label) in ApartmentOwnershipRoleLabels.All)
+        {
+            <option value="@role">@label</option>
         }
     </datalist>
     <datalist id="rpIntentStatusLabels">

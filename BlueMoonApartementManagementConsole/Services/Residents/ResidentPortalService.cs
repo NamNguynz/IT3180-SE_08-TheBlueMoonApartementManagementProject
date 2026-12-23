@@ -40,6 +40,39 @@ public sealed class ResidentPortalService(
             members);
     }
 
+    /// <summary>
+    /// Trang chủ cư dân: căn hộ đang ở (theo hộ khẩu) gộp với các căn có quyền sở hữu/thuê còn hiệu lực.
+    /// Quyền sở hữu không sinh khoản thu; chỉ để hiển thị và đối chiếu.
+    /// </summary>
+    public async Task<ResidentHomeResponse?> GetMyHomeAsync(int userId, CancellationToken ct = default)
+    {
+        var resident = await repo.GetResidentByUserIdAsync(userId, ct);
+        if (resident is null)
+            return null;
+
+        var apartments = new Dictionary<int, ResidentHomeApartmentResponse>();
+        if (resident.Household?.Apartment is { } living)
+        {
+            apartments[living.Id] = new(living.Id, living.Code, living.Building?.Name ?? string.Empty,
+                living.Floor, living.Area, living.Status, IsResiding: true, OwnershipRole: null);
+        }
+
+        foreach (var ownership in await repo.GetActiveOwnershipsByResidentAsync(resident.Id, ct))
+        {
+            var apartment = ownership.Apartment;
+            apartments[apartment.Id] = apartments.TryGetValue(apartment.Id, out var existing)
+                ? existing with { OwnershipRole = ownership.Role }
+                : new(apartment.Id, apartment.Code, apartment.Building?.Name ?? string.Empty,
+                    apartment.Floor, apartment.Area, apartment.Status, IsResiding: false, ownership.Role);
+        }
+
+        return new ResidentHomeResponse(resident.FullName,
+            apartments.Values
+                .OrderByDescending(a => a.IsResiding)
+                .ThenBy(a => a.Code)
+                .ToList());
+    }
+
     public async Task<ProfileOperationResult<ResidentClaimResponse>> SubmitLinkClaimAsync(
         int userId, string actorName, SubmitResidentClaimRequest request, CancellationToken ct = default)
     {

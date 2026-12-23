@@ -284,7 +284,7 @@ export async function loadPage(scriptName, {
     };
 
     const context = vm.createContext({
-        document, window, location, fetch, URLSearchParams, FormData, setTimeout, console, Option, MutationObserver
+        document, window, location, fetch, URLSearchParams, FormData, setTimeout, clearTimeout, console, Option, MutationObserver
     });
     const source = readFileSync(path.join(JS_DIR, scriptName), 'utf8');
     vm.runInContext(source, context, { filename: scriptName });

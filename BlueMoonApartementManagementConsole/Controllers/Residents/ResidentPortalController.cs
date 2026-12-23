@@ -25,6 +25,16 @@ public sealed class ResidentPortalController(IResidentPortalService portal, IRes
             : Ok(household);
     }
 
+    /// <summary>Trang chủ cư dân: lời chào, căn hộ đang ở và các căn hộ sở hữu/thuê của chính tài khoản.</summary>
+    [HttpGet("trang-chu")]
+    public async Task<IActionResult> GetMyHome(CancellationToken ct)
+    {
+        var home = await portal.GetMyHomeAsync(UserId, ct);
+        return home is null
+            ? NotFound(new ApiError("NOT_FOUND", "Tài khoản chưa được liên kết với nhân khẩu nào."))
+            : Ok(home);
+    }
+
     [HttpPost("yeu-cau-lien-ket")]
     public async Task<IActionResult> SubmitClaim(
         [FromBody] SubmitResidentClaimRequest request, CancellationToken ct) =>
