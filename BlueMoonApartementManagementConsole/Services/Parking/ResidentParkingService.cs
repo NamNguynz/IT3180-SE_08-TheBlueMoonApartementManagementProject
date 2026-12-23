@@ -9,6 +9,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 public sealed class ResidentParkingService(
     IParkingRepository repo,
     IAuditService audit,
+    INotificationPublisher notifications,
     IOptions<ParkingOptions> options,
     TimeProvider clock) : IResidentParkingService
 {
@@ -88,6 +89,10 @@ public sealed class ResidentParkingService(
 
         await audit.LogAsync(AuditAction.CreateVehicle, actorName, userId, vehicle.Id.ToString(),
             $"Cư dân tự đăng ký xe {type.Name} cho hộ {resident.Household.HouseholdNumber}, chỗ {slot.Code}", ct);
+        await notifications.NotifyManagementBoardAsync(
+            "Bãi xe: cư dân đăng ký gửi xe",
+            $"{actorName} đã đăng ký xe {type.Name} cho hộ {resident.Household.HouseholdNumber}, chỗ {slot.Code}.",
+            userId, ct);
 
         return new(ParkingStatus.Success, Map(vehicle, type.Name, slot.Code));
     }
@@ -114,6 +119,11 @@ public sealed class ResidentParkingService(
 
         await audit.LogAsync(AuditAction.StopVehicle, actorName, userId, vehicle.Id.ToString(),
             $"Cư dân tự hủy gửi xe {vehicle.VehicleType.Name} của hộ {vehicle.Household.HouseholdNumber}", ct);
+        await notifications.NotifyManagementBoardAsync(
+            "Bãi xe: cư dân hủy gửi xe",
+            $"{actorName} đã hủy gửi xe {vehicle.VehicleType.Name} của hộ {vehicle.Household.HouseholdNumber}" +
+            (slotCode is null ? "." : $", trả chỗ {slotCode}."),
+            userId, ct);
 
         return new(ParkingStatus.Success, Map(vehicle, vehicle.VehicleType.Name, slotCode));
     }

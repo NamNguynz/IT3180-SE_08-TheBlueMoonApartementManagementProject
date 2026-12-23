@@ -14,6 +14,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 public sealed class FeeItemService(
     IFeeItemRepository repo,
     IAuditService audit,
+    INotificationPublisher notifications,
     TimeProvider clock,
     IParkingRepository parking,
     IUtilityRepository utilities,
@@ -194,6 +195,11 @@ public sealed class FeeItemService(
                     : entity.RateMode == RateMode.TheoLoai
                         ? " (đơn giá theo loại căn hộ)"
                         : vehicleType is null ? "" : $" (gửi xe: {vehicleType.Name})"), ct);
+
+        await notifications.NotifyManagementBoardAsync(
+            "Khoản thu mới",
+            $"{actorName} đã tạo khoản thu {entity.Code} - {entity.Name}.",
+            actorId, ct);
 
         return new(FeeItemStatus.Success,
             Map(entity) with { VehicleTypeName = vehicleType?.Name, ServiceProviderName = provider?.Name });
