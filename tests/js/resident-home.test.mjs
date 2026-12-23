@@ -39,7 +39,7 @@ const complaints = [
 function buildPage() {
     const roleOption = (value, text) => new FakeElement('option', { value, textContent: text });
     const parts = {
-        root: named('div', 'rpTabHousehold'),
+        root: named('div', 'rpTabHousehold', { className: 'resident-portal' }),
         claimForm: fakeForm('rpClaimForm', { mode: new FakeElement('select', { name: 'mode', value: 'link' }) }),
         homeGreeting: named('h2', 'rpHomeGreeting'),
         homeSubtitle: named('p', 'rpHomeSubtitle'),

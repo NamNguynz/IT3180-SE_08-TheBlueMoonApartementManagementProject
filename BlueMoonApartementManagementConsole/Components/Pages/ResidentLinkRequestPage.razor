@@ -1,0 +1,87 @@
+@page "/cu-dan/yeu-cau-lien-ket"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using BlueMoonApartementManagementConsole.Models
+
+<PageTitle>Yêu cầu liên kết - Bluemoon</PageTitle>
+
+<section class="page resident-portal">
+    <div class="page-head">
+        <h1>Yêu cầu liên kết</h1>
+        <p class="muted">Gửi yêu cầu liên kết tài khoản với hồ sơ nhân khẩu và theo dõi trạng thái.</p>
+    </div>
+
+    <div id="rpAlert" class="alert" role="alert" hidden></div>
+
+    <section class="card-box" aria-labelledby="rpClaimFormTitle">
+        <h2 id="rpClaimFormTitle" class="card-title">Gửi yêu cầu liên kết</h2>
+        <p class="muted small">
+            Nhập đúng số hộ khẩu, họ tên và ngày sinh của bạn như trong hồ sơ đã có.
+            Ban quản trị sẽ kiểm tra và xác nhận trước khi tài khoản được liên kết.
+        </p>
+        <form id="rpClaimForm" class="filter-bar">
+            <label>Loại yêu cầu
+                <select name="mode" id="rpClaimMode">
+                    <option value="link">Liên kết hồ sơ có sẵn</option>
+                    <option value="new">Khai báo nhân khẩu mới</option>
+                </select>
+            </label>
+            <label>Số hộ khẩu
+                <input name="householdNumber" required maxlength="30" placeholder="Ví dụ: HK-0001" />
+            </label>
+            <label>Họ tên
+                <input name="fullName" required maxlength="100" />
+            </label>
+            <label>Ngày sinh
+                <input name="dateOfBirth" type="date" required />
+            </label>
+            <label data-rp-new-field hidden>Giới tính
+                <select name="gender">
+                    <option value="Nam">Nam</option>
+                    <option value="Nữ">Nữ</option>
+                    <option value="Khác">Khác</option>
+                </select>
+            </label>
+            <label data-rp-new-field hidden>Quan hệ với chủ hộ
+                <select name="relationship">
+                    @foreach (var (relationship, label) in ResidentRelationshipLabels.All)
+                    {
+                        <option value="@relationship">@label</option>
+                    }
+                </select>
+            </label>
+            <label>Ghi chú (không bắt buộc)
+                <input name="note" maxlength="500" />
+            </label>
+            <div class="filter-actions">
+                <button type="submit" class="btn-approve">Gửi yêu cầu</button>
+            </div>
+        </form>
+        <p class="muted small">
+            Khai báo mới chỉ tạo hồ sơ ở trạng thái chờ duyệt; Ban quản trị xác nhận thì hồ sơ mới vào dữ liệu chính thức.
+        </p>
+    </section>
+
+    <section class="card-box" aria-labelledby="rpClaimListTitle">
+        <h2 id="rpClaimListTitle" class="card-title">Yêu cầu đã gửi</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Số hộ khẩu</th>
+                        <th>Họ tên khai</th>
+                        <th>Trạng thái</th>
+                        <th>Ngày gửi</th>
+                        <th>Ghi chú duyệt</th>
+                    </tr>
+                </thead>
+                <tbody id="rpClaimList"></tbody>
+            </table>
+        </div>
+        <p id="rpClaimEmpty" class="muted" hidden>Bạn chưa gửi yêu cầu nào.</p>
+    </section>
+</section>
+
+<ResidentLabels />

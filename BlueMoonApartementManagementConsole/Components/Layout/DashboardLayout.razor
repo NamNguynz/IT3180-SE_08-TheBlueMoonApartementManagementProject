@@ -60,15 +60,52 @@
                     </NavLink>
 
                     <AuthorizeView Roles="CU_DAN">
-                        <NavLink class="nav-link" href="/cu-dan" Match="NavLinkMatch.All">
-                            <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/person.svg'); width: 18px; height: 18px;"></span>
-                            <span>Hộ của tôi</span>
-                        </NavLink>
-                        <NavLink class="nav-link" href="/cu-dan/tuong-tac">
-                            <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/bell.svg'); width: 18px; height: 18px;"></span>
-                            <span>Tương tác cư dân</span>
-                            <span class="nav-badge" data-notif-badge aria-label="Số thông báo chưa đọc" hidden></span>
-                        </NavLink>
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/person.svg')"></span>
+                                <span>Hộ của tôi</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/cu-dan" Match="NavLinkMatch.All">Tổng quan</NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/ho-cua-toi">Thông tin hộ gia đình</NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/yeu-cau-lien-ket">Yêu cầu liên kết</NavLink>
+                            </div>
+                        </details>
+
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/credit-card.svg')"></span>
+                                <span>Khoản nộp</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/cu-dan/khoan-can-dong">Khoản cần đóng</NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/lich-su-thanh-toan">Lịch sử thanh toán</NavLink>
+                                @if (Features.Value.ServicesV2)
+                                {
+                                    <NavLink class="nav-link" href="/cu-dan/dich-vu">Dịch vụ</NavLink>
+                                    <NavLink class="nav-link" href="/cu-dan/gui-xe">Gửi xe</NavLink>
+                                }
+                            </div>
+                        </details>
+
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/bell.svg')"></span>
+                                <span>Tương tác cư dân</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/cu-dan/thong-bao">
+                                    Thông báo vận hành
+                                    <span class="nav-badge" data-notif-badge aria-label="Số thông báo chưa đọc" hidden></span>
+                                </NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/phan-anh">Gửi phản ánh, khiếu nại</NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/bieu-quyet">Biểu quyết</NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/lay-y-kien">Lấy ý kiến</NavLink>
+                            </div>
+                        </details>
                     </AuthorizeView>
 
                     <AuthorizeView Roles="BQT">

@@ -147,7 +147,7 @@ async function openPortal(dues, payments = []) {
     const claimForm = fakeForm('rpClaimForm', { mode: new FakeElement('select', { name: 'mode', value: 'link' }) });
     claimForm.querySelectorAll = () => [];
     await loadPage('resident-portal.js', {
-        elements: [named('div', 'rpTabHousehold'), list, paymentRows, claimForm],
+        elements: [named('div', 'rpTabHousehold', { className: 'resident-portal' }), list, paymentRows, claimForm],
         rootId: 'rpTabHousehold',
         respond: (url) => {
             if (url === '/api/cu-dan/khoan-can-dong') return jsonResponse(200, dues);

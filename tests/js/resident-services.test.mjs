@@ -31,7 +31,7 @@ function buildPage({ withTab = true } = {}) {
     claimForm.querySelectorAll = () => [];
     const parts = {
         claimForm,
-        root: named('div', 'rpTabHousehold'),
+        root: named('div', 'rpTabHousehold', { className: 'resident-portal' }),
         duesPanel: named('div', 'rpTabDues', { className: 'tab-panel is-active' }),
         servicesBtn: new FakeElement('button', { id: 'rpTabServicesBtn', dataset: { rpTab: 'rpTabServices' } }),
         servicesPanel: named('div', 'rpTabServices', { className: 'tab-panel' }),

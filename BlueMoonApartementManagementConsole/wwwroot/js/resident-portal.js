@@ -1,7 +1,8 @@
 // Cổng cư dân: xem hộ của mình, gửi yêu cầu liên kết tài khoản với nhân khẩu.
 (() => {
     const el = (id) => document.getElementById(id);
-    const root = () => el('rpTabHousehold');
+    // Mỗi khối tự chạy theo phần tử của mình: Hộ của tôi, Khoản nộp, Gửi xe... đã tách thành trang riêng.
+    const root = () => document.querySelector('.resident-portal');
 
     const labelsFrom = (id) => Object.fromEntries(
         [...(el(id)?.options ?? [])].map((o) => [o.value, o.textContent.trim()]));
@@ -100,6 +101,7 @@
     };
 
     const loadHousehold = async () => {
+        if (!el('rpHouseholdContent')) return;
         const result = await api('/api/cu-dan/ho-cua-toi');
         if (result.status === 401) return;
         if (result.status === 404) {
@@ -141,6 +143,7 @@
     };
 
     const loadClaims = async () => {
+        if (!el('rpClaimList')) return;
         const result = await api('/api/cu-dan/yeu-cau');
         if (result.status === 401 || !result.ok) return;
 
@@ -266,6 +269,7 @@
     };
 
     const loadDues = async () => {
+        if (!el('rpDuesList')) return;
         const [result, documents] = await Promise.all([api('/api/cu-dan/khoan-can-dong'), residentDocuments()]);
         if (result.status === 401 || !result.ok) return;
         intents.clear();
@@ -464,6 +468,7 @@
     };
 
     const loadPendingIntents = async () => {
+        if (!el('rpDuesList')) return;
         const result = await api('/api/cu-dan/thanh-toan/dang-cho');
         if (!result.ok) return;
         (result.data ?? []).forEach(renderIntent);
@@ -540,6 +545,7 @@
     };
 
     const loadPayments = async () => {
+        if (!el('rpPaymentList')) return;
         const [result, documents] = await Promise.all([api('/api/cu-dan/lich-su-thanh-toan'), residentDocuments()]);
         if (result.status === 401 || !result.ok) return;
 
