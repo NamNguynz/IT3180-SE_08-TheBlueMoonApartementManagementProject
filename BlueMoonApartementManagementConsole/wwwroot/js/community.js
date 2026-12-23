@@ -25,7 +25,8 @@
 
     const noticeAudience = {
         AllResidents: 'Toàn thể cư dân',
-        Household: 'Hộ gia đình'
+        Household: 'Hộ gia đình',
+        ManagementBoard: 'Ban quản trị'
     };
     const complaintStatus = {
         Received: 'Đã tiếp nhận',
@@ -358,7 +359,11 @@
                 cell(notice.title),
                 cell(notice.content, 'community-content-cell'),
                 cell(noticeAudience[notice.audience]),
-                cell(notice.householdNumber || '—'));
+                cell(notice.householdNumber || '—'),
+                cell(notice.isRead ? 'Đã đọc' : 'Chưa đọc'));
+            const action = document.createElement('td');
+            if (!notice.isRead) action.append(button('Đánh dấu đã đọc', 'btn-link', 'read-notice', notice.id));
+            row.append(action);
             return row;
         }));
     };
@@ -550,7 +555,11 @@
         if (action.dataset.communityAction === 'read-notice') {
             const result = await api(`${apiRoot}/thong-bao/${id}/da-doc`, { method: 'POST' });
             if (!result.ok) showMessage(errorMessage(result, 'Không cập nhật được trạng thái đọc'), false);
-            else await loadResidentNotifications();
+            else {
+                if (byId('resident-notification-rows')) await loadResidentNotifications();
+                if (byId('admin-notification-rows')) await loadAdminNotifications();
+                window.refreshNotificationBadge?.();
+            }
         } else if (action.dataset.communityAction === 'review-complaint') {
             const row = action.closest('tr');
             const result = await api(`${apiRoot}/phan-anh/${id}`, {

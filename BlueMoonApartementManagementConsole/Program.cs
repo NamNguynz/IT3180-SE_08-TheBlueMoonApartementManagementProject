@@ -32,6 +32,7 @@ builder.Services.AddSingleton<IPersonalDataEncryptor>(sp =>
 builder.Services.AddScoped<IAppUserRepo, AppUserRepo>();
 builder.Services.AddScoped<ICommunityRepository, CommunityRepository>();
 builder.Services.AddScoped<ICommunityService, CommunityService>();
+builder.Services.AddScoped<INotificationPublisher, NotificationPublisher>();
 builder.Services.AddSingleton<IComplaintAttachmentStore, ComplaintAttachmentStore>();
 builder.Services.AddScoped<IApartmentProfileRepository, ApartmentProfileRepository>();
 builder.Services.AddScoped<IAuditRepository, AuditRepository>();

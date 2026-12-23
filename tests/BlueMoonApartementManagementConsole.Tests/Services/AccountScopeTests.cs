@@ -22,13 +22,14 @@ public class AccountScopeTests
 {
     private readonly FakeAppUserRepo _repo = new();
     private readonly FakeAuditService _audit = new();
+    private readonly FakeNotificationPublisher _notifications = new();
     private readonly AccountManagementService _service;
 
     private readonly AppUserEntity _admin, _bqtA, _bqtB, _ketoanA1, _bqtA1, _ketoanA11, _cudan;
 
     public AccountScopeTests()
     {
-        _service = new AccountManagementService(_repo, new PasswordHasher<AppUserEntity>(), _audit);
+        _service = new AccountManagementService(_repo, new PasswordHasher<AppUserEntity>(), _audit, _notifications);
 
         _admin = _repo.Seed("admin", UserRole.BQT);
         _bqtA = _repo.Seed("bqt_a", UserRole.BQT, grantedById: _admin.Id);
@@ -201,6 +202,20 @@ public class AccountScopeTests
         Assert.Equal(ManageStatus.Success, (await _service.ResetPasswordAsync(_bqtA.Id, user.Id)).Status);
         Assert.Equal(ManageStatus.Success, (await _service.ResetPasswordAsync(_admin.Id, user.Id)).Status);
         Assert.Equal(ManageStatus.Forbidden, (await _service.ResetPasswordAsync(_bqtB.Id, user.Id)).Status);
+    }
+
+    [Fact]
+    [Trait("TestId", "R13")]
+    public async Task GrantRole_NotifiesManagementBoard()
+    {
+        var result = await _service.GrantRoleAsync(_bqtA.Id, _cudan.Id, UserRole.KE_TOAN);
+
+        Assert.Equal(ManageStatus.Success, result.Status);
+        var notice = Assert.Single(_notifications.Published);
+        Assert.Equal(NotificationAudience.ManagementBoard, notice.Audience);
+        Assert.Null(notice.HouseholdId);
+        Assert.Contains("cudan_01", notice.Content);
+        Assert.Equal(_bqtA.Id, notice.ActorId);
     }
 
     // ===== R14: Cờ CanManage trong danh sách tài khoản =====

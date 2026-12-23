@@ -20,10 +20,11 @@ public class ResidentParkingServiceTests
 
     private readonly FakeParkingRepository _repo = new();
     private readonly FakeAuditService _audit = new();
+    private readonly FakeNotificationPublisher _notifications = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 23, 8, 0, 0, TimeSpan.Zero));
 
     private ResidentParkingService Service(ParkingOptions? options = null) =>
-        new(_repo, _audit, Options.Create(options ?? new ParkingOptions()), _clock);
+        new(_repo, _audit, _notifications, Options.Create(options ?? new ParkingOptions()), _clock);
 
     private ResidentEntity NewResident(int householdId = 1, int userId = UserId)
     {
@@ -83,6 +84,9 @@ public class ResidentParkingServiceTests
         var log = Assert.Single(_audit.Entries);
         Assert.Equal(AuditAction.CreateVehicle, log.Action);
         Assert.Equal(UserId, log.UserId);
+        var notice = Assert.Single(_notifications.Published);
+        Assert.Equal(NotificationAudience.ManagementBoard, notice.Audience);
+        Assert.Contains(slot.Code, notice.Content);
     }
 
     [Fact]

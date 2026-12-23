@@ -170,7 +170,7 @@ public class FeeDocumentApiTests(BlueMoonAppFactory factory) : IClassFixture<Blu
         // Bấm gửi lần nữa: không hộ nào nhận thêm, không ghi thêm nhật ký
         var again = await ReadAsync<SendFeeNoticesResponse>(await SendNoticesAsync(accountant, periodId), HttpStatusCode.OK);
         Assert.Equal((0, households.Count), (again.Sent, again.AlreadySent));
-        Assert.Equal(1, await CountAsync(db => db.Notifications.CountAsync(n => n.HouseholdId == householdA)));
+        Assert.Equal(1, await CountAsync(db => db.FeeNotices.CountAsync(n => n.HouseholdId == householdA)));
         Assert.Equal(1, await CountAsync(db => db.AuditLogs.CountAsync(l =>
             l.Action == AuditAction.SendFeeNotices && l.Target == periodId.ToString())));
 

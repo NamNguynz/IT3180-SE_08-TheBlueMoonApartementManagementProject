@@ -17,6 +17,7 @@ public class ResidentPortalServiceTests
 {
     private readonly FakeResidentPortalRepository _repo = new();
     private readonly FakeAuditService _audit = new();
+    private readonly FakeNotificationPublisher _notifications = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero));
     private readonly FakeResidentPeriodAccessRepository _periodAccess;
     private readonly ResidentPortalService _service;
@@ -27,7 +28,7 @@ public class ResidentPortalServiceTests
     public ResidentPortalServiceTests()
     {
         _periodAccess = new FakeResidentPeriodAccessRepository(_repo.Residents);
-        _service = new ResidentPortalService(_repo, new ResidentPeriodAccessService(_periodAccess), _audit, _clock);
+        _service = new ResidentPortalService(_repo, new ResidentPeriodAccessService(_periodAccess), _audit, _notifications, _clock);
 
         var building = new BuildingEntity { Id = 1, Name = "Tòa A" };
         var apartment = new ApartmentEntity { Id = 1, Code = "A-101", Building = building };
@@ -184,6 +185,13 @@ public class ResidentPortalServiceTests
         Assert.Equal(_clock.GetUtcNow(), claim.CreatedAt);
         Assert.Equal(TimeSpan.Zero, claim.ProposedDateOfBirth.Offset);
         Assert.Contains(_audit.Entries, e => e.Action == AuditAction.SubmitResidentClaim);
+
+        // Hàng đợi BQT nhận thông báo xác thực, không phải hộ nào khác.
+        var notice = Assert.Single(_notifications.Published);
+        Assert.Equal(NotificationAudience.ManagementBoard, notice.Audience);
+        Assert.Null(notice.HouseholdId);
+        Assert.Contains("HK-0001", notice.Content);
+        Assert.Equal(5, notice.ActorId);
     }
 
     [Theory]
@@ -279,6 +287,11 @@ public class ResidentPortalServiceTests
         Assert.Equal("Khớp giấy tờ", claim.ReviewNote);
         Assert.Equal(1, claim.ReviewedById);
         Assert.Contains(_audit.Entries, e => e.Action == AuditAction.ApproveResidentClaim);
+
+        var notice = Assert.Single(_notifications.Published);
+        Assert.Equal(NotificationAudience.Household, notice.Audience);
+        Assert.Equal(_household.Id, notice.HouseholdId);
+        Assert.Equal(1, notice.ActorId);
     }
 
     [Fact]

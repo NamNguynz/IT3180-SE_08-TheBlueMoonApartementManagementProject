@@ -23,8 +23,8 @@ public class AuditCoverageTests
 
     public AuditCoverageTests()
     {
-        _auth = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance);
-        _accounts = new AccountManagementService(_repo, _hasher, _audit);
+        _auth = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance, new FakeNotificationPublisher());
+        _accounts = new AccountManagementService(_repo, _hasher, _audit, new FakeNotificationPublisher());
         _admin = _repo.Seed("admin", UserRole.BQT);
     }
 

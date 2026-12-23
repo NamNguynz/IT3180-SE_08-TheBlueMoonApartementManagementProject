@@ -14,6 +14,7 @@ public interface ICommunityRepository
     Task<NotificationEntity?> GetNotificationAsync(int notificationId, CancellationToken ct = default);
     Task<bool> AddNotificationReadAsync(NotificationReadEntity read, CancellationToken ct = default);
     Task AddNotificationAsync(NotificationEntity notification, CancellationToken ct = default);
+    Task AddNotificationsAsync(IReadOnlyCollection<NotificationEntity> notifications, CancellationToken ct = default);
     Task<List<ComplaintEntity>> GetComplaintsAsync(
         int? householdId, bool includeAll, int? createdById, CancellationToken ct = default);
     Task<ComplaintEntity?> GetComplaintAsync(int complaintId, CancellationToken ct = default);

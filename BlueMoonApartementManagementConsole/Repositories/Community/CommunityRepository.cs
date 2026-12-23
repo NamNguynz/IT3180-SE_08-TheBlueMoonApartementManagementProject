@@ -81,6 +81,13 @@ public sealed class CommunityRepository(AppDbContext db) : ICommunityRepository
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task AddNotificationsAsync(
+        IReadOnlyCollection<NotificationEntity> notifications, CancellationToken ct = default)
+    {
+        db.Notifications.AddRange(notifications);
+        await db.SaveChangesAsync(ct);
+    }
+
     public Task<List<ComplaintEntity>> GetComplaintsAsync(
         int? householdId, bool includeAll, int? createdById, CancellationToken ct = default) =>
         db.Complaints.AsNoTracking()

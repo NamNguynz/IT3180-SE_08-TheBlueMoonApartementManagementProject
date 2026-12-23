@@ -10,6 +10,7 @@ public sealed class ResidentPortalService(
     IResidentPortalRepository repo,
     IResidentPeriodAccessService periodAccess,
     IAuditService audit,
+    INotificationPublisher notifications,
     TimeProvider clock) : IResidentPortalService
 {
     public async Task<ResidentHouseholdResponse?> GetMyHouseholdAsync(int userId, CancellationToken ct = default)
@@ -124,6 +125,10 @@ public sealed class ResidentPortalService(
 
         await audit.LogAsync(AuditAction.SubmitResidentClaim, actorName, userId, claim.Id.ToString(),
             $"Gửi yêu cầu liên kết tài khoản với hộ {householdNumber}", ct);
+        await notifications.NotifyManagementBoardAsync(
+            "Yêu cầu xác thực hồ sơ cư dân",
+            $"Tài khoản {actorName} gửi yêu cầu liên kết với hộ {householdNumber}. Vào mục Duyệt liên kết cư dân để xử lý.",
+            userId, ct);
 
         var saved = await repo.GetClaimByIdAsync(claim.Id, ct);
         return new(ProfileStatus.Success, Map(saved ?? claim));
@@ -185,6 +190,10 @@ public sealed class ResidentPortalService(
 
         await audit.LogAsync(AuditAction.SubmitResidentClaim, actorName, userId, claim.Id.ToString(),
             $"Gửi yêu cầu khai báo nhân khẩu mới tại hộ {householdNumber}", ct);
+        await notifications.NotifyManagementBoardAsync(
+            "Yêu cầu xác thực hồ sơ cư dân",
+            $"Tài khoản {actorName} gửi yêu cầu khai báo nhân khẩu mới tại hộ {householdNumber}. Vào mục Duyệt liên kết cư dân để xử lý.",
+            userId, ct);
 
         var saved = await repo.GetClaimByIdAsync(claim.Id, ct);
         return new(ProfileStatus.Success, Map(saved ?? claim));
@@ -331,6 +340,17 @@ public sealed class ResidentPortalService(
             ? $"Duyệt tạo hồ sơ nhân khẩu cho tài khoản {claim.User.Username} tại hộ {claim.Household?.HouseholdNumber}"
             : $"Duyệt liên kết tài khoản {claim.User.Username} với nhân khẩu #{claim.ResidentId}";
         await audit.LogAsync(AuditAction.ApproveResidentClaim, actorName, actorId, claim.Id.ToString(), detail, ct);
+
+        // Hộ biết khi có tài khoản được xác nhận gắn với hộ mình
+        var householdId = claim.HouseholdId ?? claim.Resident?.HouseholdId;
+        if (householdId is { } targetHouseholdId)
+        {
+            await notifications.NotifyHouseholdAsync(
+                targetHouseholdId,
+                "Yêu cầu hồ sơ cư dân đã được duyệt",
+                $"Tài khoản {claim.User.Username} đã được Ban quản trị xác nhận gắn với hộ của bạn.",
+                actorId, ct);
+        }
 
         return new(ProfileStatus.Success, Map(claim));
     }
