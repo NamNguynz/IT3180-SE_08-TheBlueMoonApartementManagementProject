@@ -12,6 +12,7 @@ public class AccountManagementService(
     IAppUserRepo users,
     IPasswordHasher<AppUserEntity> hasher,
     IAuditService audit,
+    INotificationPublisher notifications,
     IOptions<LoginLockoutOptions>? lockoutOptions = null,
     IResidentPortalRepository? residents = null) : IAccountManagementService
 {
@@ -88,6 +89,12 @@ public class AccountManagementService(
 
         await audit.LogAsync(AuditAction.GrantRole, byId[actorId].Username, actorId,
             target.Id.ToString(), $"Cấp vai trò {role} cho {target.Username}", ct);
+
+        // Hàng đợi BQT: thay đổi quyền của tài khoản phải hiện cho cả Ban quản trị.
+        await notifications.NotifyManagementBoardAsync(
+            "Cấp quyền tài khoản",
+            $"{byId[actorId].Username} đã cấp vai trò {role} cho {target.Username}.",
+            actorId, ct);
 
         return new(ManageStatus.Success);
     }

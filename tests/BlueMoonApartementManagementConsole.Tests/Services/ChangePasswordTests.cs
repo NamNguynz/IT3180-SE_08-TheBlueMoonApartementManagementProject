@@ -26,8 +26,8 @@ public class ChangePasswordTests
 
     public ChangePasswordTests()
     {
-        _accounts = new AccountManagementService(_repo, _hasher, _audit);
-        _auth = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance);
+        _accounts = new AccountManagementService(_repo, _hasher, _audit, new FakeNotificationPublisher());
+        _auth = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance, new FakeNotificationPublisher());
     }
 
     private AppUserEntity SeedResident() =>
@@ -243,7 +243,7 @@ public class ChangePasswordTests
     public async Task Lockout_UsesConfiguredAttemptsAndMinutes()
     {
         // Dev chỉnh được bằng cấu hình "Lockout" (vd Lockout__Minutes=1) để test bằng tay không phải chờ 15 phút
-        var accounts = new AccountManagementService(_repo, _hasher, _audit,
+        var accounts = new AccountManagementService(_repo, _hasher, _audit, new FakeNotificationPublisher(),
             Options.Create(new LoginLockoutOptions { MaxFailedAttempts = 2, Minutes = 1 }));
         var user = SeedResident();
 

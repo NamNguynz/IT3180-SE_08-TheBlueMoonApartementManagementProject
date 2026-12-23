@@ -16,6 +16,7 @@ namespace BlueMoonApartementManagementConsole.Services
         IPasswordHasher<AppUserEntity> hasher,
         IAuditService audit,
         ILogger<AuthService> log,
+        INotificationPublisher notifications,
         IOptions<LoginLockoutOptions>? lockoutOptions = null) : IAuthService
     {
         // Số lần sai và thời gian khóa dùng chung với đổi mật khẩu (LoginLockoutOptions)
@@ -124,6 +125,12 @@ namespace BlueMoonApartementManagementConsole.Services
             }
 
             await audit.LogAsync(AuditAction.Register, user.Username, user.Id, target: user.Id.ToString(), detail: $"Vai trò {user.Role}, trạng thái {user.Status}");
+
+            // Hàng đợi BQT: tài khoản mới để BQT kiểm tra cây quyền và hồ sơ liên kết.
+            await notifications.NotifyManagementBoardAsync(
+                "Tài khoản mới đăng ký",
+                $"Tài khoản {user.Username} ({user.FullName}) vừa đăng ký. Vào mục Tài khoản và phân quyền để kiểm tra.",
+                user.Id, ct);
 
             return new(RegisterStatus.Success, user);
         }

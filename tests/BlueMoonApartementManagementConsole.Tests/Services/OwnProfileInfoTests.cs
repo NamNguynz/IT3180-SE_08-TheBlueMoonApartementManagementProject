@@ -13,7 +13,7 @@ public class OwnProfileInfoTests
 
     public OwnProfileInfoTests()
     {
-        _service = new AccountManagementService(_repo, new PasswordHasher<AppUserEntity>(), new FakeAuditService());
+        _service = new AccountManagementService(_repo, new PasswordHasher<AppUserEntity>(), new FakeAuditService(), new FakeNotificationPublisher());
     }
 
     [Fact]

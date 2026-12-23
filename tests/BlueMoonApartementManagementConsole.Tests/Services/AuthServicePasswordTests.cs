@@ -20,7 +20,7 @@ public class AuthServicePasswordTests
     private readonly PasswordHasher<AppUserEntity> _hasher = new();
 
     private AuthService CreateService(IPasswordHasher<AppUserEntity>? hasher = null) =>
-        new(_repo, hasher ?? _hasher, _audit, NullLogger<AuthService>.Instance);
+        new(_repo, hasher ?? _hasher, _audit, NullLogger<AuthService>.Instance, new FakeNotificationPublisher());
 
     private async Task<AppUserEntity> RegisterResidentAsync(string username = "cudan01", string password = Password)
     {

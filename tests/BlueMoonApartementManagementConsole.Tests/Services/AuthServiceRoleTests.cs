@@ -15,12 +15,13 @@ public class AuthServiceRoleTests
 {
     private readonly FakeAppUserRepo _repo = new();
     private readonly FakeAuditService _audit = new();
+    private readonly FakeNotificationPublisher _notifications = new();
     private readonly PasswordHasher<AppUserEntity> _hasher = new();
     private readonly AuthService _service;
 
     public AuthServiceRoleTests()
     {
-        _service = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance);
+        _service = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance, _notifications);
     }
 
     private Task<RegisterResult> RegisterAsync(string username, UserRole role) =>
@@ -38,6 +39,27 @@ public class AuthServiceRoleTests
         Assert.Equal(UserRole.CU_DAN, result.User!.Role);
         Assert.True(result.User.HasRole(UserRole.CU_DAN));
         Assert.Equal(UserStatus.Approved, result.User.Status);
+    }
+
+    [Fact]
+    [Trait("TestId", "R1")]
+    public async Task Register_Success_NotifiesManagementBoard()
+    {
+        await RegisterAsync("nguoidung01", UserRole.CU_DAN);
+
+        var notice = Assert.Single(_notifications.Published);
+        Assert.Equal(NotificationAudience.ManagementBoard, notice.Audience);
+        Assert.Null(notice.HouseholdId);
+        Assert.Contains("nguoidung01", notice.Content);
+    }
+
+    [Fact]
+    [Trait("TestId", "R2")]
+    public async Task Register_Rejected_DoesNotNotify()
+    {
+        await RegisterAsync("nguoidung01", UserRole.BQT);
+
+        Assert.Empty(_notifications.Published);
     }
 
     // ===== R2: Vai trò không hợp lệ =====

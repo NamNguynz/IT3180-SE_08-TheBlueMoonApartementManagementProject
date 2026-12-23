@@ -16,7 +16,7 @@ public class SwitchRoleTests
 
     public SwitchRoleTests()
     {
-        _service = new AccountManagementService(_repo, new PasswordHasher<AppUserEntity>(), _audit);
+        _service = new AccountManagementService(_repo, new PasswordHasher<AppUserEntity>(), _audit, new FakeNotificationPublisher());
         _multiRole = _repo.Seed("multi_role", UserRole.BQT);
         _multiRole.AddRole(UserRole.CU_DAN);
     }

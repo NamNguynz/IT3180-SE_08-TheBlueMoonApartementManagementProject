@@ -5,7 +5,9 @@ namespace BlueMoonApartementManagementConsole.Models.Entities;
 public enum NotificationAudience
 {
     AllResidents,
-    Household
+    Household,
+    // Việc cần Ban quản trị xử lý (duyệt hồ sơ, cấp quyền...): chỉ BQT thấy
+    ManagementBoard
 }
 
 public enum ComplaintStatus

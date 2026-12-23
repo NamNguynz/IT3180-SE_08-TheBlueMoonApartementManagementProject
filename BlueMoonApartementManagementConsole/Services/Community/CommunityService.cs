@@ -72,14 +72,16 @@ public sealed class CommunityService(
     }
 
     public async Task<CommunityResult<bool>> MarkNotificationReadAsync(
-        int userId, int notificationId, CancellationToken ct = default)
+        int userId, bool isBqt, int notificationId, CancellationToken ct = default)
     {
         var notice = await repo.GetNotificationAsync(notificationId, ct);
         if (notice is null)
             return CommunityResult<bool>.NotFound("Không tìm thấy thông báo.");
 
-        var resident = await repo.GetResidentForUserAsync(userId, ct);
-        var visible = notice.Audience == NotificationAudience.AllResidents
+        var resident = isBqt ? null : await repo.GetResidentForUserAsync(userId, ct);
+        // BQT thấy mọi thông báo trong danh sách quản trị nên cũng đánh dấu đọc được mọi thông báo.
+        var visible = isBqt
+            || notice.Audience == NotificationAudience.AllResidents
             || (resident is { ResidenceStatus: not ResidenceStatus.DaChuyenDi }
                 && resident.HouseholdId == notice.HouseholdId);
         if (!visible)

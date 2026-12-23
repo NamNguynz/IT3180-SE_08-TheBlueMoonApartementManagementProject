@@ -82,6 +82,35 @@ public sealed class CommunityServiceTests
     }
 
     [Fact]
+    public async Task BoardNotice_IsCountedAndReadableOnlyByBqt()
+    {
+        var now = new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
+        var repository = new CommunityRepositoryFake();
+        repository.Residents[11] = Resident(11, 1, ResidentRelationship.ChuHo);
+        repository.Notifications.Add(new NotificationEntity
+        {
+            Id = 1,
+            Title = "Việc cần BQT xử lý",
+            Content = "Nội dung",
+            Audience = NotificationAudience.ManagementBoard,
+            PublishedAt = now,
+            CreatedById = 1
+        });
+        var service = CreateService(repository, now);
+
+        var residentCount = await service.GetUnreadNotificationCountAsync(11, isBqt: false);
+        var boardCount = await service.GetUnreadNotificationCountAsync(11, isBqt: true);
+        var residentRead = await service.MarkNotificationReadAsync(11, isBqt: false, notificationId: 1);
+        var boardRead = await service.MarkNotificationReadAsync(11, isBqt: true, notificationId: 1);
+
+        Assert.Equal(0, residentCount);
+        Assert.Equal(1, boardCount);
+        Assert.Equal(CommunityResultStatus.NotFound, residentRead.Status);
+        Assert.Equal(CommunityResultStatus.Success, boardRead.Status);
+        Assert.Single(repository.Reads);
+    }
+
+    [Fact]
     public void ComplaintAttachments_RejectUnsupportedFormatsAndOversizedFiles()
     {
         using var content = new MemoryStream([1]);
@@ -141,6 +170,8 @@ public sealed class CommunityServiceTests
     {
         public Dictionary<int, ResidentEntity> Residents { get; } = [];
         public List<VoteCampaignEntity> Campaigns { get; } = [];
+        public List<NotificationEntity> Notifications { get; } = [];
+        public List<NotificationReadEntity> Reads { get; } = [];
 
         public Task<ResidentEntity?> GetResidentForUserAsync(int userId, CancellationToken ct = default) =>
             Task.FromResult(Residents.TryGetValue(userId, out var resident) ? resident : null);
@@ -153,24 +184,37 @@ public sealed class CommunityServiceTests
 
         public Task<List<NotificationEntity>> GetNotificationsAsync(
             int? householdId, bool includeAll, CancellationToken ct = default) =>
-            Task.FromResult(new List<NotificationEntity>());
+            Task.FromResult(Notifications.Where(n => includeAll
+                || n.Audience == NotificationAudience.AllResidents
+                || (householdId != null && n.HouseholdId == householdId)).ToList());
 
         public Task<int> CountUnreadNotificationsAsync(
             int? householdId, bool includeAll, int userId, CancellationToken ct = default) =>
-            Task.FromResult(0);
+            Task.FromResult(Notifications.Count(n => (includeAll
+                    || n.Audience == NotificationAudience.AllResidents
+                    || (householdId != null && n.HouseholdId == householdId))
+                && !Reads.Any(r => r.NotificationId == n.Id && r.UserId == userId)));
 
         public Task<List<int>> GetReadNotificationIdsAsync(
             int userId, IReadOnlyCollection<int> notificationIds, CancellationToken ct = default) =>
-            Task.FromResult(new List<int>());
+            Task.FromResult(Reads.Where(r => r.UserId == userId && notificationIds.Contains(r.NotificationId))
+                .Select(r => r.NotificationId).ToList());
 
         public Task<NotificationEntity?> GetNotificationAsync(int notificationId, CancellationToken ct = default) =>
-            Task.FromResult<NotificationEntity?>(null);
+            Task.FromResult(Notifications.FirstOrDefault(n => n.Id == notificationId));
 
-        public Task<bool> AddNotificationReadAsync(NotificationReadEntity read, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> AddNotificationReadAsync(NotificationReadEntity read, CancellationToken ct = default)
+        {
+            Reads.Add(read);
+            return Task.FromResult(true);
+        }
 
-        public Task AddNotificationAsync(NotificationEntity notification, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task AddNotificationAsync(NotificationEntity notification, CancellationToken ct = default)
+        {
+            if (notification.Id == 0) notification.Id = Notifications.Count + 1;
+            Notifications.Add(notification);
+            return Task.CompletedTask;
+        }
 
         public Task<List<ComplaintEntity>> GetComplaintsAsync(
             int? householdId, bool includeAll, int? createdById, CancellationToken ct = default) =>
