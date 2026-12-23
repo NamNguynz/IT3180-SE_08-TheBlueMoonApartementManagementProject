@@ -63,6 +63,7 @@ public static class AuditActionLabels
         (AuditAction.RejectBankTransfer, "Từ chối giao dịch chuyển khoản"),
         (AuditAction.ExportReport, "Xuất báo cáo"),
         (AuditAction.SendFeeNotices, "Gửi giấy báo phí lên cổng cư dân"),
-        (AuditAction.ExportFeeDocument, "Xuất giấy báo phí, biên nhận")
+        (AuditAction.ExportFeeDocument, "Xuất giấy báo phí, biên nhận"),
+        (AuditAction.CreateMaintenanceExpense, "Ghi chi quỹ bảo trì")
     ];
 }

@@ -1153,6 +1153,57 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                     b.ToTable("households", (string)null);
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.MaintenanceExpenseEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int?>("BuildingId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ProofImagePath")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RecordedById")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("SpentAt")
+                        .HasColumnType("date");
+
+                    b.Property<string>("VendorName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BuildingId");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("SpentAt");
+
+                    b.ToTable("maintenance_expenses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_maintenance_expenses_amount", "\"Amount\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.MaintenanceTaskEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -2423,6 +2474,24 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Apartment");
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.MaintenanceExpenseEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.BuildingEntity", "Building")
+                        .WithMany()
+                        .HasForeignKey("BuildingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Building");
+
+                    b.Navigation("RecordedBy");
                 });
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.MaintenanceTaskEntity", b =>

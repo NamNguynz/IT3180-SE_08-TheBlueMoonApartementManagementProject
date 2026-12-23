@@ -54,5 +54,6 @@ namespace BlueMoonApartementManagementConsole.Models.Enums;
         RejectBankTransfer,
         ExportReport,
         SendFeeNotices,
-        ExportFeeDocument
+        ExportFeeDocument,
+        CreateMaintenanceExpense
     }

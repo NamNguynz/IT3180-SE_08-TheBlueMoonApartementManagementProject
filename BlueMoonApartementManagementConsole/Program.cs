@@ -65,6 +65,8 @@ builder.Services.AddScoped<IResidentChangeService, ResidentChangeService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IFeeItemRepository, FeeItemRepository>();
 builder.Services.AddScoped<IFeeItemService, FeeItemService>();
+builder.Services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
+builder.Services.AddScoped<IMaintenanceService, MaintenanceService>();
 builder.Services.AddScoped<IBillingPeriodRepository, BillingPeriodRepository>();
 builder.Services.AddScoped<IBillingPeriodService, BillingPeriodService>();
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();

@@ -241,20 +241,23 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
     [Trait("Acceptance", "V8")]
     [SkippableFact]
     [Trait("PBI", "PBI-039")]
-    public async Task MaintenancePage_AlwaysReportsUnavailable_WhateverTheFlag()
+    public async Task MaintenancePage_ShowsFundUi_ForFinanceRoles()
     {
         SkipIfNoDatabase();
         var roles = await ServicesTestSupport.SeedRolesAsync(Accounts, "pages");
 
-        var onPage = await UiFlow.GetAsync(await LoginAsync(roles.Bqt.Username, UserRole.BQT), "/dich-vu/bao-tri");
-        Assert.Equal(HttpStatusCode.OK, onPage.Status);
-        Assert.Contains(Unavailable, onPage.Html);
-        Assert.Contains(Breadcrumb("Bảo trì riêng"), onPage.Html);
+        var page = await UiFlow.GetAsync(await LoginAsync(roles.Bqt.Username, UserRole.BQT), "/dich-vu/bao-tri");
+        Assert.Equal(HttpStatusCode.OK, page.Status);
+        Assert.Contains(Breadcrumb("Bảo trì riêng"), page.Html);
+        Assert.Contains("id=\"maintenancePage\"", page.Html);
+        Assert.Contains("mtExpenseForm", page.Html);
+        Assert.DoesNotContain(Unavailable, page.Html);
 
-        await using var app = ServicesTestSupport.WithServicesV2(Factory, enabled: false);
-        var offPage = await UiFlow.GetAsync(await ServicesTestSupport.LoginAsync(app, roles.Bqt, UserRole.BQT, Pw), "/dich-vu/bao-tri");
-        Assert.Equal(HttpStatusCode.OK, offPage.Status);
-        Assert.Contains(Unavailable, offPage.Html);
+        // Kế toán cũng dùng được (policy TaiChinh)
+        var byAccountant = await UiFlow.GetAsync(
+            await LoginAsync(roles.Accountant.Username, UserRole.KE_TOAN), "/dich-vu/bao-tri");
+        Assert.Equal(HttpStatusCode.OK, byAccountant.Status);
+        Assert.Contains("id=\"maintenancePage\"", byAccountant.Html);
     }
 
     [Trait("Acceptance", "V8")]
