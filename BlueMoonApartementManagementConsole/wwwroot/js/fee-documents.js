@@ -6,6 +6,10 @@
     let view = null;          // dữ liệu kỳ đang xem (FeeDocumentPeriodResponse)
     let loadRequest = 0;      // lượt tải mới nhất: phản hồi của lượt cũ (đã chọn kỳ khác) bị bỏ qua
     let busy = false;
+    // Phân trang tại chỗ của hai bảng: cả kỳ vẫn tải đủ để gửi giấy báo/tải cả file, bảng chỉ hiện từng trang.
+    const PAGE_SIZE = 10;
+    let householdPage = 1;
+    let receiptPage = 1;
     // Listener gắn trên document để không mất khi Blazor thay DOM; mountedRoot dùng để nhận ra lần mount mới.
     let bound = false;
     let mountedRoot = null;
@@ -119,6 +123,12 @@
 
     // ---- Hiện dữ liệu ----
 
+    const pageOf = (items, page) => {
+        const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+        const current = Math.min(Math.max(1, page), pageCount);
+        return { rows: items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE), current, pageCount };
+    };
+
     const render = () => {
         const statusLabels = labels('#fdStatusLabels');
         const methodLabels = labels('#fdMethodLabels');
@@ -130,7 +140,15 @@
         $('#fdSentCount').textContent = `${sentCount}/${households.length}`;
         $('#fdReceiptCount').textContent = String(receipts.length);
 
-        $('#fdHouseholds').replaceChildren(...households.map((h) => {
+        const householdsPage = pageOf(households, householdPage);
+        householdPage = householdsPage.current;
+        $('#fdHouseholdsPager').hidden = households.length <= PAGE_SIZE;
+        $('#fdHouseholdsPageInfo').textContent =
+            `Trang ${householdsPage.current}/${householdsPage.pageCount} · ${households.length} hộ`;
+        $('#fdHouseholdsPrev').disabled = householdsPage.current <= 1;
+        $('#fdHouseholdsNext').disabled = householdsPage.current >= householdsPage.pageCount;
+
+        $('#fdHouseholds').replaceChildren(...householdsPage.rows.map((h) => {
             const tr = document.createElement('tr');
             const status = document.createElement('td');
             const badge = document.createElement('span');
@@ -147,7 +165,15 @@
         }));
         $('#fdHouseholdsEmpty').hidden = households.length > 0;
 
-        $('#fdReceipts').replaceChildren(...receipts.map((r) => {
+        const receiptsPage = pageOf(receipts, receiptPage);
+        receiptPage = receiptsPage.current;
+        $('#fdReceiptsPager').hidden = receipts.length <= PAGE_SIZE;
+        $('#fdReceiptsPageInfo').textContent =
+            `Trang ${receiptsPage.current}/${receiptsPage.pageCount} · ${receipts.length} biên nhận`;
+        $('#fdReceiptsPrev').disabled = receiptsPage.current <= 1;
+        $('#fdReceiptsNext').disabled = receiptsPage.current >= receiptsPage.pageCount;
+
+        $('#fdReceipts').replaceChildren(...receiptsPage.rows.map((r) => {
             const tr = document.createElement('tr');
             const actions = document.createElement('td');
             actions.append(actionButton('Biên nhận PDF', { action: 'receipt', paymentId: r.paymentId, receiptNumber: r.receiptNumber }));
@@ -170,6 +196,8 @@
         const request = ++loadRequest;
         const current = () => request === loadRequest && select === $('#fdPeriod') && select.value === periodId;
         view = null;
+        householdPage = 1;
+        receiptPage = 1;
         $('#fdPeriodView').hidden = true;
         $('[data-action="download-all"]').disabled = true;
         $('[data-action="send"]').disabled = true;
@@ -262,6 +290,14 @@
 
     const onClick = (event) => {
         if (!inRoot(event.target)) return;
+        const pagerButton = event.target.closest?.('[data-fd-page]');
+        if (pagerButton) {
+            const step = Number(pagerButton.dataset.step);
+            if (pagerButton.dataset.fdPage === 'households') householdPage += step;
+            else receiptPage += step;
+            render();
+            return;
+        }
         const button = event.target.closest?.('[data-action]');
         if (!button) return;
         const action = button.dataset.action;
