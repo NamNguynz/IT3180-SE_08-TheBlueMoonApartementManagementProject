@@ -31,6 +31,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<DebtReminderEntity> DebtReminders => Set<DebtReminderEntity>();
     public DbSet<BuildingEntity> Buildings => Set<BuildingEntity>();
     public DbSet<MaintenanceExpenseEntity> MaintenanceExpenses => Set<MaintenanceExpenseEntity>();
+    public DbSet<ApartmentOwnershipEntity> ApartmentOwnerships => Set<ApartmentOwnershipEntity>();
     public DbSet<VehicleTypeEntity> VehicleTypes => Set<VehicleTypeEntity>();
     public DbSet<ParkingZoneEntity> ParkingZones => Set<ParkingZoneEntity>();
     public DbSet<ParkingSlotEntity> ParkingSlots => Set<ParkingSlotEntity>();
@@ -385,6 +386,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
              .OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.RecordedBy).WithMany()
              .HasForeignKey(x => x.RecordedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Sở hữu/thuê căn hộ tách khỏi hộ khẩu nơi ở: một người có thể ở hộ này và sở hữu nhiều căn khác.
+        modelBuilder.Entity<ApartmentOwnershipEntity>(e =>
+        {
+            e.ToTable("apartment_ownerships", t =>
+            {
+                t.HasCheckConstraint("ck_apartment_ownerships_role", "\"Role\" IN ('ChuSoHuu','NguoiThue')");
+                t.HasCheckConstraint("ck_apartment_ownerships_period",
+                    "\"ToDate\" IS NULL OR \"ToDate\" > \"FromDate\"");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.FromDate).HasColumnType("date").IsRequired();
+            e.Property(x => x.ToDate).HasColumnType("date");
+            // Mỗi người chỉ có một quyền đang hiệu lực trên một căn.
+            e.HasIndex(x => new { x.ApartmentId, x.ResidentId }).IsUnique().HasFilter("\"ToDate\" IS NULL");
+            e.HasIndex(x => x.ResidentId);
+            e.HasOne(x => x.Apartment).WithMany()
+             .HasForeignKey(x => x.ApartmentId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Resident).WithMany()
+             .HasForeignKey(x => x.ResidentId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.CreatedBy).WithMany()
+             .HasForeignKey(x => x.CreatedById)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
