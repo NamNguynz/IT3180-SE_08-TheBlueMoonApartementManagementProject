@@ -448,7 +448,7 @@
             link.href = intent.demoBankUrl;
             link.target = '_blank';
             link.rel = 'noopener';
-            link.textContent = 'Mở ngân hàng demo (nếu không quét được QR)';
+            link.textContent = 'Mở trang ngân hàng (nếu không quét được QR)';
             details.append(link);
         }
         if (intent.unmatchedNote) {

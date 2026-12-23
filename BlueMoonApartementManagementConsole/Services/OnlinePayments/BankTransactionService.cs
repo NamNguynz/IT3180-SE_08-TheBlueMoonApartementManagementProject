@@ -153,7 +153,7 @@ public sealed class BankTransactionService(
         {
             if (await repo.CountTransactionsAsync(prefix, ct) >= DemoBank.MaxTransfersPerIntent)
                 return new(FeeItemStatus.Invalid, Message:
-                    $"Mã này đã có {DemoBank.MaxTransfersPerIntent} giao dịch demo. Hãy tạo mã thanh toán mới.");
+                    $"Mã này đã có {DemoBank.MaxTransfersPerIntent} giao dịch. Hãy tạo mã thanh toán mới.");
             input = NewDemoTransfer(intent, kind, prefix);
         }
 
@@ -162,11 +162,11 @@ public sealed class BankTransactionService(
         var message = result.Outcome switch
         {
             BankReceiveOutcome.DaKhop =>
-                $"Ngân hàng demo đã chuyển {amount} đ. Hệ thống khớp mã {intent.Reference} và ghi nhận lần nộp {result.ReceiptNumber}.",
+                $"Ngân hàng đã chuyển {amount} đ. Hệ thống khớp mã {intent.Reference} và ghi nhận lần nộp {result.ReceiptNumber}.",
             BankReceiveOutcome.Trung =>
-                $"Ngân hàng gửi lại giao dịch {input.ExternalId}. Hệ thống nhận ra giao dịch trùng nên bỏ qua, không ghi thêm lần nộp.",
+                "Ngân hàng gửi lại giao dịch trước. Hệ thống nhận ra giao dịch trùng nên bỏ qua, không ghi thêm lần nộp.",
             _ =>
-                $"Ngân hàng demo đã chuyển {amount} đ nhưng hệ thống không tự ghi: {result.Reason} " +
+                $"Ngân hàng đã chuyển {amount} đ nhưng hệ thống không tự ghi: {result.Reason} " +
                 "Giao dịch nằm trong hàng đợi đối soát của Kế toán."
         };
         return new(FeeItemStatus.Success,
