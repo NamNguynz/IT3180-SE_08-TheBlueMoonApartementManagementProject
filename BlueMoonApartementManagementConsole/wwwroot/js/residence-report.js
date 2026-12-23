@@ -176,8 +176,24 @@
         }
     };
 
+    const switchTab = (tabId) => {
+        document.querySelectorAll('[data-rr-tab]').forEach((button) => {
+            const active = button.dataset.rrTab === tabId;
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('#rrTabChanges, #rrTabSnapshot').forEach((panel) => {
+            panel.classList.toggle('is-active', panel.id === tabId);
+        });
+    };
+
     const onClick = (event) => {
         if (!inRoot(event.target)) return;
+        const tab = event.target.closest?.('[data-rr-tab]');
+        if (tab) {
+            switchTab(tab.dataset.rrTab);
+            return;
+        }
         const button = event.target.closest?.('[data-action]');
         if (!button) return;
         hideAlert();

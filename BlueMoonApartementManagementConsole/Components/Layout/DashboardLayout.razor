@@ -73,7 +73,7 @@
                     <AuthorizeView Roles="BQT">
                         <details class="nav-group" open>
                             <summary class="nav-title">
-                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/home.svg')"></span>
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/people.svg')"></span>
                                 <span>Căn hộ và cư dân</span>
                                 <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
                             </summary>
@@ -234,10 +234,22 @@
                             var notificationsUrl = role == "CU_DAN"
                                 ? "/cu-dan/tuong-tac#resident-notifications"
                                 : "/quan-tri/tuong-tac#admin-notifications";
-                            <a class="icon-btn notif-btn" href="@notificationsUrl"
-                               aria-label="Mở thông báo" title="Mở thông báo">
-                                <span class="icon icon-lg" aria-hidden="true" style="--icon: url('/images/svg/bell.svg')"></span>
-                            </a>
+                            <div class="notif-wrap">
+                                <button type="button" class="icon-btn notif-btn" data-action="toggle-notifications"
+                                        aria-haspopup="true" aria-expanded="false" aria-label="Thông báo" title="Thông báo">
+                                    <span class="icon icon-lg" aria-hidden="true" style="--icon: url('/images/svg/bell.svg')"></span>
+                                    <span class="notif-dot" data-notif-dot aria-hidden="true" hidden></span>
+                                </button>
+                                <div class="notif-popover" data-notif-popover hidden>
+                                    <div class="notif-head">
+                                        <strong>Thông báo</strong>
+                                        <a href="@notificationsUrl">Xem tất cả</a>
+                                    </div>
+                                    <div class="notif-list" data-notif-list>
+                                        <p class="notif-empty muted small">Đang tải…</p>
+                                    </div>
+                                </div>
+                            </div>
                         }
 
                         <span class="status-pill">

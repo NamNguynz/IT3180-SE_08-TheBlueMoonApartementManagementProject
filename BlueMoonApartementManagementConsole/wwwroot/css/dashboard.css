@@ -394,6 +394,15 @@ h1, h2, h3, h4 {
     transition: background 0.15s ease, color 0.15s ease;
 }
 
+/* Link cấp 1 (Trang chủ, Hộ của tôi…) thẳng cột với tiêu đề nhóm:
+   cùng mốc 14px thay vì bị thụt thêm 10px margin như link nằm trong nhóm. */
+.dash-nav > .nav-link {
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 14px;
+    padding-right: 14px;
+}
+
 .nav-link:hover {
     background: var(--sidebar-hover);
 }
@@ -1196,6 +1205,76 @@ h1, h2, h3, h4 {
     background: var(--accent-soft);
     border-radius: var(--radius-control);
     text-decoration: none;
+}
+
+/* Chuông thông báo ở topbar: popover 5 thông báo mới nhất */
+.notif-wrap {
+    position: relative;
+}
+
+.notif-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 50;
+    width: min(340px, calc(100vw - 32px));
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-lg);
+}
+
+.notif-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.notif-head a {
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.notif-popover .notif-list {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.notif-popover .notif-item {
+    padding: 9px 0;
+}
+
+.notif-title {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.notif-item.is-unread .notif-title::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    vertical-align: middle;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+.notif-meta {
+    display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.notif-empty {
+    margin: 8px 0 0;
 }
 
 /* ===== Thẻ / khung nội dung chung ===== */
