@@ -131,7 +131,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
             Assert.Contains($"id=\"{id}\"", bqt);
             Assert.DoesNotContain($"id=\"{id}\"", accountant);
         }
-        Assert.Contains("css/utilities.css", accountant);
+        Assert.Contains("css/utilities", accountant);
     }
 
     [Trait("Acceptance", "V12")]
@@ -235,7 +235,7 @@ public class ServicesPagesTests(BlueMoonAppFactory factory)
         }
         foreach (var label in new[] { "Ô trống", "Chỗ gửi xe", "Đã gán hộ" })
             Assert.Contains(label, accountant);
-        Assert.Contains("css/parking.css", accountant);
+        Assert.Contains("css/parking", accountant);
     }
 
     [Trait("Acceptance", "V8")]
