@@ -8,6 +8,8 @@ public interface ICommunityService
     Task<IReadOnlyList<HouseholdChoiceResponse>> GetHouseholdChoicesAsync(CancellationToken ct = default);
     Task<IReadOnlyList<NotificationResponse>> GetNotificationsAsync(
         int userId, bool isBqt, CancellationToken ct = default);
+    /// <summary>Số thông báo chưa đọc của người dùng, cho badge ở sidebar và chuông thông báo.</summary>
+    Task<int> GetUnreadNotificationCountAsync(int userId, bool isBqt, CancellationToken ct = default);
     Task<CommunityResult<NotificationResponse>> CreateNotificationAsync(
         int actorId, NotificationCreateRequest request, CancellationToken ct = default);
     Task<CommunityResult<bool>> MarkNotificationReadAsync(

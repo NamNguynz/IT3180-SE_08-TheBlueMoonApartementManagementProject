@@ -595,9 +595,10 @@
 
     const load = async () => {
         if (byId('rpNotificationSummaryRows')) await loadPortalSummary();
-        if (byId('resident-community-page')) {
-            await Promise.all([loadResidentNotifications(), loadComplaints(false), loadVoteCampaigns(false)]);
-        }
+        // Mỗi khối tự tải theo phần tử của mình: trang Thông báo/Phản ánh/Biểu quyết đã tách riêng.
+        if (byId('resident-notifications')) await loadResidentNotifications();
+        if (byId('resident-complaints')) await loadComplaints(false);
+        if (byId('resident-votes')) await loadVoteCampaigns(false);
         if (byId('community-admin-page')) {
             await Promise.all([fillHouseholds(), loadAdminNotifications(), loadComplaints(true)]);
         }

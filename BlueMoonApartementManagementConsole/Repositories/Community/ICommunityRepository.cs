@@ -8,6 +8,8 @@ public interface ICommunityRepository
     Task<bool> HouseholdExistsAsync(int householdId, CancellationToken ct = default);
     Task<List<HouseholdEntity>> GetHouseholdChoicesAsync(CancellationToken ct = default);
     Task<List<NotificationEntity>> GetNotificationsAsync(int? householdId, bool includeAll, CancellationToken ct = default);
+    Task<int> CountUnreadNotificationsAsync(
+        int? householdId, bool includeAll, int userId, CancellationToken ct = default);
     Task<List<int>> GetReadNotificationIdsAsync(int userId, IReadOnlyCollection<int> notificationIds, CancellationToken ct = default);
     Task<NotificationEntity?> GetNotificationAsync(int notificationId, CancellationToken ct = default);
     Task<bool> AddNotificationReadAsync(NotificationReadEntity read, CancellationToken ct = default);

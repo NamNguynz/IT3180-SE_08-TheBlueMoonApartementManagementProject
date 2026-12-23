@@ -2484,3 +2484,37 @@ input[type="file"]:focus-visible {
 .rp-slot:disabled {
     opacity: .55;
 }
+/* Hub tương tác cư dân: các thẻ dẫn tới trang Thông báo/Phản ánh/Biểu quyết */
+.rp-hub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+}
+
+.rp-hub-card {
+    display: block;
+    margin-bottom: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.rp-hub-card:hover {
+    border-color: var(--primary);
+}
+
+.rp-hub-card .card-title {
+    margin: 0 0 4px;
+}
+/* Badge số thông báo chưa đọc ở mục sidebar */
+.nav-badge {
+    margin-left: auto;
+    min-width: 1.4rem;
+    padding: 0 .35rem;
+    border-radius: 999px;
+    background: var(--danger, #dc2626);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4rem;
+    text-align: center;
+}

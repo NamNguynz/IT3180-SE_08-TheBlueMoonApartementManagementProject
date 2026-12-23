@@ -155,6 +155,10 @@ public sealed class CommunityServiceTests
             int? householdId, bool includeAll, CancellationToken ct = default) =>
             Task.FromResult(new List<NotificationEntity>());
 
+        public Task<int> CountUnreadNotificationsAsync(
+            int? householdId, bool includeAll, int userId, CancellationToken ct = default) =>
+            Task.FromResult(0);
+
         public Task<List<int>> GetReadNotificationIdsAsync(
             int userId, IReadOnlyCollection<int> notificationIds, CancellationToken ct = default) =>
             Task.FromResult(new List<int>());
