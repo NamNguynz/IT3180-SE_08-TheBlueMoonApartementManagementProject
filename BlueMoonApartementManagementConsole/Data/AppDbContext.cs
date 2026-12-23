@@ -48,6 +48,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<BankTransactionEntity> BankTransactions => Set<BankTransactionEntity>();
     public DbSet<FeeNoticeEntity> FeeNotices => Set<FeeNoticeEntity>();
 
+    /// <summary>Đọc giá trị nhật ký cũ/lạ thành Unknown thay vì ném lỗi (không dùng out var được trong expression tree).</summary>
+    private static AuditAction ParseAuditAction(string stored) =>
+        Enum.TryParse<AuditAction>(stored, out var action) ? action : AuditAction.Unknown;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AppUserEntity>(e =>
@@ -120,7 +124,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
 
             e.Property(a => a.OccurredAt).IsRequired();
             e.Property(a => a.Username).HasMaxLength(50).IsRequired();
-            e.Property(a => a.Action).HasConversion<string>().HasMaxLength(30);
+            e.Property(a => a.Action)
+             // Đọc khoan dung: nhật ký cũ có thể chứa giá trị enum đã bị đổi tên/bỏ; không được làm sập trang.
+             .HasConversion(
+                 value => value.ToString(),
+                 stored => ParseAuditAction(stored))
+             .HasMaxLength(30);
             e.Property(a => a.Target).HasMaxLength(100);
             e.Property(a => a.Detail).HasMaxLength(500);
 

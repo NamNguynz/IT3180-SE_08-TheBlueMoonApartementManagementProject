@@ -481,6 +481,30 @@ public class AuditLogQueryTests(BlueMoonAppFactory factory) : IClassFixture<Blue
             Assert.False(await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuditLogs.AnyAsync(a => a.Id > lastId));
     }
 
+    // ===== Q13: giá trị nhật ký cũ/lạ không làm sập trang đọc =====
+
+    [SkippableFact]
+    [Trait("TestId", "Q13")]
+    public async Task UnknownAuditActionInDatabase_DoesNotBreakDashboardOrAuditPage()
+    {
+        SkipIfNoDatabase();
+        var client = await AdminClientAsync();
+        var username = _prefix + "legacy";
+
+        // Mô phỏng nhật ký do phiên bản khác ghi (enum đã đổi tên/bỏ đi).
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "audit_logs" ("OccurredAt", "Username", "Action", "Target", "Detail")
+                VALUES (now(), {username}, 'GiaTriKhongCoTrongEnum', NULL, NULL)
+                """);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/nhat-ky?page=1&pageSize=10")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/trang-chu")).StatusCode);
+    }
+
     // ===== Q12: Database chặn sửa/xóa nhật ký =====
 
     [SkippableFact]
