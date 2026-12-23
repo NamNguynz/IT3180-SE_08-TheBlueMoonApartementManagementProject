@@ -20,7 +20,7 @@ public interface ICommunityService
         int userId, ComplaintCreateRequest request, IReadOnlyList<ComplaintAttachmentUpload> attachments,
         CancellationToken ct = default);
     Task<CommunityResult<ComplaintResponse>> ReviewComplaintAsync(
-        int complaintId, ComplaintReviewRequest request, CancellationToken ct = default);
+        int actorId, int complaintId, ComplaintReviewRequest request, CancellationToken ct = default);
     Task<(Stream Stream, string ContentType)?> OpenComplaintAttachmentAsync(
         int userId, bool isBqt, int complaintId, string storedName, CancellationToken ct = default);
     Task<IReadOnlyList<VoteCampaignResponse>> GetVoteCampaignsAsync(

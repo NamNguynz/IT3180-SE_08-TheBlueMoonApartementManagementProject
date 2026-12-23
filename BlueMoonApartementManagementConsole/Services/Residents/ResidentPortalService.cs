@@ -341,6 +341,17 @@ public sealed class ResidentPortalService(
             : $"Duyệt liên kết tài khoản {claim.User.Username} với nhân khẩu #{claim.ResidentId}";
         await audit.LogAsync(AuditAction.ApproveResidentClaim, actorName, actorId, claim.Id.ToString(), detail, ct);
 
+        // Hộ biết khi có tài khoản được xác nhận gắn với hộ mình
+        var householdId = claim.HouseholdId ?? claim.Resident?.HouseholdId;
+        if (householdId is { } targetHouseholdId)
+        {
+            await notifications.NotifyHouseholdAsync(
+                targetHouseholdId,
+                "Yêu cầu hồ sơ cư dân đã được duyệt",
+                $"Tài khoản {claim.User.Username} đã được Ban quản trị xác nhận gắn với hộ của bạn.",
+                actorId, ct);
+        }
+
         return new(ProfileStatus.Success, Map(claim));
     }
 

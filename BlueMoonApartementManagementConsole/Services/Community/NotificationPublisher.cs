@@ -14,6 +14,25 @@ public sealed class NotificationPublisher(ICommunityRepository repo, TimeProvide
         int householdId, string title, string content, int actorId, CancellationToken ct = default) =>
         PublishAsync(NotificationAudience.Household, householdId, title, content, actorId, ct);
 
+    public Task NotifyHouseholdsAsync(
+        IReadOnlyCollection<int> householdIds, string title, string content, int actorId,
+        CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var notices = householdIds.Distinct()
+            .Select(householdId => new NotificationEntity
+            {
+                Title = title,
+                Content = content,
+                Audience = NotificationAudience.Household,
+                HouseholdId = householdId,
+                PublishedAt = now,
+                CreatedById = actorId
+            })
+            .ToList();
+        return notices.Count == 0 ? Task.CompletedTask : repo.AddNotificationsAsync(notices, ct);
+    }
+
     public Task NotifyAllResidentsAsync(
         string title, string content, int actorId, CancellationToken ct = default) =>
         PublishAsync(NotificationAudience.AllResidents, null, title, content, actorId, ct);

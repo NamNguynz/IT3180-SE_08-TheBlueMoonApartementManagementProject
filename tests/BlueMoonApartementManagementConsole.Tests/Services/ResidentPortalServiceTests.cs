@@ -287,6 +287,11 @@ public class ResidentPortalServiceTests
         Assert.Equal("Khớp giấy tờ", claim.ReviewNote);
         Assert.Equal(1, claim.ReviewedById);
         Assert.Contains(_audit.Entries, e => e.Action == AuditAction.ApproveResidentClaim);
+
+        var notice = Assert.Single(_notifications.Published);
+        Assert.Equal(NotificationAudience.Household, notice.Audience);
+        Assert.Equal(_household.Id, notice.HouseholdId);
+        Assert.Equal(1, notice.ActorId);
     }
 
     [Fact]

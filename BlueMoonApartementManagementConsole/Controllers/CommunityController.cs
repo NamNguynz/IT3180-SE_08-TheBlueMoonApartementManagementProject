@@ -74,7 +74,7 @@ public sealed class CommunityController(ICommunityService community) : Controlle
     [Authorize(Policy = "QuanTriHeThong")]
     public async Task<IActionResult> ReviewComplaint(
         int complaintId, [FromBody] ComplaintReviewRequest request, CancellationToken ct) =>
-        ToActionResult(await community.ReviewComplaintAsync(complaintId, request, ct));
+        ToActionResult(await community.ReviewComplaintAsync(ActorId, complaintId, request, ct));
 
     [HttpGet("phan-anh/{complaintId:int}/tep/{storedName}")]
     [Authorize(Roles = "BQT,CU_DAN")]

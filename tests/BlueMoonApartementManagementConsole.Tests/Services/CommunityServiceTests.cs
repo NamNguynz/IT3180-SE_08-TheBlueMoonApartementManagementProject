@@ -4,6 +4,7 @@ using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
 using BlueMoonApartementManagementConsole.Repositories;
 using BlueMoonApartementManagementConsole.Services;
+using BlueMoonApartementManagementConsole.Tests.Fakes;
 using Microsoft.Extensions.Time.Testing;
 
 namespace BlueMoonApartementManagementConsole.Tests.Services;
@@ -124,10 +125,91 @@ public sealed class CommunityServiceTests
         Assert.Null(ComplaintAttachmentStore.Validate(accepted));
     }
 
-    private static CommunityService CreateService(CommunityRepositoryFake repository, DateTimeOffset now)
+    [Fact]
+    public async Task CreateVoteCampaign_NotifiesAllResidents()
+    {
+        var now = new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
+        var notifications = new FakeNotificationPublisher();
+        var service = CreateService(new CommunityRepositoryFake(), now, notifications);
+
+        var result = await service.CreateVoteCampaignAsync(1, new VoteCampaignCreateRequest(
+            "Sơn lại hành lang", "Mô tả", now.AddHours(1), now.AddDays(2), ["Đồng ý", "Không đồng ý"]));
+
+        Assert.Equal(CommunityResultStatus.Success, result.Status);
+        var notice = Assert.Single(notifications.Published);
+        Assert.Equal(NotificationAudience.AllResidents, notice.Audience);
+        Assert.Null(notice.HouseholdId);
+        Assert.Contains("Sơn lại hành lang", notice.Content);
+        Assert.Equal(1, notice.ActorId);
+    }
+
+    [Fact]
+    public async Task ReviewComplaint_WithReply_NotifiesComplaintHousehold()
+    {
+        var now = new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
+        var repository = new CommunityRepositoryFake();
+        repository.Complaints.Add(new ComplaintEntity
+        {
+            Id = 3,
+            Code = "PA-20261215-01",
+            HouseholdId = 7,
+            Household = new HouseholdEntity { Id = 7, HouseholdNumber = "HK-0007" },
+            CreatedById = 11,
+            Type = "Phản ánh",
+            Content = "Thang máy hỏng",
+            Status = ComplaintStatus.Received,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        var notifications = new FakeNotificationPublisher();
+        var service = CreateService(repository, now, notifications);
+
+        var result = await service.ReviewComplaintAsync(
+            1, 3, new ComplaintReviewRequest(ComplaintStatus.Resolved, "Đã sửa thang máy"));
+
+        Assert.Equal(CommunityResultStatus.Success, result.Status);
+        var notice = Assert.Single(notifications.Published);
+        Assert.Equal(NotificationAudience.Household, notice.Audience);
+        Assert.Equal(7, notice.HouseholdId);
+        Assert.Contains("PA-20261215-01", notice.Title);
+    }
+
+    [Fact]
+    public async Task ReviewComplaint_WithoutNewReplyOrConclusion_DoesNotNotify()
+    {
+        var now = new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
+        var repository = new CommunityRepositoryFake();
+        repository.Complaints.Add(new ComplaintEntity
+        {
+            Id = 3,
+            Code = "PA-20261215-01",
+            HouseholdId = 7,
+            Household = new HouseholdEntity { Id = 7, HouseholdNumber = "HK-0007" },
+            CreatedById = 11,
+            Type = "Phản ánh",
+            Content = "Thang máy hỏng",
+            Status = ComplaintStatus.InProgress,
+            Reply = "Đang kiểm tra",
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        var notifications = new FakeNotificationPublisher();
+        var service = CreateService(repository, now, notifications);
+
+        var result = await service.ReviewComplaintAsync(
+            1, 3, new ComplaintReviewRequest(ComplaintStatus.InProgress, "Đang kiểm tra"));
+
+        Assert.Equal(CommunityResultStatus.Success, result.Status);
+        Assert.Empty(notifications.Published);
+    }
+
+    private static CommunityService CreateService(
+        CommunityRepositoryFake repository, DateTimeOffset now,
+        FakeNotificationPublisher? notifications = null)
     {
         var clock = new FakeTimeProvider(now);
-        return new CommunityService(repository, new ComplaintAttachmentStoreFake(), clock);
+        return new CommunityService(
+            repository, new ComplaintAttachmentStoreFake(), notifications ?? new FakeNotificationPublisher(), clock);
     }
 
     private static ResidentEntity Resident(int id, int householdId, ResidentRelationship relationship) =>
@@ -172,6 +254,7 @@ public sealed class CommunityServiceTests
         public List<VoteCampaignEntity> Campaigns { get; } = [];
         public List<NotificationEntity> Notifications { get; } = [];
         public List<NotificationReadEntity> Reads { get; } = [];
+        public List<ComplaintEntity> Complaints { get; } = [];
 
         public Task<ResidentEntity?> GetResidentForUserAsync(int userId, CancellationToken ct = default) =>
             Task.FromResult(Residents.TryGetValue(userId, out var resident) ? resident : null);
@@ -216,12 +299,23 @@ public sealed class CommunityServiceTests
             return Task.CompletedTask;
         }
 
+        public Task AddNotificationsAsync(
+            IReadOnlyCollection<NotificationEntity> notifications, CancellationToken ct = default)
+        {
+            foreach (var notification in notifications)
+            {
+                if (notification.Id == 0) notification.Id = Notifications.Count + 1;
+                Notifications.Add(notification);
+            }
+            return Task.CompletedTask;
+        }
+
         public Task<List<ComplaintEntity>> GetComplaintsAsync(
             int? householdId, bool includeAll, int? createdById, CancellationToken ct = default) =>
             Task.FromResult(new List<ComplaintEntity>());
 
         public Task<ComplaintEntity?> GetComplaintAsync(int complaintId, CancellationToken ct = default) =>
-            Task.FromResult<ComplaintEntity?>(null);
+            Task.FromResult(Complaints.FirstOrDefault(c => c.Id == complaintId));
 
         public Task AddComplaintAsync(ComplaintEntity complaint, CancellationToken ct = default) =>
             Task.CompletedTask;

@@ -22,16 +22,35 @@ public sealed class BillingPeriodServiceTests
 
     private readonly FakeBillingPeriodRepository _repo = new();
     private readonly FakeAuditService _audit = new();
+    private readonly FakeNotificationPublisher _notifications = new();
     private readonly BillingPeriodService _service;
 
     public BillingPeriodServiceTests()
     {
         // FakeTimeProvider mặc định múi giờ UTC, nên "hôm nay" của service là 12/11/2026
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero));
-        _service = new BillingPeriodService(_repo, _audit, clock);
+        _service = new BillingPeriodService(_repo, _audit, _notifications, clock);
     }
 
     // ===== Tính số phải thu =====
+
+    [Fact]
+    public async Task Create_NotifiesEachBilledHousehold()
+    {
+        var fee = _repo.SeedFeeItem("PHI_QL", CalculationBasis.Ho, "hộ", 50_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 72.5m, residents: 3);
+        _repo.SeedHousehold("HK-1203", "B-1203", area: 95m, residents: 2);
+
+        var result = await CreateAsync(fee.Id);
+
+        Assert.Equal(FeeItemStatus.Success, result.Status);
+        Assert.Equal(2, _notifications.Published.Count);
+        Assert.All(_notifications.Published, n => Assert.Equal(NotificationAudience.Household, n.Audience));
+        Assert.Equal(
+            new int?[] { 1, 2 },
+            _notifications.Published.Select(n => n.HouseholdId).OrderBy(id => id).ToArray());
+        Assert.All(_notifications.Published, n => Assert.Contains("Công nợ", n.Content));
+    }
 
     [Fact]
     public async Task Create_ComputesEachHouseholdByBasis_GroupsMandatoryItems_AndAudits()
@@ -687,7 +706,7 @@ public sealed class BillingPeriodServiceTests
     // ===== Tắt cờ ServicesV2 (AC-013) =====
 
     private BillingPeriodService ServicesTurnedOff() => new(
-        _repo, _audit, new FakeTimeProvider(new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero)),
+        _repo, _audit, _notifications, new FakeTimeProvider(new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero)),
         Options.Create(new FeatureOptions { ServicesV2 = false }));
 
     [Fact]

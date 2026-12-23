@@ -14,6 +14,10 @@ public interface INotificationPublisher
     Task NotifyHouseholdAsync(
         int householdId, string title, string content, int actorId, CancellationToken ct = default);
 
+    /// <summary>Thông báo cùng nội dung cho nhiều hộ, lưu một lần (dùng khi lập kỳ thu cho cả chung cư).</summary>
+    Task NotifyHouseholdsAsync(
+        IReadOnlyCollection<int> householdIds, string title, string content, int actorId, CancellationToken ct = default);
+
     /// <summary>Thông báo chung cho toàn thể cư dân.</summary>
     Task NotifyAllResidentsAsync(
         string title, string content, int actorId, CancellationToken ct = default);

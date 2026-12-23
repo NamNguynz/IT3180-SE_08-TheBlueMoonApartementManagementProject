@@ -16,6 +16,15 @@ public sealed class FakeNotificationPublisher : INotificationPublisher
         int householdId, string title, string content, int actorId, CancellationToken ct = default) =>
         Publish(NotificationAudience.Household, householdId, title, content, actorId);
 
+    public Task NotifyHouseholdsAsync(
+        IReadOnlyCollection<int> householdIds, string title, string content, int actorId,
+        CancellationToken ct = default)
+    {
+        foreach (var householdId in householdIds.Distinct())
+            Publish(NotificationAudience.Household, householdId, title, content, actorId);
+        return Task.CompletedTask;
+    }
+
     public Task NotifyAllResidentsAsync(
         string title, string content, int actorId, CancellationToken ct = default) =>
         Publish(NotificationAudience.AllResidents, null, title, content, actorId);
