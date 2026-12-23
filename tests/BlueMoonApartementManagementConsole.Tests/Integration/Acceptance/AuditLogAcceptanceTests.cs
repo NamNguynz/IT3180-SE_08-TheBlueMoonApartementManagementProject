@@ -69,7 +69,7 @@ public class AuditLogAcceptanceTests(BlueMoonAppFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.ChangePasswordAsync(guest, temp, "NewPass@02")).StatusCode);
 
         var bqt = Accounts.Name("bqt_nk");
-        var created = await UiFlow.CreateAccountAsync(admin, bqt, UserRole.BQT);                    // 14
+        var created = await UiFlow.CreateAccountAsync(admin, bqt, UserRole.CU_DAN);                 // 14
         await UiFlow.GrantRoleAsync(admin, created.Id, UserRole.BQT);                               // 15
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{cudanId}/vo-hieu-hoa")).StatusCode); // 16
         Assert.Equal(HttpStatusCode.NoContent, (await UiFlow.PostAsync(admin, $"/api/tai-khoan/{cudanId}/kich-hoat")).StatusCode);   // 17

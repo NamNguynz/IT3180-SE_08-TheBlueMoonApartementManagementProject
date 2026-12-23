@@ -552,6 +552,9 @@ public class ResidentPortalServiceTests
         public Task<ResidentEntity?> GetResidentByIdAsync(int id, CancellationToken ct = default) =>
             Task.FromResult(Residents.FirstOrDefault(r => r.Id == id));
 
+        public Task<List<ResidentEntity>> GetUnlinkedResidentsAsync(CancellationToken ct = default) =>
+            Task.FromResult(Residents.Where(r => r.UserId == null).ToList());
+
         public Task AddClaimAsync(ResidentClaimEntity claim, CancellationToken ct = default)
         {
             claim.Id = _nextClaimId++;

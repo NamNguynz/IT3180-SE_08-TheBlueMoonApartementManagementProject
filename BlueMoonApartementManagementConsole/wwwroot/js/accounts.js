@@ -320,7 +320,9 @@
     const onCreate = async (form) => {
         const body = {
             username: form.elements.namedItem('username').value.trim(),
-            fullName: form.elements.namedItem('fullName').value.trim()
+            fullName: form.elements.namedItem('fullName').value.trim(),
+            role: form.elements.namedItem('role')?.value || 'CU_DAN',
+            residentId: Number(form.elements.namedItem('residentId')?.value) || null
         };
 
         try {
@@ -336,6 +338,7 @@
             showTemp(body.username, r.data.tempPassword);
             showAlert('Đã tạo tài khoản.', true);
             await load();
+            await loadUnlinkedResidents();
         } catch {
             showAlert('Lỗi kết nối. Vui lòng thử lại.', false);
         }
@@ -398,6 +401,17 @@
         }
     };
 
+    // Ô chọn hồ sơ nhân khẩu khi tạo tài khoản: chỉ những nhân khẩu chưa có tài khoản.
+    const loadUnlinkedResidents = async () => {
+        const select = el('createResidentSelect');
+        if (!select) return;
+        const r = await api('/api/tai-khoan/nhan-khau-chua-lien-ket');
+        if (!r.ok) return;
+        select.replaceChildren(
+            new Option('Không liên kết', ''),
+            ...(r.data ?? []).map((x) => new Option(`${x.fullName} · ${x.householdNumber}`, String(x.id))));
+    };
+
     const init = () => {
         if (!el('accBody')) return;
 
@@ -410,6 +424,7 @@
         }
 
         load();
+        loadUnlinkedResidents();
     };
 
     init();

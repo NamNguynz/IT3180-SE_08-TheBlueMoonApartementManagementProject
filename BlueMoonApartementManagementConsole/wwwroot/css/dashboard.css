@@ -2518,3 +2518,62 @@ input[type="file"]:focus-visible {
     line-height: 1.4rem;
     text-align: center;
 }
+/* Ô chọn tệp: danh sách tệp đã chọn (xem trước trong hộp thoại, xóa từng tệp) */
+.file-picks {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.file-pick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.file-pick-name {
+    overflow-wrap: anywhere;
+}
+
+.file-preview-dialog {
+    width: min(900px, 92vw);
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--surface, #fff);
+    color: inherit;
+}
+
+.file-preview-dialog::backdrop {
+    background: rgb(0 0 0 / 55%);
+}
+
+.file-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+.file-preview-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#filePreviewImage {
+    display: block;
+    max-width: 100%;
+    max-height: 75vh;
+    margin: 0 auto;
+    padding: 12px;
+}
+
+#filePreviewFrame {
+    width: min(900px, 90vw);
+    height: 75vh;
+    border: 0;
+}

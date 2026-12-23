@@ -639,8 +639,19 @@
 
     const loadHome = async () => {
         if (!el('rpHomeGreeting')) return;
-        const result = await api('/api/cu-dan/trang-chu');
+        const [result, duesResult] = await Promise.all([
+            api('/api/cu-dan/trang-chu'),
+            api('/api/cu-dan/khoan-can-dong')
+        ]);
         if (result.status === 401) return;
+        // Công nợ của khối Tổng quan: không còn tab riêng nên tải ngay ở đây
+        if (duesResult.ok) renderHomeDues(duesResult.data ?? []);
+        else {
+            const badge = el('rpHomeDebtBadge');
+            if (badge) { badge.textContent = 'Chưa có dữ liệu'; badge.className = 'badge badge-muted'; }
+            el('rpHomeDebtSummary')?.replaceChildren();
+            el('rpHomeCurrentPeriod')?.replaceChildren();
+        }
         if (result.status === 404) {
             el('rpHomeGreeting').textContent = 'Xin chào';
             el('rpHomeSubtitle').textContent =

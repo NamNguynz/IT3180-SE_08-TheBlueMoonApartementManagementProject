@@ -18,8 +18,10 @@ namespace BlueMoonApartementManagementConsole.Models.DTOs
         string? Message = null,
         string? SecurityStamp = null // chỉ có sau khi đổi mật khẩu, để cấp lại cookie cho phiên hiện tại
     );
-    // Tạo tài khoản chỉ cho phép Cư dân; Role giữ lại để tương thích payload cũ nhưng bị bỏ qua.
-    public record CreateAccountRequest(string Username, string FullName, UserRole? Role = null);
+    // Tạo tài khoản: Role là vai trò khởi điểm (bỏ trống thì là Cư dân);
+    // ResidentId (không bắt buộc) liên kết luôn tài khoản với một hồ sơ nhân khẩu chưa có tài khoản.
+    public record CreateAccountRequest(string Username, string FullName, UserRole? Role = null, int? ResidentId = null);
+    public record UnlinkedResidentResponse(int Id, string FullName, string HouseholdNumber);
     public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
     public record GrantRoleRequest(UserRole Role);
     public record SwitchRoleRequest(UserRole Role);

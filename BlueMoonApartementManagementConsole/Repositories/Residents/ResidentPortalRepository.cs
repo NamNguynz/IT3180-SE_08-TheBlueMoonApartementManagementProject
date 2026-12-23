@@ -14,6 +14,8 @@ public interface IResidentPortalRepository
     Task<bool> UserHasResidentAsync(int userId, CancellationToken ct = default);
     Task<bool> HasPendingClaimAsync(int userId, CancellationToken ct = default);
     Task<ResidentEntity?> GetResidentByIdAsync(int id, CancellationToken ct = default);
+    /// <summary>Nhân khẩu chưa gắn tài khoản (còn cư trú), cho ô chọn khi tạo tài khoản.</summary>
+    Task<List<ResidentEntity>> GetUnlinkedResidentsAsync(CancellationToken ct = default);
     Task AddClaimAsync(ResidentClaimEntity claim, CancellationToken ct = default);
     Task<ResidentClaimEntity?> GetClaimByIdAsync(int id, CancellationToken ct = default);
     Task<List<ResidentClaimEntity>> GetClaimsByUserAsync(int userId, CancellationToken ct = default);
@@ -53,6 +55,14 @@ public sealed class ResidentPortalRepository(AppDbContext db) : IResidentPortalR
 
     public Task<ResidentEntity?> GetResidentByIdAsync(int id, CancellationToken ct = default) =>
         db.Residents.Include(r => r.Household).FirstOrDefaultAsync(r => r.Id == id, ct);
+
+    public Task<List<ResidentEntity>> GetUnlinkedResidentsAsync(CancellationToken ct = default) =>
+        db.Residents.AsNoTracking()
+            .Include(r => r.Household)
+            .Where(r => r.UserId == null && r.ResidenceStatus != ResidenceStatus.DaChuyenDi)
+            .OrderBy(r => r.Household!.HouseholdNumber)
+            .ThenBy(r => r.FullName)
+            .ToListAsync(ct);
 
     public async Task AddClaimAsync(ResidentClaimEntity claim, CancellationToken ct = default) =>
         await db.ResidentClaims.AddAsync(claim, ct);
