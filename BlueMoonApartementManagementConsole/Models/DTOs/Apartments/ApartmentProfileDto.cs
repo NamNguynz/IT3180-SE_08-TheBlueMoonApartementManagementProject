@@ -40,6 +40,31 @@ public sealed record UpdateApartmentStatusRequest
     public required ApartmentStatus Status { get; init; }
 }
 
+/// <summary>
+/// Thêm quyền sở hữu/thuê của một nhân khẩu trên căn hộ. Độc lập với hộ khẩu nơi ở của nhân khẩu đó;
+/// mỗi người chỉ có một quyền đang hiệu lực trên một căn.
+/// </summary>
+public sealed record CreateApartmentOwnershipRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn nhân khẩu.")]
+    public int ResidentId { get; init; }
+
+    [EnumDataType(typeof(ApartmentOwnershipRole))]
+    public required ApartmentOwnershipRole Role { get; init; }
+
+    /// <summary>Ngày bắt đầu hiệu lực; ngày kết thúc do thao tác Kết thúc quyền sở hữu ghi nhận.</summary>
+    public DateOnly FromDate { get; init; }
+}
+
+/// <summary>Quyền sở hữu/thuê căn hộ kèm tên nhân khẩu để hiển thị.</summary>
+public sealed record ApartmentOwnershipResponse(
+    int Id,
+    int ResidentId,
+    string ResidentName,
+    ApartmentOwnershipRole Role,
+    DateOnly FromDate,
+    DateOnly? ToDate);
+
 /// <summary>Payload for updating an apartment profile.</summary>
 public sealed record UpdateApartmentRequest
 {

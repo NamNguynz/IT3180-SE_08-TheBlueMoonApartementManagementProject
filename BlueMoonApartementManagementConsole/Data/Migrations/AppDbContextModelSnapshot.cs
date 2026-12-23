@@ -124,7 +124,7 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
 
                     b.ToTable("apartment_ownerships", null, t =>
                         {
-                            t.HasCheckConstraint("ck_apartment_ownerships_period", "\"ToDate\" IS NULL OR \"ToDate\" > \"FromDate\"");
+                            t.HasCheckConstraint("ck_apartment_ownerships_period", "\"ToDate\" IS NULL OR \"ToDate\" >= \"FromDate\"");
 
                             t.HasCheckConstraint("ck_apartment_ownerships_role", "\"Role\" IN ('ChuSoHuu','NguoiThue')");
                         });

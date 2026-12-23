@@ -396,7 +396,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             {
                 t.HasCheckConstraint("ck_apartment_ownerships_role", "\"Role\" IN ('ChuSoHuu','NguoiThue')");
                 t.HasCheckConstraint("ck_apartment_ownerships_period",
-                    "\"ToDate\" IS NULL OR \"ToDate\" > \"FromDate\"");
+                    "\"ToDate\" IS NULL OR \"ToDate\" >= \"FromDate\"");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);

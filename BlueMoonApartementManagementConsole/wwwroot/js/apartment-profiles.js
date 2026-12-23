@@ -4,6 +4,8 @@
     let selectedApartment = null;
     let residents = [];
     let householdId = null;
+    let ownerships = [];
+    let ownershipSearchTimer = null;
     // Listener gắn trên document để không mất khi Blazor thay DOM; mountedRoot dùng để nhận ra lần mount mới.
     let bound = false;
     let mountedRoot = null;
@@ -250,6 +252,8 @@
             $('#apSelectedBadge').className = apartmentStatusBadge(selectedApartment.status);
             fillApartmentForm(selectedApartment);
             fillHousehold(selectedApartment.household);
+            resetOwnershipForm();
+            await loadOwnerships();
             $('#apAlert').hidden = true;
         } catch {
             showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
@@ -353,10 +357,191 @@
         $('#householdHeadName').textContent = head ? head.fullName : 'chưa chọn';
     };
 
+    // ===== Quyền sở hữu căn hộ =====
+
+    // Nhãn vai trò sở hữu lấy từ các option trong form (trang sinh ra từ ApartmentOwnershipRoleLabels.cs)
+    const ownershipRoleLabels = () => Object.fromEntries(
+        [...$('#ownershipForm').elements.namedItem('role').options]
+            .map((option) => [option.value, option.textContent.trim()]));
+
+    const dateOnlyText = (value) => value ? value.split('-').reverse().join('/') : '';
+    const todayInputValue = () => {
+        const now = new Date();
+        const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 10);
+    };
+
+    const renderOwnerships = () => {
+        const list = $('#ownershipList');
+        if (!list) return;
+        const labels = ownershipRoleLabels();
+        list.replaceChildren(...ownerships.map((ownership) => {
+            const card = document.createElement('article');
+            card.className = 'ownership-card';
+            card.classList.toggle('is-ended', Boolean(ownership.toDate));
+
+            const info = document.createElement('div');
+            info.className = 'ownership-card-info';
+            const head = document.createElement('div');
+            head.className = 'ownership-card-head';
+            const name = document.createElement('strong');
+            name.textContent = ownership.residentName;
+            const role = document.createElement('span');
+            role.className = ownership.role === 'ChuSoHuu' ? 'badge badge-ok' : 'badge badge-muted';
+            role.textContent = labels[ownership.role] ?? ownership.role;
+            head.append(name, role);
+            const meta = document.createElement('span');
+            meta.className = 'ownership-card-meta';
+            meta.textContent = ownership.toDate
+                ? `Từ ${dateOnlyText(ownership.fromDate)} đến ${dateOnlyText(ownership.toDate)}`
+                : `Từ ${dateOnlyText(ownership.fromDate)} · đang hiệu lực`;
+            info.append(head, meta);
+            card.append(info);
+
+            if (!ownership.toDate) {
+                const end = document.createElement('button');
+                end.type = 'button';
+                end.className = 'btn-link';
+                end.dataset.action = 'end-ownership';
+                end.dataset.id = ownership.id;
+                end.textContent = 'Kết thúc';
+                card.append(end);
+            }
+            return card;
+        }));
+
+        $('#ownershipEmpty').hidden = ownerships.length > 0;
+        const active = ownerships.filter((ownership) => !ownership.toDate).length;
+        $('#ownershipBadge').textContent = ownerships.length ? `${active} đang hiệu lực` : 'Chưa ghi nhận';
+        $('#ownershipBadge').className = active > 0 ? 'badge badge-ok' : 'badge badge-muted';
+    };
+
+    const loadOwnerships = async () => {
+        if (!selectedApartment) {
+            ownerships = [];
+            renderOwnerships();
+            return;
+        }
+        try {
+            const response = await api(`/api/can-ho/${selectedApartment.id}/so-huu`);
+            if (response.status === 401) return;
+            if (!response.ok) {
+                showAlert(messageFor(response, 'Không tải được danh sách chủ sở hữu.'));
+                return;
+            }
+            ownerships = response.data ?? [];
+            renderOwnerships();
+        } catch {
+            showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
+        }
+    };
+
+    const resetOwnershipForm = () => {
+        const form = $('#ownershipForm');
+        if (!form) return;
+        form.reset();
+        $('#ownershipResidentSelect').replaceChildren(new Option('Chọn nhân khẩu', ''));
+        setFormValue(form, 'fromDate', todayInputValue());
+    };
+
+    // Gõ tên thì tìm nhân khẩu qua API danh sách (phân trang sẵn) và đổ vào ô chọn.
+    // Có thể trùng họ tên nên kèm CCCD đã che bớt để phân biệt.
+    const residentOptionLabel = (row) => {
+        const identity = row.identityNumber ?? '';
+        const masked = identity.length > 8
+            ? `${identity.slice(0, 4)}****${identity.slice(-4)}`
+            : identity;
+        return masked ? `${row.fullName} · CCCD ${masked}` : row.fullName;
+    };
+
+    const searchOwnershipResidents = async (text) => {
+        const select = $('#ownershipResidentSelect');
+        const query = text.trim();
+        if (!query) {
+            select.replaceChildren(new Option('Chọn nhân khẩu', ''));
+            return;
+        }
+        try {
+            const response = await api(`/api/nhan-khau?PageSize=10&FullName=${encodeURIComponent(query)}`);
+            if (response.status === 401) return;
+            if (!response.ok) {
+                showAlert(messageFor(response, 'Không tìm được nhân khẩu.'));
+                return;
+            }
+            const items = response.data?.items ?? [];
+            const current = select.value;
+            select.replaceChildren(
+                new Option(items.length ? 'Chọn nhân khẩu' : 'Không tìm thấy nhân khẩu phù hợp', ''),
+                ...items.map((row) => new Option(residentOptionLabel(row), String(row.id))));
+            if ([...select.options].some((option) => option.value === current)) select.value = current;
+        } catch {
+            showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
+        }
+    };
+
+    const onOwnershipSubmit = async (form) => {
+        if (!selectedApartment) {
+            showAlert('Vui lòng lưu hồ sơ căn hộ trước khi ghi nhận chủ sở hữu.');
+            return;
+        }
+        if (!form.reportValidity()) {
+            showAlert('Vui lòng chọn nhân khẩu và ngày bắt đầu.');
+            return;
+        }
+        const button = form.querySelector('[type="submit"]');
+        button.disabled = true;
+        try {
+            const response = await api(`/api/can-ho/${selectedApartment.id}/so-huu`, {
+                method: 'POST',
+                body: {
+                    residentId: Number(formValue(form, 'residentId')),
+                    role: formValue(form, 'role'),
+                    fromDate: formValue(form, 'fromDate')
+                }
+            });
+            if (response.status === 401) return;
+            if (!response.ok) {
+                showAlert(messageFor(response, 'Không ghi nhận được quyền sở hữu.'));
+                return;
+            }
+            $('#ownershipResidentSearch').value = '';
+            resetOwnershipForm();
+            await loadOwnerships();
+            const roleLabel = ownershipRoleLabels()[response.data.role] ?? 'chủ sở hữu';
+            showAlert(`Đã ghi nhận ${response.data.residentName} là ${roleLabel.toLocaleLowerCase('vi')} của căn hộ.`, true);
+        } catch {
+            showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    const endOwnership = async (id) => {
+        const ownership = ownerships.find((item) => item.id === id);
+        if (!ownership) return;
+        if (!window.confirm(`Kết thúc quyền sở hữu của ${ownership.residentName} trên căn hộ này?`)) return;
+        try {
+            const response = await api(`/api/can-ho/${selectedApartment.id}/so-huu/${id}`,
+                { method: 'DELETE' });
+            if (response.status === 401) return;
+            if (!response.ok) {
+                showAlert(messageFor(response, 'Không kết thúc được quyền sở hữu.'));
+                return;
+            }
+            await loadOwnerships();
+            showAlert(`Đã kết thúc quyền sở hữu của ${ownership.residentName}.`, true);
+        } catch {
+            showAlert('Không thể kết nối máy chủ. Vui lòng thử lại.');
+        }
+    };
+
     const startNewApartment = () => {
         selectedApartment = null;
         residents = [];
         householdId = null;
+        ownerships = [];
+        renderOwnerships();
+        resetOwnershipForm();
         $('#apAlert').hidden = true;
         $('#apSelectionEmpty').hidden = true;
         $('#apSelection').hidden = false;
@@ -452,7 +637,7 @@
             button.classList.toggle('is-active', selected);
             button.setAttribute('aria-selected', String(selected));
         });
-        document.querySelectorAll('#apTabInfo, #apTabHousehold').forEach((panel) => {
+        document.querySelectorAll('#apTabInfo, #apTabHousehold, #apTabOwnership').forEach((panel) => {
             panel.classList.toggle('is-active', panel.id === tabId);
         });
     };
@@ -498,6 +683,9 @@
                 break;
             case 'close-resident':
                 $('#residentDialog').hidden = true;
+                break;
+            case 'end-ownership':
+                await endOwnership(Number(button.dataset.id));
                 break;
         }
     };
@@ -701,11 +889,20 @@
             void onHouseholdSubmit(event.target);
         }
         if (formId === 'residentForm') onResidentSubmit(event);
+        if (formId === 'ownershipForm') {
+            event.preventDefault();
+            void onOwnershipSubmit(event.target);
+        }
     };
 
     const onFilterInput = (event) => {
         if (!inRoot(event.target)) return;
         if (['apSearch', 'apAreaSearch'].includes(event.target.getAttribute('id'))) renderApartments();
+        if (event.target.getAttribute('id') === 'ownershipResidentSearch') {
+            clearTimeout(ownershipSearchTimer);
+            const input = event.target;
+            ownershipSearchTimer = setTimeout(() => { void searchOwnershipResidents(input.value); }, 300);
+        }
     };
 
     const onFilterChange = (event) => {
@@ -779,6 +976,8 @@
             selectedApartment = null;
             residents = [];
             householdId = null;
+            ownerships = [];
+            clearTimeout(ownershipSearchTimer);
             draggingApartmentId = null;
         }
         if (!bound) {

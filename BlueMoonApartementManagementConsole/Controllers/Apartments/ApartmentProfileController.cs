@@ -61,6 +61,33 @@ public sealed class ApartmentProfileController(IApartmentProfileService profiles
             : ToError(result.Status, result.Message);
     }
 
+    // ===== Quyền sở hữu căn hộ (độc lập với hộ khẩu nơi ở) =====
+
+    [HttpGet("{id:int}/so-huu")]
+    public async Task<ActionResult<IReadOnlyList<ApartmentOwnershipResponse>>> GetOwnerships(
+        int id, CancellationToken ct) =>
+        Ok(await profiles.GetOwnershipsAsync(id, ct));
+
+    [HttpPost("{id:int}/so-huu")]
+    public async Task<IActionResult> AddOwnership(
+        int id, [FromBody] CreateApartmentOwnershipRequest request, CancellationToken ct)
+    {
+        var result = await profiles.AddOwnershipAsync(ActorId, ActorName, id, request, ct);
+        return result.Status == ProfileStatus.Success
+            ? Created($"/api/can-ho/{id}/so-huu", result.Data)
+            : ToError(result.Status, result.Message);
+    }
+
+    /// <summary>Kết thúc quyền sở hữu (ghi ngày kết thúc, giữ lịch sử); không xóa bản ghi.</summary>
+    [HttpDelete("{id:int}/so-huu/{ownershipId:int}")]
+    public async Task<IActionResult> EndOwnership(int id, int ownershipId, CancellationToken ct)
+    {
+        var result = await profiles.EndOwnershipAsync(ActorId, ActorName, id, ownershipId, ct);
+        return result.Status == ProfileStatus.Success
+            ? Ok(result.Data)
+            : ToError(result.Status, result.Message);
+    }
+
     private IActionResult ToError(ProfileStatus status, string? message) => status switch
     {
         ProfileStatus.NotFound => NotFound(new ApiError("NOT_FOUND", message ?? "Không tìm thấy căn hộ.")),

@@ -342,6 +342,11 @@ public sealed class ResidentChangeServiceTests
         public Task<bool> HouseholdNumberExistsAsync(string number, int? exceptId = null, CancellationToken ct = default) => throw new NotSupportedException();
         public Task AddApartmentAsync(ApartmentEntity apartment, CancellationToken ct = default) => throw new NotSupportedException();
         public Task AddHouseholdAsync(HouseholdEntity household, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<List<ApartmentOwnershipEntity>> GetOwnershipsAsync(int apartmentId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ApartmentOwnershipEntity?> GetOwnershipByIdAsync(int apartmentId, int ownershipId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ResidentEntity?> GetResidentByIdAsync(int residentId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<bool> ActiveOwnershipExistsAsync(int apartmentId, int residentId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddOwnershipAsync(ApartmentOwnershipEntity ownership, CancellationToken ct = default) => throw new NotSupportedException();
 
         // Service lưu qua IResidentChangeRepository (cùng AppDbContext trong app thật)
         public Task SaveChangesAsync(CancellationToken ct = default) => throw new NotSupportedException();

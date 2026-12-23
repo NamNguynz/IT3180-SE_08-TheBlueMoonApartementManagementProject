@@ -20,5 +20,10 @@ public interface IApartmentProfileRepository
     Task<bool> ResidentIdentityExistsAsync(string identityNumber, int? exceptId = null, CancellationToken ct = default);
     Task AddApartmentAsync(ApartmentEntity apartment, CancellationToken ct = default);
     Task AddHouseholdAsync(HouseholdEntity household, CancellationToken ct = default);
+    Task<List<ApartmentOwnershipEntity>> GetOwnershipsAsync(int apartmentId, CancellationToken ct = default);
+    Task<ApartmentOwnershipEntity?> GetOwnershipByIdAsync(int apartmentId, int ownershipId, CancellationToken ct = default);
+    Task<ResidentEntity?> GetResidentByIdAsync(int residentId, CancellationToken ct = default);
+    Task<bool> ActiveOwnershipExistsAsync(int apartmentId, int residentId, CancellationToken ct = default);
+    Task AddOwnershipAsync(ApartmentOwnershipEntity ownership, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);
 }

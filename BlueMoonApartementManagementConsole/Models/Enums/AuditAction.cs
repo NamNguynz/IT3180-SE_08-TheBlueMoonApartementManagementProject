@@ -56,6 +56,8 @@ namespace BlueMoonApartementManagementConsole.Models.Enums;
         SendFeeNotices,
         ExportFeeDocument,
         CreateMaintenanceExpense,
+        CreateApartmentOwnership,
+        EndApartmentOwnership,
 
         /// <summary>Giá trị trong DB không còn khớp enum (nhật ký cũ, thao tác đã đổi tên/bỏ). Không làm sập trang đọc.</summary>
         Unknown

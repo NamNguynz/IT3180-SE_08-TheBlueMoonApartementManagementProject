@@ -65,6 +65,8 @@ public static class AuditActionLabels
         (AuditAction.SendFeeNotices, "Gửi giấy báo phí lên cổng cư dân"),
         (AuditAction.ExportFeeDocument, "Xuất giấy báo phí, biên nhận"),
         (AuditAction.CreateMaintenanceExpense, "Ghi chi quỹ bảo trì"),
+        (AuditAction.CreateApartmentOwnership, "Ghi nhận chủ sở hữu căn hộ"),
+        (AuditAction.EndApartmentOwnership, "Kết thúc quyền sở hữu căn hộ"),
         (AuditAction.Unknown, "Không xác định")
     ];
 }

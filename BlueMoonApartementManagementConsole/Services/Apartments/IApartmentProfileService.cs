@@ -23,4 +23,9 @@ public interface IApartmentProfileService
         int actorId, string actorName, int apartmentId, CreateHouseholdRequest request, CancellationToken ct = default);
     Task<ProfileOperationResult<HouseholdProfileResponse>> UpdateHouseholdAsync(
         int actorId, string actorName, int id, UpdateHouseholdRequest request, CancellationToken ct = default);
+    Task<IReadOnlyList<ApartmentOwnershipResponse>> GetOwnershipsAsync(int apartmentId, CancellationToken ct = default);
+    Task<ProfileOperationResult<ApartmentOwnershipResponse>> AddOwnershipAsync(
+        int actorId, string actorName, int apartmentId, CreateApartmentOwnershipRequest request, CancellationToken ct = default);
+    Task<ProfileOperationResult<ApartmentOwnershipResponse>> EndOwnershipAsync(
+        int actorId, string actorName, int apartmentId, int ownershipId, CancellationToken ct = default);
 }
