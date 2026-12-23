@@ -30,6 +30,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<PaymentEntity> Payments => Set<PaymentEntity>();
     public DbSet<DebtReminderEntity> DebtReminders => Set<DebtReminderEntity>();
     public DbSet<BuildingEntity> Buildings => Set<BuildingEntity>();
+    public DbSet<MaintenanceExpenseEntity> MaintenanceExpenses => Set<MaintenanceExpenseEntity>();
     public DbSet<VehicleTypeEntity> VehicleTypes => Set<VehicleTypeEntity>();
     public DbSet<ParkingZoneEntity> ParkingZones => Set<ParkingZoneEntity>();
     public DbSet<ParkingSlotEntity> ParkingSlots => Set<ParkingSlotEntity>();
@@ -352,6 +353,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.HasOne(f => f.Building).WithMany()
              .HasForeignKey(f => f.BuildingId)
              .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Quỹ bảo trì riêng: phiếu chi gắn tòa nhà (null = toàn chung cư) và người ghi.
+        modelBuilder.Entity<MaintenanceExpenseEntity>(e =>
+        {
+            e.ToTable("maintenance_expenses", t =>
+                t.HasCheckConstraint("ck_maintenance_expenses_amount", "\"Amount\" > 0"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.SpentAt).HasColumnType("date").IsRequired();
+            e.Property(x => x.Description).HasMaxLength(500).IsRequired();
+            e.Property(x => x.VendorName).HasMaxLength(150);
+            e.Property(x => x.ProofImagePath).HasMaxLength(200);
+            e.HasIndex(x => x.BuildingId);
+            e.HasIndex(x => x.SpentAt);
+            e.HasOne(x => x.Building).WithMany()
+             .HasForeignKey(x => x.BuildingId)
+             .OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.RecordedBy).WithMany()
+             .HasForeignKey(x => x.RecordedById)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         // PBI-040: nhà cung cấp điện, nước, internet. Số tài khoản lưu bản mã (G6-7), không có cột băm.
