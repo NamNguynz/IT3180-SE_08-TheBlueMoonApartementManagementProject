@@ -1,0 +1,32 @@
+@page "/cu-dan/bieu-quyet"
+@page "/cu-dan/lay-y-kien"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+@using Microsoft.AspNetCore.Authorization
+
+@* Biểu quyết và lấy ý kiến cùng dùng cơ chế chiến dịch bỏ phiếu nên chung một trang, hai đường dẫn. *@
+<PageTitle>Biểu quyết, lấy ý kiến - Bluemoon</PageTitle>
+
+<HeadContent>
+    <link rel="stylesheet" href="css/community.css?v=3" />
+</HeadContent>
+
+<section id="resident-community-page" class="page community-page">
+    <header class="page-head">
+        <h1>Biểu quyết, lấy ý kiến</h1>
+        <p class="muted">Tham gia các đợt lấy ý kiến, biểu quyết đang mở. <a href="/cu-dan/tuong-tac">Về trang tương tác</a></p>
+    </header>
+    <div id="community-message" class="alert" role="alert" hidden></div>
+
+    <section class="card-box" id="resident-votes" aria-labelledby="resident-votes-title">
+        <h2 id="resident-votes-title" class="card-title">Lấy ý kiến, biểu quyết</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Chiến dịch</th><th>Thời gian</th><th>Trạng thái</th><th>Phương án / thao tác</th></tr></thead>
+                <tbody id="resident-vote-rows"></tbody>
+            </table>
+        </div>
+        <p id="resident-votes-empty" class="muted" hidden>Chưa có chiến dịch biểu quyết.</p>
+        <div id="resident-vote-charts" class="community-chart-list"></div>
+    </section>
+</section>

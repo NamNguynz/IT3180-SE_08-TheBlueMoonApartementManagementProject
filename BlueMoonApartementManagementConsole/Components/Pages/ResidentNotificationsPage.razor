@@ -1,0 +1,29 @@
+@page "/cu-dan/thong-bao"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Thông báo vận hành - Bluemoon</PageTitle>
+
+<HeadContent>
+    <link rel="stylesheet" href="css/community.css?v=3" />
+</HeadContent>
+
+<section id="resident-community-page" class="page community-page">
+    <header class="page-head">
+        <h1>Thông báo vận hành</h1>
+        <p class="muted">Thông báo từ Ban quản trị gửi tới cư dân. <a href="/cu-dan/tuong-tac">Về trang tương tác</a></p>
+    </header>
+    <div id="community-message" class="alert" role="alert" hidden></div>
+
+    <section class="card-box" id="resident-notifications" aria-labelledby="resident-notifications-title">
+        <h2 id="resident-notifications-title" class="card-title">Thông báo vận hành</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Ngày đăng</th><th>Tiêu đề</th><th>Nội dung</th><th>Đối tượng</th><th>Trạng thái</th><th></th></tr></thead>
+                <tbody id="resident-notification-rows"></tbody>
+            </table>
+        </div>
+        <p id="resident-notifications-empty" class="muted" hidden>Chưa có thông báo.</p>
+    </section>
+</section>
