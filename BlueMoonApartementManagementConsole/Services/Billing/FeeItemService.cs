@@ -20,8 +20,8 @@ public sealed class FeeItemService(
     IApartmentProfileRepository apartments,
     IOptions<FeatureOptions>? features = null) : IFeeItemService
 {
-    // FEA-012: maintenance fee is only built once the business confirms it. Set to true after confirmation.
-    private const bool MaintenanceFeeEnabled = false;
+    // FEA-012: PO đã chốt nghiệp vụ bảo trì riêng (16/12/2026): thu theo căn hộ, đơn giá định kỳ.
+    private const bool MaintenanceFeeEnabled = true;
 
     private const string VehicleUnit = "xe";
     private const int MaxTiers = 10;

@@ -312,14 +312,15 @@ public sealed class BillingPeriodServiceTests
         var maintenance = _repo.SeedFeeItem("BAO_TRI", CalculationBasis.Ho, "hộ", 10_000m, type: FeeType.BaoTriRieng);
         _repo.SeedHousehold("HK-1", "A-101", area: 50m, residents: 1);
 
-        foreach (var fee in new[] { donation, maintenance })
-        {
-            var calculated = await _service.CalculateAsync(fee.Id, 1, Today, RateMode.Chung);
-            var billed = await CreateAsync(fee.Id);
+        var calculated = await _service.CalculateAsync(donation.Id, 1, Today, RateMode.Chung);
+        var billed = await CreateAsync(donation.Id);
 
-            Assert.Equal(FeeItemStatus.Invalid, calculated.Status);
-            Assert.Equal(billed.Message, calculated.Message);
-        }
+        Assert.Equal(FeeItemStatus.Invalid, calculated.Status);
+        Assert.Equal(billed.Message, calculated.Message);
+
+        // Bảo trì riêng đã khả dụng (PO chốt 16/12/2026): tính thử được như khoản bắt buộc
+        var maintenanceCalculated = await _service.CalculateAsync(maintenance.Id, 1, Today, RateMode.Chung);
+        Assert.Equal(FeeItemStatus.Success, maintenanceCalculated.Status);
     }
 
     // ===== Lập trước kỳ của tháng sau =====

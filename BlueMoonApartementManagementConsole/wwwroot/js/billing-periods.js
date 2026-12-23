@@ -464,7 +464,7 @@
             : 'Chưa có khoản thu bắt buộc nào. Ban quản trị tạo ở trang Khoản thu và đơn giá.';
         const eligible = (response.data ?? []).filter((item) => (thuHo
             ? item.feeType === 'ThuHo'
-            : item.feeType === 'BatBuoc' && (item.feeScope === 'Chung' || item.feeScope === 'ChiDinh')));
+            : (item.feeType === 'BatBuoc' || item.feeType === 'BaoTriRieng') && (item.feeScope === 'Chung' || item.feeScope === 'ChiDinh')));
         // Đơn giá phải lấy theo ngày tính phí của kỳ, không phải giá hiện hành của hôm nay.
         const chargeDate = formValue($('#bpCreateForm'), 'chargeDate') || today();
         container.replaceChildren(...eligible.map((item) => {
