@@ -32,7 +32,9 @@ namespace BlueMoonApartementManagementConsole.Models.DTOs
     public record ProfileInfoResponse(
         DateTimeOffset CreatedAt,
         IReadOnlyList<string> Roles,
-        bool MustChangePassword);
+        bool MustChangePassword,
+        string? PhoneNumber = null,
+        string? Email = null);
     public record AccountDto(
         int Id,
         string Username,

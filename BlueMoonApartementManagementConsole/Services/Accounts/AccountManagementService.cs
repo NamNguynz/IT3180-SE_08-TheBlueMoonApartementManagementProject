@@ -12,7 +12,8 @@ public class AccountManagementService(
     IAppUserRepo users,
     IPasswordHasher<AppUserEntity> hasher,
     IAuditService audit,
-    IOptions<LoginLockoutOptions>? lockoutOptions = null) : IAccountManagementService
+    IOptions<LoginLockoutOptions>? lockoutOptions = null,
+    IResidentPortalRepository? residents = null) : IAccountManagementService
 {
     // Số lần sai và thời gian khóa dùng chung với đăng nhập (G3, issue #69)
     private readonly LoginLockoutOptions lockout = lockoutOptions?.Value ?? new();
@@ -270,12 +271,19 @@ public class AccountManagementService(
     public async Task<ProfileInfoResponse?> GetOwnInfoAsync(int userId, CancellationToken ct = default)
     {
         var user = await users.GetByIdAsync(userId, ct);
-        return user is null
-            ? null
-            : new ProfileInfoResponse(
-                user.CreatedAt,
-                user.RoleList.Select(role => role.ToString()).ToList(),
-                user.MustChangePassword);
+        if (user is null) return null;
+
+        // SĐT/email lấy từ nhân khẩu đã liên kết với tài khoản (nếu có), không bắt buộc.
+        var contact = residents is null
+            ? (PhoneNumber: (string?)null, Email: (string?)null)
+            : await residents.GetContactByUserIdAsync(userId, ct);
+
+        return new ProfileInfoResponse(
+            user.CreatedAt,
+            user.RoleList.Select(role => role.ToString()).ToList(),
+            user.MustChangePassword,
+            contact.PhoneNumber,
+            contact.Email);
     }
 
     // ===== Phạm vi thao tác =====

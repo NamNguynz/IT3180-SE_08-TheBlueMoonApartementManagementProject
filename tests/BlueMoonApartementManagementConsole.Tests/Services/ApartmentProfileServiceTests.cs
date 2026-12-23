@@ -81,6 +81,33 @@ public sealed class ApartmentProfileServiceTests
     }
 
     [Fact]
+    public async Task CreateHousehold_SavesResidentContact()
+    {
+        var apartment = _repository.SeedApartment("A-101");
+        var registeredAt = DateTimeOffset.Parse("2026-11-08T00:00:00+00:00");
+
+        var result = await _service.CreateHouseholdAsync(
+            1, "admin", apartment.Id, new CreateHouseholdRequest
+            {
+                HouseholdNumber = "HK-1",
+                HouseNumber = "A-101",
+                RegisteredAt = registeredAt,
+                Residents =
+                [
+                    Resident("Nguyen Van An", registeredAt) with
+                    {
+                        PhoneNumber = "0901234567",
+                        Email = "an@example.com"
+                    }
+                ]
+            });
+
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        Assert.Equal("0901234567", result.Data!.Residents[0].PhoneNumber);
+        Assert.Equal("an@example.com", result.Data.Residents[0].Email);
+    }
+
+    [Fact]
     public async Task UpdateHousehold_UpdatesMatchingResident_AndRetainsResidentsNotSubmitted()
     {
         var apartment = _repository.SeedApartment("A-101");

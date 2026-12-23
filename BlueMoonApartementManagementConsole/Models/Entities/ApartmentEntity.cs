@@ -55,6 +55,13 @@ public class ResidentEntity
     public DateTimeOffset? IdentityIssuedAt { get; set; }
     public string? IdentityIssuePlace { get; set; }
     public string? PreviousResidence { get; set; }
+
+    /// <summary>Số điện thoại liên hệ (không bắt buộc, lưu mã hóa như dữ liệu cá nhân khác).</summary>
+    public string? PhoneNumber { get; set; }
+
+    /// <summary>Email liên hệ (không bắt buộc, lưu mã hóa như dữ liệu cá nhân khác).</summary>
+    public string? Email { get; set; }
+
     public string? Notes { get; set; }
 
     /// <summary>Nhân khẩu có trước PBI-007 nhận mặc định ThuongTru.</summary>

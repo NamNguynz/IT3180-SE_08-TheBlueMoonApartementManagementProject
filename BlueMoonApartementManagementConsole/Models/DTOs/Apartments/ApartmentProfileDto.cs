@@ -147,6 +147,12 @@ public sealed record ResidentProfileRequest
     [StringLength(500)]
     public string? PreviousResidence { get; init; }
 
+    [StringLength(30)]
+    public string? PhoneNumber { get; init; }
+
+    [StringLength(150), EmailAddress]
+    public string? Email { get; init; }
+
     [StringLength(500)]
     public string? Notes { get; init; }
 
@@ -203,7 +209,9 @@ public sealed record ResidentProfileResponse(
     string? PreviousResidence,
     string? Notes,
     ResidenceStatus ResidenceStatus,
-    ResidentRelationship Relationship = ResidentRelationship.Khac);
+    ResidentRelationship Relationship = ResidentRelationship.Khac,
+    string? PhoneNumber = null,
+    string? Email = null);
 
 
 public sealed record ProfileOperationResult<T>(

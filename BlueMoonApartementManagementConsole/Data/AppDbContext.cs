@@ -220,6 +220,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.Property(r => r.IdentityNumber).HasColumnType("text").HasConversion(encrypted);
             e.Property(r => r.IdentityIssuePlace).HasColumnType("text").HasConversion(encrypted);
             e.Property(r => r.PreviousResidence).HasColumnType("text").HasConversion(encrypted);
+            // SĐT/email liên hệ cũng là dữ liệu cá nhân: lưu mã hóa như các trường trên.
+            e.Property(r => r.PhoneNumber).HasColumnType("text").HasConversion(encrypted);
+            e.Property(r => r.Email).HasColumnType("text").HasConversion(encrypted);
             e.Property(r => r.Notes).HasMaxLength(500);
             // PBI-007: nhân khẩu có trước khi thêm tình trạng cư trú nhận mặc định ThuongTru
             e.Property(r => r.ResidenceStatus).HasConversion<string>().HasMaxLength(20)
