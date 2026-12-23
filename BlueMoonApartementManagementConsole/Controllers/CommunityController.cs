@@ -27,6 +27,12 @@ public sealed class CommunityController(ICommunityService community) : Controlle
     public async Task<ActionResult<IReadOnlyList<NotificationResponse>>> GetNotifications(CancellationToken ct) =>
         Ok(await community.GetNotificationsAsync(UserId, IsBqt, ct));
 
+    /// <summary>API đếm riêng cho badge: chỉ trả số chưa đọc, không tải cả danh sách thông báo.</summary>
+    [HttpGet("thong-bao/chua-doc")]
+    [Authorize(Roles = "BQT,CU_DAN")]
+    public async Task<ActionResult<UnreadNotificationCountResponse>> GetUnreadNotificationCount(CancellationToken ct) =>
+        Ok(new UnreadNotificationCountResponse(await community.GetUnreadNotificationCountAsync(UserId, IsBqt, ct)));
+
     [HttpPost("thong-bao")]
     [Authorize(Policy = "QuanTriHeThong")]
     public async Task<IActionResult> CreateNotification(

@@ -51,10 +51,36 @@
         });
     };
 
+    // Badge số chưa đọc cạnh mục thông báo ở sidebar (API đếm riêng, không tải cả danh sách).
+    const refreshBadge = async () => {
+        const badges = [...document.querySelectorAll('[data-notif-badge]')];
+        if (!badges.length) return;
+        try {
+            const res = await fetch('/api/cong-dong/thong-bao/chua-doc', {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' }
+            });
+            if (res.status === 401 || !res.ok) return;
+            const data = await res.json();
+            const count = Number(data?.count ?? 0);
+            badges.forEach((badge) => {
+                badge.textContent = count > 99 ? '99+' : String(count);
+                badge.hidden = count === 0;
+            });
+            const dot = document.querySelector('[data-notif-dot]');
+            if (dot) dot.hidden = count === 0;
+        } catch {
+            // Lỗi mạng: giữ badge cũ, lần tải sau cập nhật lại.
+        }
+    };
+    window.refreshNotificationBadge = refreshBadge;
+    void refreshBadge();
+
     const load = async () => {
         const box = list();
         if (!box) return;
         box.replaceChildren(message('Đang tải…'));
+        void refreshBadge();
 
         try {
             const res = await fetch('/api/cong-dong/thong-bao', {

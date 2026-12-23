@@ -31,6 +31,16 @@ public sealed class CommunityService(
         return notices.Select(n => Map(n, readSet.Contains(n.Id))).ToList();
     }
 
+    public async Task<int> GetUnreadNotificationCountAsync(
+        int userId, bool isBqt, CancellationToken ct = default)
+    {
+        var resident = isBqt ? null : await repo.GetResidentForUserAsync(userId, ct);
+        int? householdId = resident is { ResidenceStatus: not ResidenceStatus.DaChuyenDi }
+            ? resident.HouseholdId
+            : null;
+        return await repo.CountUnreadNotificationsAsync(householdId, isBqt, userId, ct);
+    }
+
     public async Task<CommunityResult<NotificationResponse>> CreateNotificationAsync(
         int actorId, NotificationCreateRequest request, CancellationToken ct = default)
     {

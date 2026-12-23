@@ -2505,3 +2505,16 @@ input[type="file"]:focus-visible {
 .rp-hub-card .card-title {
     margin: 0 0 4px;
 }
+/* Badge số thông báo chưa đọc ở mục sidebar */
+.nav-badge {
+    margin-left: auto;
+    min-width: 1.4rem;
+    padding: 0 .35rem;
+    border-radius: 999px;
+    background: var(--danger, #dc2626);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4rem;
+    text-align: center;
+}
