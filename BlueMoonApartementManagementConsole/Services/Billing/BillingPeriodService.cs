@@ -614,15 +614,13 @@ public sealed class BillingPeriodService(
         method.Mode == RateMode.Chung ? method.Common!.EffectiveFrom : method.ByType[apartmentType].EffectiveFrom;
 
     /// <summary>
-    /// Khoản thu đúng nhóm của loại kỳ: khoản thu hộ chỉ vào kỳ thu hộ, khoản bắt buộc chỉ vào kỳ phí chung cư;
-    /// khoản tự nguyện thu theo đợt riêng, bảo trì riêng chưa khả dụng.
+    /// Khoản thu đúng nhóm của loại kỳ: khoản thu hộ chỉ vào kỳ thu hộ, khoản bắt buộc và bảo trì riêng vào kỳ phí chung cư;
+    /// khoản tự nguyện thu theo đợt riêng.
     /// </summary>
     private static string? ValidateFeeItem(FeeItemEntity feeItem, BillingPeriodKind kind) => feeItem switch
     {
         { FeeType: FeeType.TuNguyen } =>
             $"Khoản thu {feeItem.Code} là đóng góp tự nguyện, thu theo đợt riêng, không đưa vào kỳ thu.",
-        { FeeType: FeeType.BaoTriRieng } =>
-            $"Khoản thu {feeItem.Code} (bảo trì riêng) chưa khả dụng.",
         { FeeType: FeeType.ThuHo } when kind != BillingPeriodKind.ThuHo =>
             $"Khoản thu {feeItem.Code} là khoản thu hộ, chỉ lập được ở kỳ thu hộ (chọn loại kỳ Thu hộ).",
         { FeeType: not FeeType.ThuHo } when kind == BillingPeriodKind.ThuHo =>
