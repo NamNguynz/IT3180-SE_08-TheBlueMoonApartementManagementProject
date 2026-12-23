@@ -10,7 +10,8 @@ namespace BlueMoonApartementManagementConsole.Services;
 
 public sealed class ApartmentProfileService(
     IApartmentProfileRepository profiles,
-    IAuditService audit) : IApartmentProfileService
+    IAuditService audit,
+    TimeProvider clock) : IApartmentProfileService
 {
     private const string BuildingNotFoundMessage = "Tòa nhà không tồn tại.";
     public async Task<IReadOnlyList<ApartmentProfileResponse>> GetApartmentsAsync(CancellationToken ct = default) =>
@@ -231,6 +232,83 @@ public sealed class ApartmentProfileService(
         return new(ProfileStatus.Success, Map(household));
     }
 
+    public async Task<IReadOnlyList<ApartmentOwnershipResponse>> GetOwnershipsAsync(
+        int apartmentId, CancellationToken ct = default) =>
+        (await profiles.GetOwnershipsAsync(apartmentId, ct)).Select(Map).ToList();
+
+    /// <summary>
+    /// Ghi nhận một nhân khẩu là chủ sở hữu/người thuê của căn hộ. Quyền này độc lập với hộ khẩu nơi ở:
+    /// không tạo khoản thu và không đổi hộ của nhân khẩu. Mỗi người chỉ có một quyền đang hiệu lực trên một căn.
+    /// </summary>
+    public async Task<ProfileOperationResult<ApartmentOwnershipResponse>> AddOwnershipAsync(
+        int actorId, string actorName, int apartmentId, CreateApartmentOwnershipRequest request,
+        CancellationToken ct = default)
+    {
+        var apartment = await profiles.GetApartmentByIdAsync(apartmentId, tracking: false, ct);
+        if (apartment is null)
+            return new(ProfileStatus.NotFound);
+
+        var resident = await profiles.GetResidentByIdAsync(request.ResidentId, ct);
+        if (resident is null)
+            return new(ProfileStatus.Invalid, Message: "Nhân khẩu không tồn tại.");
+
+        if (request.FromDate == default)
+            return new(ProfileStatus.Invalid, Message: "Ngày bắt đầu là bắt buộc.");
+
+        if (await profiles.ActiveOwnershipExistsAsync(apartmentId, resident.Id, ct))
+            return Conflict<ApartmentOwnershipResponse>("Nhân khẩu này đã có quyền sở hữu đang hiệu lực trên căn hộ.");
+
+        var ownership = new ApartmentOwnershipEntity
+        {
+            ApartmentId = apartmentId,
+            ResidentId = resident.Id,
+            Resident = resident,
+            Role = request.Role,
+            FromDate = request.FromDate,
+            CreatedById = actorId,
+            CreatedAt = clock.GetUtcNow()
+        };
+
+        await profiles.AddOwnershipAsync(ownership, ct);
+        if (!await SaveWithUniqueConflictHandlingAsync(ct))
+            return Conflict<ApartmentOwnershipResponse>("Nhân khẩu này đã có quyền sở hữu đang hiệu lực trên căn hộ.");
+
+        await audit.LogAsync(AuditAction.CreateApartmentOwnership, actorName, actorId,
+            ownership.Id.ToString(),
+            $"Ghi nhận {ApartmentOwnershipRoleLabels.LabelOf(ownership.Role).ToLowerInvariant()} " +
+            $"{resident.FullName} cho căn hộ {apartment.Code}",
+            ct);
+
+        return new(ProfileStatus.Success, Map(ownership));
+    }
+
+    /// <summary>
+    /// Kết thúc quyền sở hữu: đặt ngày kết thúc (hôm nay, không trước ngày bắt đầu) thay vì xóa,
+    /// để còn lịch sử ai sở hữu căn hộ khi nào.
+    /// </summary>
+    public async Task<ProfileOperationResult<ApartmentOwnershipResponse>> EndOwnershipAsync(
+        int actorId, string actorName, int apartmentId, int ownershipId, CancellationToken ct = default)
+    {
+        var ownership = await profiles.GetOwnershipByIdAsync(apartmentId, ownershipId, ct);
+        if (ownership is null)
+            return new(ProfileStatus.NotFound);
+
+        if (ownership.ToDate is not null)
+            return Conflict<ApartmentOwnershipResponse>("Quyền sở hữu này đã kết thúc.");
+
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        ownership.ToDate = today > ownership.FromDate ? today : ownership.FromDate;
+        await profiles.SaveChangesAsync(ct);
+
+        await audit.LogAsync(AuditAction.EndApartmentOwnership, actorName, actorId,
+            ownership.Id.ToString(),
+            $"Kết thúc quyền sở hữu của {ownership.Resident.FullName} trên căn hộ {apartmentId} " +
+            $"từ ngày {ownership.ToDate:dd/MM/yyyy}",
+            ct);
+
+        return new(ProfileStatus.Success, Map(ownership));
+    }
+
     private async Task<string?> ValidateResidentsAsync(
         IReadOnlyCollection<ResidentProfileRequest> residents, HouseholdEntity? household, CancellationToken ct)
     {
@@ -333,6 +411,10 @@ public sealed class ApartmentProfileService(
         apartment.Type, apartment.Floor, apartment.Area, apartment.BedroomCount,
         apartment.Status, apartment.Notes,
         apartment.Household is null ? null : Map(apartment.Household));
+
+    private static ApartmentOwnershipResponse Map(ApartmentOwnershipEntity ownership) =>
+        new(ownership.Id, ownership.ResidentId, ownership.Resident.FullName,
+            ownership.Role, ownership.FromDate, ownership.ToDate);
 
     private static HouseholdProfileResponse Map(HouseholdEntity household) =>
         new(household.Id, household.ApartmentId, household.HouseholdNumber, household.HeadName,

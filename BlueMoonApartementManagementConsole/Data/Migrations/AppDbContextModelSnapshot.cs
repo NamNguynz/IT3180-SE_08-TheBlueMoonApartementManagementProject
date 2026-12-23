@@ -81,6 +81,55 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ApartmentOwnershipEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApartmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ResidentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly?>("ToDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("ResidentId");
+
+                    b.HasIndex("ApartmentId", "ResidentId")
+                        .IsUnique()
+                        .HasFilter("\"ToDate\" IS NULL");
+
+                    b.ToTable("apartment_ownerships", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_apartment_ownerships_period", "\"ToDate\" IS NULL OR \"ToDate\" >= \"FromDate\"");
+
+                            t.HasCheckConstraint("ck_apartment_ownerships_role", "\"Role\" IN ('ChuSoHuu','NguoiThue')");
+                        });
+                });
+
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -2121,6 +2170,33 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Building");
+                });
+
+            modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.ApartmentOwnershipEntity", b =>
+                {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ApartmentEntity", "Apartment")
+                        .WithMany()
+                        .HasForeignKey("ApartmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.ResidentEntity", "Resident")
+                        .WithMany()
+                        .HasForeignKey("ResidentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Apartment");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Resident");
                 });
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", b =>

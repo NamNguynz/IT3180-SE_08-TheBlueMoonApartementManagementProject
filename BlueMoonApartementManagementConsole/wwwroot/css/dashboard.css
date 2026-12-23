@@ -2350,3 +2350,13 @@ input[type="file"]:focus-visible {
     background: var(--warning-soft);
     border-color: color-mix(in srgb, var(--warning) 40%, transparent);
 }
+
+/* Form lọc/nhập nằm trong card: chỉ giữ một khung bo góc ngoài, không lồng thêm khung thứ hai */
+.card-box .filter-bar {
+    margin-bottom: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
