@@ -849,6 +849,9 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("BuildingId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("CalculationBasis")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -910,6 +913,8 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BuildingId");
 
                     b.HasIndex("Code")
                         .IsUnique();
@@ -2313,6 +2318,11 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
 
             modelBuilder.Entity("BlueMoonApartementManagementConsole.Models.Entities.FeeItemEntity", b =>
                 {
+                    b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.BuildingEntity", "Building")
+                        .WithMany()
+                        .HasForeignKey("BuildingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("BlueMoonApartementManagementConsole.Models.Entities.AppUserEntity", null)
                         .WithMany()
                         .HasForeignKey("CreatedById")
@@ -2328,6 +2338,8 @@ namespace BlueMoonApartementManagementConsole.Data.Migrations
                         .WithMany()
                         .HasForeignKey("VehicleTypeId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Building");
 
                     b.Navigation("ServiceProvider");
 
