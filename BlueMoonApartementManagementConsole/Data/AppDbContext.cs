@@ -347,6 +347,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.HasOne(f => f.ServiceProvider).WithMany()
              .HasForeignKey(f => f.ServiceProviderId)
              .OnDelete(DeleteBehavior.Restrict);
+            // Quỹ bảo trì có thể theo một tòa hoặc toàn chung cư (BuildingId null)
+            e.HasIndex(f => f.BuildingId);
+            e.HasOne(f => f.Building).WithMany()
+             .HasForeignKey(f => f.BuildingId)
+             .OnDelete(DeleteBehavior.SetNull);
         });
 
         // PBI-040: nhà cung cấp điện, nước, internet. Số tài khoản lưu bản mã (G6-7), không có cột băm.

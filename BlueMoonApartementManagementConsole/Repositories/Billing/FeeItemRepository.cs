@@ -15,6 +15,7 @@ public sealed class FeeItemRepository(AppDbContext db) : IFeeItemRepository
             .Include(f => f.ApartmentRates).ThenInclude(r => r.Apartment)
             .Include(f => f.VehicleType)
             .Include(f => f.ServiceProvider)
+            .Include(f => f.Building)
             .AsSplitQuery() // tránh nhân bản dòng khi Include nhiều nhánh
             .OrderBy(f => f.FeeType)
             .ThenBy(f => f.Code)
@@ -26,6 +27,7 @@ public sealed class FeeItemRepository(AppDbContext db) : IFeeItemRepository
             .Include(f => f.Rates).Include(f => f.TypeRates).Include(f => f.TierRates)
             .Include(f => f.ApartmentRates).ThenInclude(r => r.Apartment)
             .Include(f => f.VehicleType).Include(f => f.ServiceProvider)
+            .Include(f => f.Building)
             .AsSplitQuery();
         if (!tracking)
             query = query.AsNoTracking();

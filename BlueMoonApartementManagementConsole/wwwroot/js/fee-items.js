@@ -254,7 +254,7 @@
         tr.appendChild(cell(item.code));
         tr.appendChild(cell(item.name));
         tr.appendChild(cell(TYPE_LABELS[item.feeType] || item.feeType));
-        tr.appendChild(cell(SCOPE_LABELS[item.feeScope] || item.feeScope));
+        tr.appendChild(cell((SCOPE_LABELS[item.feeScope] || item.feeScope) + (item.buildingName ? ' · ' + item.buildingName : '')));
         tr.appendChild(cell(CYCLE_LABELS[item.feeCycle] || item.feeCycle));
         var basisText = BASIS_LABELS[item.calculationBasis] || item.calculationBasis || '';
         tr.appendChild(cell(item.vehicleTypeName ? basisText + ' (' + item.vehicleTypeName + ')' : basisText));
@@ -443,6 +443,7 @@
             calculationBasis: f.namedItem('calculationBasis').value,
             unit: f.namedItem('unit').value.trim(),
             note: f.namedItem('note').value.trim() || null,
+            buildingId: f.namedItem('buildingId') ? (Number(f.namedItem('buildingId').value) || null) : null,
             rateMode: f.namedItem('rateMode').value,
             rate: Number(f.namedItem('rate').value),
             typeRates: f.namedItem('rateMode').value === 'TheoLoai'
@@ -481,6 +482,7 @@
             feeScope: 'Chung',
             feeCycle: f.namedItem('feeCycle').value,
             note: f.namedItem('note').value.trim() || null,
+            buildingId: f.namedItem('buildingId') ? (Number(f.namedItem('buildingId').value) || null) : null,
             effectiveFrom: f.namedItem('effectiveFrom').value,
             effectiveTo: f.namedItem('effectiveTo').value || null
         };
@@ -669,6 +671,23 @@
         // DOM sau điều hướng được render lại mặc định tab Bắt buộc; đưa trạng thái JS về cùng.
         setTab('BatBuoc');
         load();
+        loadMaintenanceBuildings();
+    }
+
+    // Nạp danh sách tòa nhà cho ô "Quỹ theo tòa" của khoản bảo trì (chỉ BQT mới thấy form).
+    async function loadMaintenanceBuildings() {
+        var select = byId('feeMaintenanceBuilding');
+        if (!select || select.dataset.loaded) return;
+        select.dataset.loaded = '1';
+
+        var result = await api('/api/toa-nha');
+        if (!result.ok) return;
+        (result.body || []).forEach(function (building) {
+            var option = document.createElement('option');
+            option.value = String(building.id);
+            option.textContent = building.name;
+            select.appendChild(option);
+        });
     }
 
     if (document.readyState === 'loading') {
