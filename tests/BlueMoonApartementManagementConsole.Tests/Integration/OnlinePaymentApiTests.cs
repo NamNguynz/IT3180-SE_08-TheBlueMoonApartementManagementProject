@@ -310,7 +310,7 @@ public class OnlinePaymentApiTests(BlueMoonAppFactory factory) : IClassFixture<B
         var (code, _) = await UiFlow.ReadErrorAsync(create);
         Assert.Equal("FEATURE_UNAVAILABLE", code);
 
-        var portal = await (await resident.GetAsync("/cu-dan")).Content.ReadAsStringAsync();
+        var portal = await (await resident.GetAsync("/cu-dan/khoan-can-dong")).Content.ReadAsStringAsync();
         Assert.Contains("data-qr-enabled=\"false\"", portal);
 
         Assert.Equal(HttpStatusCode.NotFound, (await resident.GetAsync("/api/ngan-hang-demo/BMAAAAAAAA")).StatusCode);

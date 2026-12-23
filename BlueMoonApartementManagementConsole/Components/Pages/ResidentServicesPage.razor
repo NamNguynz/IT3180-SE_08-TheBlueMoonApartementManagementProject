@@ -1,0 +1,72 @@
+@page "/cu-dan/dich-vu"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
+@inject IOptions<FeatureOptions> Features
+
+<PageTitle>Dịch vụ của hộ - Bluemoon</PageTitle>
+
+<section class="page resident-portal">
+    <div class="page-head">
+        <h1>Dịch vụ của hộ</h1>
+        <p class="muted">Xe đang gửi, phí gửi xe và chỉ số điện, nước của hộ.</p>
+    </div>
+
+    <div id="rpAlert" class="alert" role="alert" hidden></div>
+
+    @if (Features.Value.ServicesV2)
+    {
+        <div id="rpTabServices">
+            <p id="rpServicesError" class="muted" hidden></p>
+            <div id="rpServicesContent">
+                <section class="card-box" aria-labelledby="rpVehiclesTitle">
+                    <h2 id="rpVehiclesTitle" class="card-title">Xe đang gửi</h2>
+                    <div class="fee-table-scroll">
+                        <table class="data-table">
+                            <thead><tr><th>Loại xe</th><th>Biển số</th><th>Chỗ đỗ</th><th>Đăng ký từ</th></tr></thead>
+                            <tbody id="rpVehicleList"></tbody>
+                        </table>
+                    </div>
+                    <p id="rpVehicleEmpty" class="muted" hidden>Hộ chưa đăng ký xe nào.</p>
+                </section>
+
+                <section class="card-box" aria-labelledby="rpParkingFeesTitle">
+                    <h2 id="rpParkingFeesTitle" class="card-title">Phí gửi xe theo kỳ</h2>
+                    <div class="fee-table-scroll">
+                        <table class="data-table">
+                            <thead><tr><th>Kỳ thu</th><th>Khoản thu</th><th>Số xe</th><th>Đơn giá</th><th>Số tiền</th></tr></thead>
+                            <tbody id="rpParkingFeeList"></tbody>
+                        </table>
+                    </div>
+                    <p id="rpParkingFeeEmpty" class="muted" hidden>Chưa có kỳ thu nào tính phí gửi xe cho hộ.</p>
+                </section>
+
+                <section class="card-box" aria-labelledby="rpUsagesTitle">
+                    <h2 id="rpUsagesTitle" class="card-title">Chỉ số điện, nước</h2>
+                    <div class="fee-table-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Tháng tiêu thụ</th><th>Dịch vụ</th><th>Nhà cung cấp</th><th>Chỉ số cũ</th><th>Chỉ số mới</th>
+                                    <th>Lượng dùng</th><th>Kỳ thu hộ</th><th>Đơn giá</th><th>Số tiền</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rpUsageList"></tbody>
+                        </table>
+                    </div>
+                    <p id="rpUsageEmpty" class="muted" hidden>Chưa có chỉ số điện, nước nào của hộ.</p>
+                    <p class="muted small">Chỉ số của tháng nào được tính tiền ở kỳ thu hộ của tháng sau. Internet xem ở trang Khoản cần đóng.</p>
+                </section>
+            </div>
+        </div>
+    }
+    else
+    {
+        <p class="empty-state">Tính năng dịch vụ chưa được bật.</p>
+    }
+</section>
+
+<ResidentLabels />

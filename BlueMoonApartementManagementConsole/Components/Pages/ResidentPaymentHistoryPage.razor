@@ -1,0 +1,38 @@
+@page "/cu-dan/lich-su-thanh-toan"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Lịch sử thanh toán - Bluemoon</PageTitle>
+
+<section class="page resident-portal">
+    <div class="page-head">
+        <h1>Lịch sử thanh toán</h1>
+        <p class="muted">Các lần nộp phí đã được ghi nhận cho hộ của bạn.</p>
+    </div>
+
+    <div id="rpAlert" class="alert" role="alert" hidden></div>
+
+    <div class="card-box">
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Kỳ</th>
+                        <th>Số tiền</th>
+                        <th>Ngày nộp</th>
+                        <th>Xác nhận lúc</th>
+                        <th>Phương thức</th>
+                        <th>Nội dung</th>
+                        <th>Biên nhận</th>
+                    </tr>
+                </thead>
+                <tbody id="rpPaymentList"></tbody>
+            </table>
+        </div>
+        <p id="rpPaymentEmpty" class="muted" hidden>Chưa có lần nộp nào được ghi nhận.</p>
+    </div>
+</section>
+
+<ResidentLabels />

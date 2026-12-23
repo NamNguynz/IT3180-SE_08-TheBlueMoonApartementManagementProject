@@ -1,0 +1,71 @@
+@page "/cu-dan/gui-xe"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
+@inject IOptions<FeatureOptions> Features
+
+<PageTitle>Gửi xe - Bluemoon</PageTitle>
+
+<section class="page resident-portal">
+    <div class="page-head">
+        <h1>Gửi xe</h1>
+        <p class="muted">Tự chọn chỗ đỗ còn trống và đăng ký xe gửi của bạn.</p>
+    </div>
+
+    <div id="rpAlert" class="alert" role="alert" hidden></div>
+
+    @if (Features.Value.ServicesV2)
+    {
+        @* Cư dân tự chọn chỗ trống; hạn mức mỗi người do ParkingOptions quy định (mặc định 3). *@
+        <div id="rpTabParking">
+            <section class="card-box" aria-labelledby="rpParkingSlotsTitle">
+                <div class="ap-section-heading">
+                    <div>
+                        <h2 id="rpParkingSlotsTitle" class="card-title">Chọn chỗ gửi xe</h2>
+                        <p id="rpParkingSummary" class="muted small">Đang tải...</p>
+                    </div>
+                    <span id="rpParkingLimitBadge" class="badge badge-muted"></span>
+                </div>
+                <div id="rpParkingGrid" class="rp-slot-board"></div>
+            </section>
+
+            <section class="card-box" aria-labelledby="rpParkingRegisterTitle">
+                <h2 id="rpParkingRegisterTitle" class="card-title">Đăng ký xe vào chỗ đã chọn</h2>
+                <form id="rpParkingForm" class="filter-bar">
+                    <label>Chỗ đỗ đã chọn
+                        <input id="rpParkingSelectedSlot" readonly placeholder="Bấm một ô trống trên lưới" />
+                    </label>
+                    <label>Loại xe
+                        <select name="vehicleTypeId" id="rpParkingTypeSelect" required></select>
+                    </label>
+                    <label>Biển số (bỏ trống nếu loại xe không cần)
+                        <input name="plate" maxlength="20" placeholder="Ví dụ: 29A12345" />
+                    </label>
+                    <div class="filter-actions">
+                        <button type="submit" id="rpParkingSubmit" class="btn-approve" disabled>Đăng ký gửi xe</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card-box" aria-labelledby="rpMyVehiclesTitle">
+                <h2 id="rpMyVehiclesTitle" class="card-title">Xe tôi đang gửi</h2>
+                <div class="fee-table-scroll">
+                    <table class="data-table">
+                        <thead><tr><th>Loại xe</th><th>Biển số</th><th>Chỗ đỗ</th><th>Từ ngày</th><th></th></tr></thead>
+                        <tbody id="rpMyVehicleRows"></tbody>
+                    </table>
+                </div>
+                <p id="rpMyVehicleEmpty" class="muted" hidden>Bạn chưa gửi xe nào.</p>
+            </section>
+        </div>
+    }
+    else
+    {
+        <p class="empty-state">Tính năng gửi xe chưa được bật.</p>
+    }
+</section>
+
+<ResidentLabels />

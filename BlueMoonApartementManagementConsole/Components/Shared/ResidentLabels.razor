@@ -1,0 +1,45 @@
+@using BlueMoonApartementManagementConsole.Models
+
+@* Nhãn dùng chung cho mọi trang cư dân: resident-portal.js đọc các datalist này để hiện trạng thái/phương thức
+   thay vì tự viết lại nhãn. Mỗi trang cư dân đặt <ResidentLabels /> một lần. *@
+<datalist id="rpRelationshipLabels">
+    @foreach (var (relationship, label) in ResidentRelationshipLabels.All)
+    {
+        <option value="@relationship">@label</option>
+    }
+</datalist>
+<datalist id="rpResidenceLabels">
+    @foreach (var (status, label) in ResidentChangeLabels.Statuses)
+    {
+        <option value="@status">@label</option>
+    }
+</datalist>
+<datalist id="rpClaimStatusLabels">
+    <option value="ChoDuyet">Chờ duyệt</option>
+    <option value="ChapNhan">Đã chấp nhận</option>
+    <option value="TuChoi">Bị từ chối</option>
+</datalist>
+<datalist id="rpPaymentMethodLabels">
+    @foreach (var (method, label) in PaymentLabels.Methods)
+    {
+        <option value="@method">@label</option>
+    }
+</datalist>
+<datalist id="rpPaymentStatusLabels">
+    @foreach (var (status, label) in PaymentLabels.Statuses)
+    {
+        <option value="@status">@label</option>
+    }
+</datalist>
+<datalist id="rpOwnershipRoleLabels">
+    @foreach (var (role, label) in ApartmentOwnershipRoleLabels.All)
+    {
+        <option value="@role">@label</option>
+    }
+</datalist>
+<datalist id="rpIntentStatusLabels">
+    @foreach (var (status, label) in OnlinePaymentLabels.IntentStatuses)
+    {
+        <option value="@status">@label</option>
+    }
+</datalist>
