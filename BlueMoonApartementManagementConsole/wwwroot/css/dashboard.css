@@ -394,6 +394,15 @@ h1, h2, h3, h4 {
     transition: background 0.15s ease, color 0.15s ease;
 }
 
+/* Link cấp 1 (Trang chủ, Hộ của tôi…) thẳng cột với tiêu đề nhóm:
+   cùng mốc 14px thay vì bị thụt thêm 10px margin như link nằm trong nhóm. */
+.dash-nav > .nav-link {
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 14px;
+    padding-right: 14px;
+}
+
 .nav-link:hover {
     background: var(--sidebar-hover);
 }
