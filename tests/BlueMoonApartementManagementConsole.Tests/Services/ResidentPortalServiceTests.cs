@@ -17,7 +17,9 @@ public class ResidentPortalServiceTests
 {
     private readonly FakeResidentPortalRepository _repo = new();
     private readonly FakeAuditService _audit = new();
+    private readonly FakeNotificationPublisher _notifications = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero));
+    private readonly FakeResidentPeriodAccessRepository _periodAccess;
     private readonly ResidentPortalService _service;
     private readonly HouseholdEntity _household;
     private readonly ResidentEntity _head;
@@ -25,7 +27,8 @@ public class ResidentPortalServiceTests
 
     public ResidentPortalServiceTests()
     {
-        _service = new ResidentPortalService(_repo, _audit, _clock);
+        _periodAccess = new FakeResidentPeriodAccessRepository(_repo.Residents);
+        _service = new ResidentPortalService(_repo, new ResidentPeriodAccessService(_periodAccess), _audit, _notifications, _clock);
 
         var building = new BuildingEntity { Id = 1, Name = "Tòa A" };
         var apartment = new ApartmentEntity { Id = 1, Code = "A-101", Building = building };
@@ -106,6 +109,67 @@ public class ResidentPortalServiceTests
         Assert.Null(await _service.GetMyHouseholdAsync(99));
     }
 
+    // ===== Trang chủ: căn hộ của tôi =====
+
+    [Fact]
+    public async Task GetMyHome_LivingApartmentAndOwnedApartments_AreMerged()
+    {
+        _head.UserId = 5;
+        var owned = new ApartmentEntity
+        {
+            Id = 3, Code = "B-201", Building = _household.Apartment!.Building, Floor = 2, Area = 80m
+        };
+        _repo.Ownerships.Add(Ownership(1, owned, ApartmentOwnershipRole.ChuSoHuu));
+        // Đang ở và cũng có quyền trên chính căn đó: gộp một dòng, vẫn giữ cờ đang ở.
+        _repo.Ownerships.Add(Ownership(2, _household.Apartment, ApartmentOwnershipRole.NguoiThue));
+
+        var result = await _service.GetMyHomeAsync(5);
+
+        Assert.NotNull(result);
+        Assert.Equal("Nguyễn Văn Chủ", result!.FullName);
+        Assert.Equal(2, result.Apartments.Count);
+        var living = Assert.Single(result.Apartments, a => a.ApartmentId == 1);
+        Assert.True(living.IsResiding);
+        Assert.Equal("A-101", living.Code);
+        Assert.Equal(ApartmentOwnershipRole.NguoiThue, living.OwnershipRole);
+        var other = Assert.Single(result.Apartments, a => a.ApartmentId == 3);
+        Assert.False(other.IsResiding);
+        Assert.Equal("B-201", other.Code);
+        Assert.Equal(ApartmentOwnershipRole.ChuSoHuu, other.OwnershipRole);
+    }
+
+    [Fact]
+    public async Task GetMyHome_IgnoresEndedOwnership()
+    {
+        _head.UserId = 5;
+        var apartment = new ApartmentEntity { Id = 4, Code = "C-301", Building = _household.Apartment!.Building };
+        var ownership = Ownership(3, apartment, ApartmentOwnershipRole.ChuSoHuu);
+        ownership.ToDate = new DateOnly(2026, 1, 1);
+        _repo.Ownerships.Add(ownership);
+
+        var result = await _service.GetMyHomeAsync(5);
+
+        Assert.NotNull(result);
+        Assert.DoesNotContain(result!.Apartments, a => a.ApartmentId == 4);
+    }
+
+    [Fact]
+    public async Task GetMyHome_UnlinkedAccount_ReturnsNull()
+    {
+        Assert.Null(await _service.GetMyHomeAsync(99));
+    }
+
+    private ApartmentOwnershipEntity Ownership(int id, ApartmentEntity apartment, ApartmentOwnershipRole role) => new()
+    {
+        Id = id,
+        ApartmentId = apartment.Id,
+        Apartment = apartment,
+        ResidentId = _head.Id,
+        Resident = _head,
+        Role = role,
+        FromDate = new DateOnly(2026, 1, 1)
+    };
+
     // ===== Gửi yêu cầu liên kết =====
 
     [Fact]
@@ -121,6 +185,13 @@ public class ResidentPortalServiceTests
         Assert.Equal(_clock.GetUtcNow(), claim.CreatedAt);
         Assert.Equal(TimeSpan.Zero, claim.ProposedDateOfBirth.Offset);
         Assert.Contains(_audit.Entries, e => e.Action == AuditAction.SubmitResidentClaim);
+
+        // Hàng đợi BQT nhận thông báo xác thực, không phải hộ nào khác.
+        var notice = Assert.Single(_notifications.Published);
+        Assert.Equal(NotificationAudience.ManagementBoard, notice.Audience);
+        Assert.Null(notice.HouseholdId);
+        Assert.Contains("HK-0001", notice.Content);
+        Assert.Equal(5, notice.ActorId);
     }
 
     [Theory]
@@ -216,6 +287,11 @@ public class ResidentPortalServiceTests
         Assert.Equal("Khớp giấy tờ", claim.ReviewNote);
         Assert.Equal(1, claim.ReviewedById);
         Assert.Contains(_audit.Entries, e => e.Action == AuditAction.ApproveResidentClaim);
+
+        var notice = Assert.Single(_notifications.Published);
+        Assert.Equal(NotificationAudience.Household, notice.Audience);
+        Assert.Equal(_household.Id, notice.HouseholdId);
+        Assert.Equal(1, notice.ActorId);
     }
 
     [Fact]
@@ -432,6 +508,24 @@ public class ResidentPortalServiceTests
         Assert.Empty(await _service.GetMyPaymentHistoryAsync(99));
     }
 
+    [Fact]
+    public async Task DuesAndPayments_MovedOut_KeepOnlyPeriodsChargedUpToTheMoveOutDate()
+    {
+        _head.UserId = 5;
+        _head.ResidenceStatus = ResidenceStatus.DaChuyenDi;
+        SeedBilling(); // kỳ 12/2026, ngày tính phí 01/12/2026
+
+        // G5-14: chuyển đi 30/11 thì kỳ tính phí 01/12 là kỳ mới, không còn hiện
+        _periodAccess.MoveOutDates[_head.Id] = new DateOnly(2026, 11, 30);
+        Assert.Empty(await _service.GetMyDuesAsync(5));
+        Assert.Empty(await _service.GetMyPaymentHistoryAsync(5));
+
+        // Chuyển đi đúng ngày tính phí: kỳ đó là kỳ cũ, vẫn thấy số còn thiếu và lần đã nộp
+        _periodAccess.MoveOutDates[_head.Id] = new DateOnly(2026, 12, 1);
+        Assert.Equal(290_000m, Assert.Single(await _service.GetMyDuesAsync(5)).Remaining);
+        Assert.Equal(200_000m, Assert.Single(await _service.GetMyPaymentHistoryAsync(5)).Amount);
+    }
+
     private sealed class FakeResidentPortalRepository : IResidentPortalRepository
     {
         private int _nextClaimId = 1;
@@ -440,6 +534,7 @@ public class ResidentPortalServiceTests
         public List<ResidentClaimEntity> Claims { get; } = [];
         public List<ReceivableEntity> Receivables { get; } = [];
         public List<PaymentEntity> Payments { get; } = [];
+        public List<ApartmentOwnershipEntity> Ownerships { get; } = [];
         public int SaveCount { get; private set; }
 
         public Task<ResidentEntity?> GetResidentByUserIdAsync(int userId, CancellationToken ct = default) =>
@@ -456,6 +551,9 @@ public class ResidentPortalServiceTests
 
         public Task<ResidentEntity?> GetResidentByIdAsync(int id, CancellationToken ct = default) =>
             Task.FromResult(Residents.FirstOrDefault(r => r.Id == id));
+
+        public Task<List<ResidentEntity>> GetUnlinkedResidentsAsync(CancellationToken ct = default) =>
+            Task.FromResult(Residents.Where(r => r.UserId == null).ToList());
 
         public Task AddClaimAsync(ResidentClaimEntity claim, CancellationToken ct = default)
         {
@@ -481,6 +579,20 @@ public class ResidentPortalServiceTests
             Task.FromResult(Residents.Where(r => r.UserId == userId)
                 .Select(r => (int?)r.HouseholdId).FirstOrDefault());
 
+        public Task<List<ApartmentOwnershipEntity>> GetActiveOwnershipsByResidentAsync(
+            int residentId, CancellationToken ct = default) =>
+            Task.FromResult(Ownerships
+                .Where(o => o.ResidentId == residentId && o.ToDate == null)
+                .OrderBy(o => o.Apartment.Code)
+                .ToList());
+
+        public Task<(string? PhoneNumber, string? Email)> GetContactByUserIdAsync(
+            int userId, CancellationToken ct = default)
+        {
+            var resident = Residents.FirstOrDefault(r => r.UserId == userId);
+            return Task.FromResult((resident?.PhoneNumber, resident?.Email));
+        }
+
         public Task<List<ReceivableEntity>> GetReceivablesByHouseholdAsync(
             int householdId, CancellationToken ct = default) =>
             Task.FromResult(Receivables.Where(r => r.HouseholdId == householdId).ToList());
@@ -495,5 +607,20 @@ public class ResidentPortalServiceTests
             SaveCount++;
             return Task.CompletedTask;
         }
+    }
+
+    /// <summary>Đọc nhân khẩu từ cùng danh sách với kho cổng cư dân; ngày chuyển đi đặt theo id nhân khẩu.</summary>
+    private sealed class FakeResidentPeriodAccessRepository(List<ResidentEntity> residents) : IResidentPeriodAccessRepository
+    {
+        public Dictionary<int, DateOnly> MoveOutDates { get; } = [];
+
+        public Task<ResidentOfUser?> GetResidentOfUserAsync(int userId, CancellationToken ct = default) =>
+            Task.FromResult(residents
+                .Where(r => r.UserId == userId)
+                .Select(r => new ResidentOfUser(r.Id, r.HouseholdId, r.ResidenceStatus))
+                .FirstOrDefault());
+
+        public Task<DateOnly?> GetMoveOutDateAsync(int residentId, CancellationToken ct = default) =>
+            Task.FromResult(MoveOutDates.TryGetValue(residentId, out var day) ? day : (DateOnly?)null);
     }
 }

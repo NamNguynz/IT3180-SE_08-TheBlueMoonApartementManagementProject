@@ -60,20 +60,57 @@
                     </NavLink>
 
                     <AuthorizeView Roles="CU_DAN">
-                        <NavLink class="nav-link" href="/cu-dan" Match="NavLinkMatch.All">
-                            <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/person.svg'); width: 18px; height: 18px;"></span>
-                            <span>Hộ của tôi</span>
-                        </NavLink>
-                        <NavLink class="nav-link" href="/cu-dan/tuong-tac">
-                            <span class="nav-icon" aria-hidden="true" style="--icon: url('/images/svg/bell.svg'); width: 18px; height: 18px;"></span>
-                            <span>Tương tác cư dân</span>
-                        </NavLink>
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/person.svg')"></span>
+                                <span>Hộ của tôi</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/cu-dan/ho-cua-toi">Thông tin hộ gia đình</NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/yeu-cau-lien-ket">Yêu cầu liên kết</NavLink>
+                            </div>
+                        </details>
+
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/credit-card.svg')"></span>
+                                <span>Khoản nộp</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/cu-dan/khoan-can-dong">Khoản cần đóng</NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/lich-su-thanh-toan">Lịch sử thanh toán</NavLink>
+                                @if (Features.Value.ServicesV2)
+                                {
+                                    <NavLink class="nav-link" href="/cu-dan/dich-vu">Dịch vụ</NavLink>
+                                    <NavLink class="nav-link" href="/cu-dan/gui-xe">Gửi xe</NavLink>
+                                }
+                            </div>
+                        </details>
+
+                        <details class="nav-group" open>
+                            <summary class="nav-title">
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/bell.svg')"></span>
+                                <span>Tương tác cư dân</span>
+                                <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
+                            </summary>
+                            <div class="nav-items">
+                                <NavLink class="nav-link" href="/cu-dan/thong-bao">
+                                    Thông báo vận hành
+                                    <span class="nav-badge" data-notif-badge aria-label="Số thông báo chưa đọc" hidden></span>
+                                </NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/phan-anh">Gửi phản ánh, khiếu nại</NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/bieu-quyet">Biểu quyết</NavLink>
+                                <NavLink class="nav-link" href="/cu-dan/lay-y-kien">Lấy ý kiến</NavLink>
+                            </div>
+                        </details>
                     </AuthorizeView>
 
                     <AuthorizeView Roles="BQT">
                         <details class="nav-group" open>
                             <summary class="nav-title">
-                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/home.svg')"></span>
+                                <span class="icon" aria-hidden="true" style="--icon: url('/images/svg/people.svg')"></span>
                                 <span>Căn hộ và cư dân</span>
                                 <span class="nav-chevron icon" aria-hidden="true" style="--icon: url('/images/svg/chevron-bottom.svg')"></span>
                             </summary>
@@ -82,6 +119,7 @@
                                 <NavLink class="nav-link" href="/can-ho/danh-sach">Danh sách căn hộ</NavLink>
                                 <NavLink class="nav-link" href="/nhan-khau/ho">Hộ và nhân khẩu</NavLink>
                                 <NavLink class="nav-link" href="/nhan-khau/bien-dong">Biến động nhân khẩu</NavLink>
+                                <NavLink class="nav-link" href="/nhan-khau/bao-cao-cu-tru">Báo cáo cư trú</NavLink>
                             </div>
                         </details>
                     </AuthorizeView>
@@ -98,6 +136,7 @@
                                 <NavLink class="nav-link" href="/ky-thu">Kỳ thu</NavLink>
                                 <NavLink class="nav-link" href="/thu-tien">Ghi nhận thanh toán</NavLink>
                                 <NavLink class="nav-link" href="/doi-soat">Đối soát chuyển khoản</NavLink>
+                                <NavLink class="nav-link" href="/chung-tu">Chứng từ thu phí</NavLink>
                                 <NavLink class="nav-link" href="/cong-no">Công nợ</NavLink>
                                 <NavLink class="nav-link" href="/dong-gop">Đợt đóng góp</NavLink>
                             </div>
@@ -143,7 +182,7 @@
                                 <NavLink class="nav-link" href="/quan-tri/tai-khoan">Tài khoản và phân quyền</NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/duyet-tai-khoan">Duyệt tài khoản</NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/duyet-cu-dan">Duyệt liên kết cư dân</NavLink>
-                                <NavLink class="nav-link" href="/quan-tri/tuong-tac">Thông báo và phản ánh</NavLink>
+                                <NavLink class="nav-link" href="/quan-tri/tuong-tac">Thông báo và phản ánh <span class="nav-badge" data-notif-badge aria-label="Số thông báo chưa đọc" hidden></span></NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/bieu-quyet">Biểu quyết</NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/co-so-vat-chat">CSVC và bảo trì</NavLink>
                                 <NavLink class="nav-link" href="/quan-tri/nhat-ky">Nhật ký</NavLink>
@@ -232,10 +271,22 @@
                             var notificationsUrl = role == "CU_DAN"
                                 ? "/cu-dan/tuong-tac#resident-notifications"
                                 : "/quan-tri/tuong-tac#admin-notifications";
-                            <a class="icon-btn notif-btn" href="@notificationsUrl"
-                               aria-label="Mở thông báo" title="Mở thông báo">
-                                <span class="icon icon-lg" aria-hidden="true" style="--icon: url('/images/svg/bell.svg')"></span>
-                            </a>
+                            <div class="notif-wrap">
+                                <button type="button" class="icon-btn notif-btn" data-action="toggle-notifications"
+                                        aria-haspopup="true" aria-expanded="false" aria-label="Thông báo" title="Thông báo">
+                                    <span class="icon icon-lg" aria-hidden="true" style="--icon: url('/images/svg/bell.svg')"></span>
+                                    <span class="notif-dot" data-notif-dot aria-hidden="true" hidden></span>
+                                </button>
+                                <div class="notif-popover" data-notif-popover hidden>
+                                    <div class="notif-head">
+                                        <strong>Thông báo</strong>
+                                        <a href="@notificationsUrl">Xem tất cả</a>
+                                    </div>
+                                    <div class="notif-list" data-notif-list>
+                                        <p class="notif-empty muted small">Đang tải…</p>
+                                    </div>
+                                </div>
+                            </div>
                         }
 
                         <span class="status-pill">
@@ -290,11 +341,13 @@
         ["can-ho/danh-sach"] = "Danh sách căn hộ",
         ["nhan-khau/ho"] = "Hộ và nhân khẩu",
         ["nhan-khau/bien-dong"] = "Biến động nhân khẩu",
+        ["nhan-khau/bao-cao-cu-tru"] = "Báo cáo cư trú",
         ["khoan-thu/danh-muc"] = "Danh mục khoản thu",
         ["don-gia"] = "Đơn giá",
         ["ky-thu"] = "Kỳ thu",
         ["thu-tien"] = "Ghi nhận thanh toán",
         ["doi-soat"] = "Đối soát chuyển khoản",
+        ["chung-tu"] = "Chứng từ thu phí",
         ["cong-no"] = "Công nợ",
         ["dong-gop"] = "Đợt đóng góp",
         ["dich-vu/gui-xe"] = "Gửi xe",

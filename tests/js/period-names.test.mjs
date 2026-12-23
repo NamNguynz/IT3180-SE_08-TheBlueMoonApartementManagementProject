@@ -147,12 +147,13 @@ async function openPortal(dues, payments = []) {
     const claimForm = fakeForm('rpClaimForm', { mode: new FakeElement('select', { name: 'mode', value: 'link' }) });
     claimForm.querySelectorAll = () => [];
     await loadPage('resident-portal.js', {
-        elements: [named('div', 'rpTabHousehold'), list, paymentRows, claimForm],
+        elements: [named('div', 'rpTabHousehold', { className: 'resident-portal' }), list, paymentRows, claimForm],
         rootId: 'rpTabHousehold',
         respond: (url) => {
             if (url === '/api/cu-dan/khoan-can-dong') return jsonResponse(200, dues);
             if (url === '/api/cu-dan/lich-su-thanh-toan') return jsonResponse(200, payments);
             if (url === '/api/cu-dan/ho-cua-toi') return jsonResponse(404, {});
+            if (url === '/api/cu-dan/gui-xe') return jsonResponse(200, { maxSlots: 3, usedSlots: 0, vehicles: [], slots: [], vehicleTypes: [] });
             return jsonResponse(200, []);
         }
     });

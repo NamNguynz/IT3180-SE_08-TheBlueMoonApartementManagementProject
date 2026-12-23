@@ -227,7 +227,9 @@ export async function loadPage(scriptName, {
         // Chỉ hỗ trợ dạng '#root #id' hoặc '#id' như các file trong wwwroot/js đang dùng
         querySelector: (selector) => {
             const last = selector.trim().split(/\s+/).at(-1);
-            return last.startsWith('#') ? findById(last.slice(1)) : root?.querySelector(last) ?? null;
+            if (last.startsWith('#')) return findById(last.slice(1));
+            if (root?.matches?.(last)) return root;
+            return root?.querySelector(last) ?? null;
         },
         // Như querySelector: chỉ hiểu bộ chọn đơn giản, với bộ chọn có nhiều phần thì dùng phần cuối ('.a .b' -> '.b')
         querySelectorAll: (selector) => {
@@ -284,7 +286,7 @@ export async function loadPage(scriptName, {
     };
 
     const context = vm.createContext({
-        document, window, location, fetch, URLSearchParams, FormData, setTimeout, console, Option, MutationObserver
+        document, window, location, fetch, URLSearchParams, FormData, setTimeout, clearTimeout, console, Option, MutationObserver
     });
     const source = readFileSync(path.join(JS_DIR, scriptName), 'utf8');
     vm.runInContext(source, context, { filename: scriptName });

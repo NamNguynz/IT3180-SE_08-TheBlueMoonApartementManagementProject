@@ -32,7 +32,6 @@
     margin: 0;
 }
 
-.demo-bank-header p,
 .demo-bank-hint {
     margin: 2px 0 0;
     color: var(--muted, #526176);

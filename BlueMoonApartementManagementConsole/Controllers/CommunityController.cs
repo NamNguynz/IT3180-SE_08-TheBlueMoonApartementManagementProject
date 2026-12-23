@@ -27,6 +27,12 @@ public sealed class CommunityController(ICommunityService community) : Controlle
     public async Task<ActionResult<IReadOnlyList<NotificationResponse>>> GetNotifications(CancellationToken ct) =>
         Ok(await community.GetNotificationsAsync(UserId, IsBqt, ct));
 
+    /// <summary>API đếm riêng cho badge: chỉ trả số chưa đọc, không tải cả danh sách thông báo.</summary>
+    [HttpGet("thong-bao/chua-doc")]
+    [Authorize(Roles = "BQT,CU_DAN")]
+    public async Task<ActionResult<UnreadNotificationCountResponse>> GetUnreadNotificationCount(CancellationToken ct) =>
+        Ok(new UnreadNotificationCountResponse(await community.GetUnreadNotificationCountAsync(UserId, IsBqt, ct)));
+
     [HttpPost("thong-bao")]
     [Authorize(Policy = "QuanTriHeThong")]
     public async Task<IActionResult> CreateNotification(
@@ -34,9 +40,9 @@ public sealed class CommunityController(ICommunityService community) : Controlle
         ToActionResult(await community.CreateNotificationAsync(ActorId, request, ct));
 
     [HttpPost("thong-bao/{notificationId:int}/da-doc")]
-    [Authorize(Roles = "CU_DAN")]
+    [Authorize(Roles = "BQT,CU_DAN")]
     public async Task<IActionResult> MarkNotificationRead(int notificationId, CancellationToken ct) =>
-        ToActionResult(await community.MarkNotificationReadAsync(UserId, notificationId, ct));
+        ToActionResult(await community.MarkNotificationReadAsync(UserId, IsBqt, notificationId, ct));
 
     [HttpGet("phan-anh")]
     [Authorize(Roles = "BQT,CU_DAN")]
@@ -68,7 +74,7 @@ public sealed class CommunityController(ICommunityService community) : Controlle
     [Authorize(Policy = "QuanTriHeThong")]
     public async Task<IActionResult> ReviewComplaint(
         int complaintId, [FromBody] ComplaintReviewRequest request, CancellationToken ct) =>
-        ToActionResult(await community.ReviewComplaintAsync(complaintId, request, ct));
+        ToActionResult(await community.ReviewComplaintAsync(ActorId, complaintId, request, ct));
 
     [HttpGet("phan-anh/{complaintId:int}/tep/{storedName}")]
     [Authorize(Roles = "BQT,CU_DAN")]

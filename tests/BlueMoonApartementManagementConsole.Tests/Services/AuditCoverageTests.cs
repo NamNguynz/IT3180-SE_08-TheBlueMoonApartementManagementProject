@@ -23,8 +23,8 @@ public class AuditCoverageTests
 
     public AuditCoverageTests()
     {
-        _auth = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance);
-        _accounts = new AccountManagementService(_repo, _hasher, _audit);
+        _auth = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance, new FakeNotificationPublisher());
+        _accounts = new AccountManagementService(_repo, _hasher, _audit, new FakeNotificationPublisher());
         _admin = _repo.Seed("admin", UserRole.BQT);
     }
 
@@ -52,7 +52,7 @@ public class AuditCoverageTests
     [Trait("TestId", "N5")]
     public async Task CreateAccount_LogsOneEntry_ByAdmin_TargetIsNewUser()
     {
-        var result = await _accounts.CreateAsync(_admin.Id, new CreateAccountRequest("ketoan01", "Tran Thi B", UserRole.KE_TOAN));
+        var result = await _accounts.CreateAsync(_admin.Id, new CreateAccountRequest("ketoan01", "Tran Thi B", UserRole.CU_DAN));
         Assert.Equal(ManageStatus.Success, result.Status);
         Assert.Equal(UserRole.CU_DAN, _repo.Users.Single(u => u.Id == result.Id).Role);
 

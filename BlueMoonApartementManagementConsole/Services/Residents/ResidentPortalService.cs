@@ -8,7 +8,9 @@ namespace BlueMoonApartementManagementConsole.Services;
 
 public sealed class ResidentPortalService(
     IResidentPortalRepository repo,
+    IResidentPeriodAccessService periodAccess,
     IAuditService audit,
+    INotificationPublisher notifications,
     TimeProvider clock) : IResidentPortalService
 {
     public async Task<ResidentHouseholdResponse?> GetMyHouseholdAsync(int userId, CancellationToken ct = default)
@@ -37,6 +39,39 @@ public sealed class ResidentPortalService(
             household.Apartment?.Code ?? string.Empty,
             household.Apartment?.Building?.Name ?? string.Empty,
             members);
+    }
+
+    /// <summary>
+    /// Trang chủ cư dân: căn hộ đang ở (theo hộ khẩu) gộp với các căn có quyền sở hữu/thuê còn hiệu lực.
+    /// Quyền sở hữu không sinh khoản thu; chỉ để hiển thị và đối chiếu.
+    /// </summary>
+    public async Task<ResidentHomeResponse?> GetMyHomeAsync(int userId, CancellationToken ct = default)
+    {
+        var resident = await repo.GetResidentByUserIdAsync(userId, ct);
+        if (resident is null)
+            return null;
+
+        var apartments = new Dictionary<int, ResidentHomeApartmentResponse>();
+        if (resident.Household?.Apartment is { } living)
+        {
+            apartments[living.Id] = new(living.Id, living.Code, living.Building?.Name ?? string.Empty,
+                living.Floor, living.Area, living.Status, IsResiding: true, OwnershipRole: null);
+        }
+
+        foreach (var ownership in await repo.GetActiveOwnershipsByResidentAsync(resident.Id, ct))
+        {
+            var apartment = ownership.Apartment;
+            apartments[apartment.Id] = apartments.TryGetValue(apartment.Id, out var existing)
+                ? existing with { OwnershipRole = ownership.Role }
+                : new(apartment.Id, apartment.Code, apartment.Building?.Name ?? string.Empty,
+                    apartment.Floor, apartment.Area, apartment.Status, IsResiding: false, ownership.Role);
+        }
+
+        return new ResidentHomeResponse(resident.FullName,
+            apartments.Values
+                .OrderByDescending(a => a.IsResiding)
+                .ThenBy(a => a.Code)
+                .ToList());
     }
 
     public async Task<ProfileOperationResult<ResidentClaimResponse>> SubmitLinkClaimAsync(
@@ -90,6 +125,10 @@ public sealed class ResidentPortalService(
 
         await audit.LogAsync(AuditAction.SubmitResidentClaim, actorName, userId, claim.Id.ToString(),
             $"Gửi yêu cầu liên kết tài khoản với hộ {householdNumber}", ct);
+        await notifications.NotifyManagementBoardAsync(
+            "Yêu cầu xác thực hồ sơ cư dân",
+            $"Tài khoản {actorName} gửi yêu cầu liên kết với hộ {householdNumber}. Vào mục Duyệt liên kết cư dân để xử lý.",
+            userId, ct);
 
         var saved = await repo.GetClaimByIdAsync(claim.Id, ct);
         return new(ProfileStatus.Success, Map(saved ?? claim));
@@ -151,6 +190,10 @@ public sealed class ResidentPortalService(
 
         await audit.LogAsync(AuditAction.SubmitResidentClaim, actorName, userId, claim.Id.ToString(),
             $"Gửi yêu cầu khai báo nhân khẩu mới tại hộ {householdNumber}", ct);
+        await notifications.NotifyManagementBoardAsync(
+            "Yêu cầu xác thực hồ sơ cư dân",
+            $"Tài khoản {actorName} gửi yêu cầu khai báo nhân khẩu mới tại hộ {householdNumber}. Vào mục Duyệt liên kết cư dân để xử lý.",
+            userId, ct);
 
         var saved = await repo.GetClaimByIdAsync(claim.Id, ct);
         return new(ProfileStatus.Success, Map(saved ?? claim));
@@ -160,16 +203,21 @@ public sealed class ResidentPortalService(
         int userId, CancellationToken ct = default) =>
         (await repo.GetClaimsByUserAsync(userId, ct)).Select(Map).ToList();
 
-    /// <summary>PBI-017: các kỳ thu của hộ mình, gồm từng khoản, đơn giá, cơ sở tính và số còn thiếu.</summary>
+    /// <summary>
+    /// PBI-017: các kỳ thu của hộ mình, gồm từng khoản, đơn giá, cơ sở tính và số còn thiếu.
+    /// Người đã chuyển đi chỉ thấy các kỳ trước khi chuyển (G5-14, cùng quy tắc với chứng từ và mã QR).
+    /// </summary>
     public async Task<IReadOnlyList<ResidentDueResponse>> GetMyDuesAsync(
         int userId, CancellationToken ct = default)
     {
-        var householdId = await repo.GetHouseholdIdByUserIdAsync(userId, ct);
-        if (householdId is null)
+        var access = await periodAccess.GetAsync(userId, ct);
+        if (access is null)
             return [];
 
-        var receivables = await repo.GetReceivablesByHouseholdAsync(householdId.Value, ct);
-        var payments = await repo.GetPaymentsByHouseholdAsync(householdId.Value, ct);
+        var receivables = (await repo.GetReceivablesByHouseholdAsync(access.HouseholdId, ct))
+            .Where(r => access.CanSee(r.BillingPeriodItem.BillingPeriod.ChargeDate))
+            .ToList();
+        var payments = await repo.GetPaymentsByHouseholdAsync(access.HouseholdId, ct);
         var paidByPeriod = payments
             .GroupBy(p => p.BillingPeriodId)
             .ToDictionary(g => g.Key, g => g.Sum(p => p.Amount));
@@ -215,18 +263,24 @@ public sealed class ResidentPortalService(
             .ToList();
     }
 
-    /// <summary>PBI-018: lịch sử các lần nộp đã được Kế toán xác nhận của hộ mình.</summary>
+    /// <summary>
+    /// PBI-018: lịch sử các lần nộp đã được Kế toán xác nhận của hộ mình.
+    /// Người đã chuyển đi chỉ thấy lần nộp của các kỳ trước khi chuyển (G5-14).
+    /// </summary>
     public async Task<IReadOnlyList<ResidentPaymentResponse>> GetMyPaymentHistoryAsync(
         int userId, CancellationToken ct = default)
     {
-        var householdId = await repo.GetHouseholdIdByUserIdAsync(userId, ct);
-        if (householdId is null)
+        var access = await periodAccess.GetAsync(userId, ct);
+        if (access is null)
             return [];
 
-        var payments = await repo.GetPaymentsByHouseholdAsync(householdId.Value, ct);
-        return payments.Select(p => new ResidentPaymentResponse(
-            p.Id, p.BillingPeriod.Year, p.BillingPeriod.Month, p.BillingPeriod.Kind, p.Amount,
-            p.PaidAt, p.RecordedAt, p.Method, p.Reference, p.Note)).ToList();
+        var payments = await repo.GetPaymentsByHouseholdAsync(access.HouseholdId, ct);
+        return payments
+            .Where(p => access.CanSee(p.BillingPeriod.ChargeDate))
+            .Select(p => new ResidentPaymentResponse(
+                p.Id, p.BillingPeriod.Year, p.BillingPeriod.Month, p.BillingPeriod.Kind, p.Amount,
+                p.PaidAt, p.RecordedAt, p.Method, p.Reference, p.Note))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<ResidentClaimResponse>> GetPendingClaimsAsync(
@@ -286,6 +340,17 @@ public sealed class ResidentPortalService(
             ? $"Duyệt tạo hồ sơ nhân khẩu cho tài khoản {claim.User.Username} tại hộ {claim.Household?.HouseholdNumber}"
             : $"Duyệt liên kết tài khoản {claim.User.Username} với nhân khẩu #{claim.ResidentId}";
         await audit.LogAsync(AuditAction.ApproveResidentClaim, actorName, actorId, claim.Id.ToString(), detail, ct);
+
+        // Hộ biết khi có tài khoản được xác nhận gắn với hộ mình
+        var householdId = claim.HouseholdId ?? claim.Resident?.HouseholdId;
+        if (householdId is { } targetHouseholdId)
+        {
+            await notifications.NotifyHouseholdAsync(
+                targetHouseholdId,
+                "Yêu cầu hồ sơ cư dân đã được duyệt",
+                $"Tài khoản {claim.User.Username} đã được Ban quản trị xác nhận gắn với hộ của bạn.",
+                actorId, ct);
+        }
 
         return new(ProfileStatus.Success, Map(claim));
     }

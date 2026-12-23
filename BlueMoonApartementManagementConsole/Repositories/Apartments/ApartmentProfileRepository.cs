@@ -102,6 +102,33 @@ public sealed class ApartmentProfileRepository(AppDbContext db, IPersonalDataEnc
     public async Task AddHouseholdAsync(HouseholdEntity household, CancellationToken ct = default) =>
         await db.Households.AddAsync(household, ct);
 
+    /// <summary>Quyền đang hiệu lực trước, sau đó là quyền đã kết thúc, mỗi nhóm mới nhất trước.</summary>
+    public Task<List<ApartmentOwnershipEntity>> GetOwnershipsAsync(int apartmentId, CancellationToken ct = default) =>
+        db.ApartmentOwnerships.AsNoTracking()
+            .Include(o => o.Resident)
+            .Where(o => o.ApartmentId == apartmentId)
+            .OrderBy(o => o.ToDate == null ? 0 : 1)
+            .ThenByDescending(o => o.FromDate)
+            .ThenBy(o => o.Id)
+            .ToListAsync(ct);
+
+    // Có tracking + Include Resident: kết thúc quyền sở hữu rồi trả về DTO có tên người.
+    public Task<ApartmentOwnershipEntity?> GetOwnershipByIdAsync(
+        int apartmentId, int ownershipId, CancellationToken ct = default) =>
+        db.ApartmentOwnerships
+            .Include(o => o.Resident)
+            .FirstOrDefaultAsync(o => o.Id == ownershipId && o.ApartmentId == apartmentId, ct);
+
+    public Task<ResidentEntity?> GetResidentByIdAsync(int residentId, CancellationToken ct = default) =>
+        db.Residents.FirstOrDefaultAsync(r => r.Id == residentId, ct);
+
+    public Task<bool> ActiveOwnershipExistsAsync(int apartmentId, int residentId, CancellationToken ct = default) =>
+        db.ApartmentOwnerships.AnyAsync(o =>
+            o.ApartmentId == apartmentId && o.ResidentId == residentId && o.ToDate == null, ct);
+
+    public async Task AddOwnershipAsync(ApartmentOwnershipEntity ownership, CancellationToken ct = default) =>
+        await db.ApartmentOwnerships.AddAsync(ownership, ct);
+
     public Task SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
 
     private IQueryable<ApartmentEntity> ApartmentProfiles() =>

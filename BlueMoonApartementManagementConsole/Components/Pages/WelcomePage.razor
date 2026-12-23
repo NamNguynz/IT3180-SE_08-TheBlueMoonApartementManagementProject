@@ -5,10 +5,13 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
+@inject IOptions<FeatureOptions> Features
 
 <PageTitle>Trang chủ - Bluemoon</PageTitle>
 
-<section class="welcome">
+<section class="welcome @(_isResident ? "resident-portal" : null)">
     <header class="welcome-head">
         <div>
             <h1 class="welcome-title">Trang chủ</h1>
@@ -22,18 +25,87 @@
 
     @if (_isResident)
     {
-        <section class="panel-card home-section" aria-labelledby="residentHomeTitle">
-            <div class="panel-head">
+        @* Cổng cư dân: lời chào, căn hộ đang ở/sở hữu, công nợ, kỳ phí hiện tại, phản ánh, thao tác nhanh và
+           lịch sử thanh toán gần đây. Các mục chi tiết là trang riêng trong sidebar. *@
+        <div id="rpAlert" class="alert" role="alert" hidden></div>
+
+        <section class="card-box rp-home-greeting" aria-labelledby="rpHomeGreeting">
+            <span class="ap-eyebrow">XIN CHÀO</span>
+            <h2 id="rpHomeGreeting" class="card-title">Đang tải...</h2>
+            <p id="rpHomeSubtitle" class="muted small"></p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomeApartmentsTitle">
+            <div class="ap-section-heading">
+                <h2 id="rpHomeApartmentsTitle" class="card-title">Căn hộ của tôi</h2>
+                <span id="rpHomeApartmentCount" class="badge badge-muted"></span>
+            </div>
+            <div id="rpHomeApartmentList" class="rp-home-list"></div>
+            <p id="rpHomeApartmentEmpty" class="muted" hidden>Tài khoản chưa gắn với căn hộ nào.</p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomeDebtTitle">
+            <div class="ap-section-heading">
                 <div>
-                    <h2 id="residentHomeTitle" class="panel-title">Hộ của tôi</h2>
-                    <p class="panel-sub">Xem thông tin hộ gia đình, thành viên và gửi yêu cầu liên kết tài khoản.</p>
+                    <h2 id="rpHomeDebtTitle" class="card-title">Công nợ và kỳ phí hiện tại</h2>
+                    <p class="muted small">Tổng còn thiếu của các kỳ chưa đóng đủ, kỳ mới nhất bên dưới.</p>
                 </div>
-                <a class="panel-link" href="/cu-dan">
-                    Mở cổng cư dân
-                    <span class="icon icon-sm" aria-hidden="true" style="--icon: url('/images/svg/external-link.svg')"></span>
-                </a>
+                <span id="rpHomeDebtBadge" class="badge badge-muted">Đang tải...</span>
+            </div>
+            <div id="rpHomeDebtSummary" class="rp-home-stats"></div>
+            <div id="rpHomeCurrentPeriod"></div>
+            <p class="rp-home-actions">
+                <a class="btn-secondary" href="/cu-dan/khoan-can-dong">Xem chi tiết khoản cần đóng</a>
+            </p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomeComplaintsTitle">
+            <div class="ap-section-heading">
+                <h2 id="rpHomeComplaintsTitle" class="card-title">Phản ánh của tôi</h2>
+                <a class="btn-link" href="/cu-dan/phan-anh">Gửi phản ánh mới</a>
+            </div>
+            <div id="rpHomeComplaints" class="rp-home-list"></div>
+            <p id="rpHomeComplaintsEmpty" class="muted" hidden>Bạn chưa gửi phản ánh nào.</p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomePaymentsTitle">
+            <div class="ap-section-heading">
+                <h2 id="rpHomePaymentsTitle" class="card-title">Lịch sử thanh toán gần đây</h2>
+                <a class="btn-link" href="/cu-dan/lich-su-thanh-toan">Xem tất cả</a>
+            </div>
+            <div class="fee-table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Kỳ</th>
+                            <th>Số tiền</th>
+                            <th>Ngày nộp</th>
+                            <th>Phương thức</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rpHomePaymentRows"></tbody>
+                </table>
+            </div>
+            <p id="rpHomePaymentEmpty" class="muted" hidden>Chưa có lần nộp nào được ghi nhận.</p>
+        </section>
+
+        <section class="card-box" aria-labelledby="rpHomeActionsTitle">
+            <h2 id="rpHomeActionsTitle" class="card-title">Thao tác nhanh</h2>
+            <div class="rp-home-actions">
+                <a class="btn-secondary" href="/cu-dan/khoan-can-dong">Đóng phí / xem công nợ</a>
+                <a class="btn-secondary" href="/cu-dan/lich-su-thanh-toan">Lịch sử thanh toán</a>
+                <a class="btn-secondary" href="/cu-dan/ho-cua-toi">Hộ của tôi</a>
+                <a class="btn-secondary" href="/cu-dan/yeu-cau-lien-ket">Yêu cầu liên kết</a>
+                @if (Features.Value.ServicesV2)
+                {
+                    <a class="btn-secondary" href="/cu-dan/dich-vu">Dịch vụ của hộ</a>
+                    <a class="btn-secondary" href="/cu-dan/gui-xe">Gửi xe</a>
+                }
+                <a class="btn-secondary" href="/cu-dan/tuong-tac">Tương tác cư dân</a>
             </div>
         </section>
+
+        <ResidentLabels />
     }
     else
     {

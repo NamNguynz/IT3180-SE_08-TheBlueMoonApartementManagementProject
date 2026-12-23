@@ -136,3 +136,37 @@ public sealed record ParkingOperationResult<T>(
     ParkingStatus Status,
     T? Data = default,
     string? Message = null);
+
+// ===== Cư dân tự chọn chỗ gửi xe =====
+
+/// <summary>Một ô trên lưới nhìn từ cổng cư dân. Available = ô đang trống và chưa có xe.</summary>
+public sealed record ResidentParkingSlotResponse(
+    int Id, string ZoneCode, string ZoneName, int Row, int Col, string Code, bool Available);
+
+/// <summary>Xe đang gửi của chính nhân khẩu đăng nhập.</summary>
+public sealed record ResidentParkingVehicleResponse(
+    int Id, string VehicleTypeName, string? Plate, string? SlotCode, DateTimeOffset CreatedAt);
+
+/// <summary>
+/// Trang gửi xe của cư dân: hạn mức chỗ mỗi người, số đã dùng, xe của tôi, lưới chỗ đỗ
+/// và loại xe đang dùng được để đăng ký.
+/// </summary>
+public sealed record ResidentParkingResponse(
+    int MaxSlots,
+    int UsedSlots,
+    IReadOnlyList<ResidentParkingVehicleResponse> Vehicles,
+    IReadOnlyList<ResidentParkingSlotResponse> Slots,
+    IReadOnlyList<VehicleTypeResponse> VehicleTypes);
+
+/// <summary>Payload cư dân tự đăng ký xe vào một chỗ trống. Biển số bỏ trống nếu loại xe không cần biển.</summary>
+public sealed record RegisterResidentVehicleRequest
+{
+    [Required]
+    public int? VehicleTypeId { get; init; }
+
+    [StringLength(20)]
+    public string? Plate { get; init; }
+
+    [Required]
+    public int? SlotId { get; init; }
+}

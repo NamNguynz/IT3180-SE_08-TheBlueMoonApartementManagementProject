@@ -22,16 +22,35 @@ public sealed class BillingPeriodServiceTests
 
     private readonly FakeBillingPeriodRepository _repo = new();
     private readonly FakeAuditService _audit = new();
+    private readonly FakeNotificationPublisher _notifications = new();
     private readonly BillingPeriodService _service;
 
     public BillingPeriodServiceTests()
     {
         // FakeTimeProvider mặc định múi giờ UTC, nên "hôm nay" của service là 12/11/2026
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero));
-        _service = new BillingPeriodService(_repo, _audit, clock);
+        _service = new BillingPeriodService(_repo, _audit, _notifications, clock);
     }
 
     // ===== Tính số phải thu =====
+
+    [Fact]
+    public async Task Create_NotifiesEachBilledHousehold()
+    {
+        var fee = _repo.SeedFeeItem("PHI_QL", CalculationBasis.Ho, "hộ", 50_000m);
+        _repo.SeedHousehold("HK-0501", "A-501", area: 72.5m, residents: 3);
+        _repo.SeedHousehold("HK-1203", "B-1203", area: 95m, residents: 2);
+
+        var result = await CreateAsync(fee.Id);
+
+        Assert.Equal(FeeItemStatus.Success, result.Status);
+        Assert.Equal(2, _notifications.Published.Count);
+        Assert.All(_notifications.Published, n => Assert.Equal(NotificationAudience.Household, n.Audience));
+        Assert.Equal(
+            new int?[] { 1, 2 },
+            _notifications.Published.Select(n => n.HouseholdId).OrderBy(id => id).ToArray());
+        Assert.All(_notifications.Published, n => Assert.Contains("Công nợ", n.Content));
+    }
 
     [Fact]
     public async Task Create_ComputesEachHouseholdByBasis_GroupsMandatoryItems_AndAudits()
@@ -312,14 +331,15 @@ public sealed class BillingPeriodServiceTests
         var maintenance = _repo.SeedFeeItem("BAO_TRI", CalculationBasis.Ho, "hộ", 10_000m, type: FeeType.BaoTriRieng);
         _repo.SeedHousehold("HK-1", "A-101", area: 50m, residents: 1);
 
-        foreach (var fee in new[] { donation, maintenance })
-        {
-            var calculated = await _service.CalculateAsync(fee.Id, 1, Today, RateMode.Chung);
-            var billed = await CreateAsync(fee.Id);
+        var calculated = await _service.CalculateAsync(donation.Id, 1, Today, RateMode.Chung);
+        var billed = await CreateAsync(donation.Id);
 
-            Assert.Equal(FeeItemStatus.Invalid, calculated.Status);
-            Assert.Equal(billed.Message, calculated.Message);
-        }
+        Assert.Equal(FeeItemStatus.Invalid, calculated.Status);
+        Assert.Equal(billed.Message, calculated.Message);
+
+        // Bảo trì riêng đã khả dụng (PO chốt 16/12/2026): tính thử được như khoản bắt buộc
+        var maintenanceCalculated = await _service.CalculateAsync(maintenance.Id, 1, Today, RateMode.Chung);
+        Assert.Equal(FeeItemStatus.Success, maintenanceCalculated.Status);
     }
 
     // ===== Lập trước kỳ của tháng sau =====
@@ -686,7 +706,7 @@ public sealed class BillingPeriodServiceTests
     // ===== Tắt cờ ServicesV2 (AC-013) =====
 
     private BillingPeriodService ServicesTurnedOff() => new(
-        _repo, _audit, new FakeTimeProvider(new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero)),
+        _repo, _audit, _notifications, new FakeTimeProvider(new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero)),
         Options.Create(new FeatureOptions { ServicesV2 = false }));
 
     [Fact]

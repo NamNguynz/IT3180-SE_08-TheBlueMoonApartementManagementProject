@@ -6,6 +6,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 public interface IResidentPortalService
 {
     Task<ResidentHouseholdResponse?> GetMyHouseholdAsync(int userId, CancellationToken ct = default);
+    Task<ResidentHomeResponse?> GetMyHomeAsync(int userId, CancellationToken ct = default);
     Task<ProfileOperationResult<ResidentClaimResponse>> SubmitLinkClaimAsync(
         int userId, string actorName, SubmitResidentClaimRequest request, CancellationToken ct = default);
     Task<ProfileOperationResult<ResidentClaimResponse>> SubmitNewResidentClaimAsync(

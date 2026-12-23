@@ -1,5 +1,6 @@
 using BlueMoonApartementManagementConsole.Models.DTOs;
 using BlueMoonApartementManagementConsole.Models.Entities;
+using BlueMoonApartementManagementConsole.Repositories;
 using BlueMoonApartementManagementConsole.Services;
 using BlueMoonApartementManagementConsole.Tests.Fakes;
 using Microsoft.AspNetCore.Identity;
@@ -22,13 +23,14 @@ public class AccountScopeTests
 {
     private readonly FakeAppUserRepo _repo = new();
     private readonly FakeAuditService _audit = new();
+    private readonly FakeNotificationPublisher _notifications = new();
     private readonly AccountManagementService _service;
 
     private readonly AppUserEntity _admin, _bqtA, _bqtB, _ketoanA1, _bqtA1, _ketoanA11, _cudan;
 
     public AccountScopeTests()
     {
-        _service = new AccountManagementService(_repo, new PasswordHasher<AppUserEntity>(), _audit);
+        _service = new AccountManagementService(_repo, new PasswordHasher<AppUserEntity>(), _audit, _notifications);
 
         _admin = _repo.Seed("admin", UserRole.BQT);
         _bqtA = _repo.Seed("bqt_a", UserRole.BQT, grantedById: _admin.Id);
@@ -182,7 +184,7 @@ public class AccountScopeTests
     [Trait("TestId", "R13")]
     public async Task Create_ByBqt_PutsNewAccountInCreatorsBranch()
     {
-        var created = await _service.CreateAsync(_bqtA.Id, new CreateAccountRequest("ketoan_moi", "Ke Toan Moi", UserRole.KE_TOAN));
+        var created = await _service.CreateAsync(_bqtA.Id, new CreateAccountRequest("ketoan_moi", "Ke Toan Moi"));
         var user = _repo.Users.Single(u => u.Id == created.Id);
 
         Assert.Equal(ManageStatus.Success, created.Status);
@@ -201,6 +203,69 @@ public class AccountScopeTests
         Assert.Equal(ManageStatus.Success, (await _service.ResetPasswordAsync(_bqtA.Id, user.Id)).Status);
         Assert.Equal(ManageStatus.Success, (await _service.ResetPasswordAsync(_admin.Id, user.Id)).Status);
         Assert.Equal(ManageStatus.Forbidden, (await _service.ResetPasswordAsync(_bqtB.Id, user.Id)).Status);
+    }
+
+    [Fact]
+    [Trait("TestId", "R13")]
+    public async Task GrantRole_NotifiesManagementBoard()
+    {
+        var result = await _service.GrantRoleAsync(_bqtA.Id, _cudan.Id, UserRole.KE_TOAN);
+
+        Assert.Equal(ManageStatus.Success, result.Status);
+        var notice = Assert.Single(_notifications.Published);
+        Assert.Equal(NotificationAudience.ManagementBoard, notice.Audience);
+        Assert.Null(notice.HouseholdId);
+        Assert.Contains("cudan_01", notice.Content);
+        Assert.Equal(_bqtA.Id, notice.ActorId);
+    }
+
+    [Fact]
+    [Trait("TestId", "R13")]
+    public async Task Create_WithStartingRoleAndResident_AssignsBoth()
+    {
+        var residents = new LinkableResidentsFake();
+        var resident = new ResidentEntity { Id = 42, FullName = "Nguyễn Văn A", HouseholdId = 1 };
+        residents.Residents.Add(resident);
+        var service = new AccountManagementService(
+            _repo, new PasswordHasher<AppUserEntity>(), _audit, _notifications, residents: residents);
+
+        var created = await service.CreateAsync(
+            _bqtA.Id, new CreateAccountRequest("taikhoan_moi", "Tài Khoản Mới", UserRole.KE_TOAN, 42));
+
+        Assert.Equal(ManageStatus.Success, created.Status);
+        var user = _repo.Users.Single(u => u.Id == created.Id);
+        Assert.Equal(UserRole.KE_TOAN, user.Role);
+        Assert.True(user.HasRole(UserRole.KE_TOAN));
+        Assert.Equal(user.Id, resident.UserId);
+        Assert.Equal(1, residents.SaveCount);
+    }
+
+    [Fact]
+    [Trait("TestId", "R13")]
+    public async Task Create_WithResidentAlreadyLinked_IsConflict_AndCreatesNoAccount()
+    {
+        var residents = new LinkableResidentsFake();
+        residents.Residents.Add(new ResidentEntity { Id = 42, FullName = "Nguyễn Văn A", UserId = 9 });
+        var service = new AccountManagementService(
+            _repo, new PasswordHasher<AppUserEntity>(), _audit, _notifications, residents: residents);
+        var before = _repo.Users.Count;
+
+        var created = await service.CreateAsync(
+            _bqtA.Id, new CreateAccountRequest("taikhoan_moi", "Tài Khoản Mới", UserRole.CU_DAN, 42));
+
+        Assert.Equal(ManageStatus.Conflict, created.Status);
+        Assert.Equal(before, _repo.Users.Count);
+    }
+
+    [Fact]
+    [Trait("TestId", "R13")]
+    public async Task Create_WithUndefinedRole_IsInvalid()
+    {
+        var created = await _service.CreateAsync(
+            _bqtA.Id, new CreateAccountRequest("taikhoan_moi", "Tài Khoản Mới", (UserRole)99));
+
+        Assert.Equal(ManageStatus.Invalid, created.Status);
+        Assert.DoesNotContain(_repo.Users, u => u.Username == "taikhoan_moi");
     }
 
     // ===== R14: Cờ CanManage trong danh sách tài khoản =====
@@ -263,5 +328,36 @@ public class AccountScopeTests
         Assert.Equal(ManageStatus.Conflict, result.Status);
         Assert.Equal(currentState, _ketoanA1.IsActive);
         Assert.Empty(_audit.Entries);
+    }
+
+    /// <summary>Chỉ đủ cho luồng tạo tài khoản có gắn hồ sơ nhân khẩu.</summary>
+    private sealed class LinkableResidentsFake : IResidentPortalRepository
+    {
+        public List<ResidentEntity> Residents { get; } = [];
+        public int SaveCount { get; private set; }
+
+        public Task<ResidentEntity?> GetResidentByIdAsync(int id, CancellationToken ct = default) =>
+            Task.FromResult(Residents.FirstOrDefault(r => r.Id == id));
+
+        public Task SaveChangesAsync(CancellationToken ct = default)
+        {
+            SaveCount++;
+            return Task.CompletedTask;
+        }
+
+        public Task<ResidentEntity?> GetResidentByUserIdAsync(int userId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<HouseholdEntity?> GetHouseholdByNumberAsync(string householdNumber, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<bool> UserHasResidentAsync(int userId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<bool> HasPendingClaimAsync(int userId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<List<ResidentEntity>> GetUnlinkedResidentsAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AddClaimAsync(ResidentClaimEntity claim, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ResidentClaimEntity?> GetClaimByIdAsync(int id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<List<ResidentClaimEntity>> GetClaimsByUserAsync(int userId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<List<ResidentClaimEntity>> GetPendingClaimsAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int?> GetHouseholdIdByUserIdAsync(int userId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<List<ApartmentOwnershipEntity>> GetActiveOwnershipsByResidentAsync(int residentId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<(string? PhoneNumber, string? Email)> GetContactByUserIdAsync(int userId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<List<ReceivableEntity>> GetReceivablesByHouseholdAsync(int householdId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<List<PaymentEntity>> GetPaymentsByHouseholdAsync(int householdId, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

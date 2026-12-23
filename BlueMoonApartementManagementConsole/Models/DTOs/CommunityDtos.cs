@@ -12,6 +12,9 @@ public sealed record NotificationCreateRequest(
 
 public sealed record HouseholdChoiceResponse(int Id, string HouseholdNumber);
 
+/// <summary>Số thông báo chưa đọc của tài khoản đang đăng nhập (badge ở sidebar).</summary>
+public sealed record UnreadNotificationCountResponse(int Count);
+
 public sealed record NotificationResponse(
     int Id,
     string Title,

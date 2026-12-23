@@ -179,6 +179,18 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         db.BillingPeriods.AddRange(utilityPeriod, commonPeriod);
         await db.SaveChangesAsync();
 
+        // Nhân khẩu đang ở hộ A nhưng sở hữu căn B: "Căn hộ của tôi" phải gộp cả hai quan hệ.
+        db.ApartmentOwnerships.Add(new ApartmentOwnershipEntity
+        {
+            ApartmentId = apartmentB.Id,
+            ResidentId = apartmentA.Household!.Residents.Single().Id,
+            Role = ApartmentOwnershipRole.ChuSoHuu,
+            FromDate = new DateOnly(2025, 1, 1),
+            CreatedById = roles.Bqt.Id,
+            CreatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
         return new(roles, residentB, unlinked, new(a, apartmentA.Code), new(b, apartmentB.Code), plateA, plateB,
             provider.Id, utilityPeriod.Id, commonPeriod.Id);
     }
@@ -295,6 +307,38 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.Unauthorized, (await ServicesTestSupport.NewBrowserOf(factory).GetAsync("/api/cu-dan/dich-vu")).StatusCode);
     }
 
+    /// <summary>
+    /// Trang chủ cư dân: lời chào theo nhân khẩu gắn tài khoản; "Căn hộ của tôi" gộp căn đang ở
+    /// với các căn có quyền sở hữu còn hiệu lực; tài khoản chưa liên kết nhận 404, BQT không dùng được.
+    /// </summary>
+    [Trait("Acceptance", "V11")]
+    [SkippableFact]
+    public async Task HomeApi_ListsLivingApartmentAndOwnedApartments_OfTheSignedInResident()
+    {
+        SkipIfNoDatabase();
+        var w = await SeedWorldAsync();
+        var residentA = await LoginAsync(factory, w.Roles.Resident, UserRole.CU_DAN);
+
+        var response = await residentA.GetAsync("/api/cu-dan/trang-chu");
+        var raw = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"GET /api/cu-dan/trang-chu trả {(int)response.StatusCode}: {raw}");
+        var home = JsonSerializer.Deserialize<ResidentHomeResponse>(raw, Json)!;
+
+        Assert.Equal("Người giả -A", home.FullName);
+        var living = Assert.Single(home.Apartments, apartment => apartment.Code == w.A.Code);
+        Assert.True(living.IsResiding);
+        Assert.Null(living.OwnershipRole);
+        var owned = Assert.Single(home.Apartments, apartment => apartment.Code == w.B.Code);
+        Assert.False(owned.IsResiding);
+        Assert.Equal(ApartmentOwnershipRole.ChuSoHuu, owned.OwnershipRole);
+        Assert.True(home.Apartments[0].IsResiding, "Căn đang ở phải đứng trước trong danh sách");
+
+        var unlinked = await LoginAsync(factory, w.Unlinked, UserRole.CU_DAN);
+        Assert.Equal(HttpStatusCode.NotFound, (await unlinked.GetAsync("/api/cu-dan/trang-chu")).StatusCode);
+        var bqt = await LoginAsync(factory, w.Roles.Bqt, UserRole.BQT);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bqt.GetAsync("/api/cu-dan/trang-chu")).StatusCode);
+    }
+
     // ===== Cờ ServicesV2 và trang =====
 
     [Trait("Acceptance", "V8")]
@@ -306,9 +350,8 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         var w = await SeedWorldAsync();
 
         var onResident = await LoginAsync(factory, w.Roles.Resident, UserRole.CU_DAN);
-        var withTab = (await UiFlow.GetAsync(onResident, "/cu-dan")).Html;
+        var withTab = (await UiFlow.GetAsync(onResident, "/cu-dan/dich-vu")).Html;
         Assert.Contains("id=\"rpTabServices\"", withTab);
-        Assert.Contains("id=\"rpTabServicesBtn\"", withTab);
 
         await using var off = ServicesTestSupport.WithServicesV2(factory, enabled: false);
         var resident = await LoginAsync(off, w.Roles.Resident, UserRole.CU_DAN);
@@ -322,10 +365,11 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
         Assert.Equal(HttpStatusCode.Forbidden, (await bqt.GetAsync("/api/cu-dan/dich-vu")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await ServicesTestSupport.NewBrowserOf(off).GetAsync("/api/cu-dan/dich-vu")).StatusCode);
 
-        // Các tab khác của cổng vẫn có; riêng tab Dịch vụ biến mất
-        var withoutTab = (await UiFlow.GetAsync(resident, "/cu-dan")).Html;
+        // Các trang khác của cổng vẫn có; riêng khối Dịch vụ biến mất
+        var withoutTab = (await UiFlow.GetAsync(resident, "/cu-dan/dich-vu")).Html;
         Assert.DoesNotContain("rpTabServices", withoutTab);
-        Assert.Contains("id=\"rpTabDues\"", withoutTab);
+        var duesPage = (await UiFlow.GetAsync(resident, "/cu-dan/khoan-can-dong")).Html;
+        Assert.Contains("id=\"rpTabDues\"", duesPage);
         Assert.Equal(HttpStatusCode.OK, (await resident.GetAsync("/api/cu-dan/khoan-can-dong")).StatusCode);
     }
 
@@ -335,7 +379,14 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
     {
         SkipIfNoDatabase();
         var w = await SeedWorldAsync();
-        var html = (await UiFlow.GetAsync(await LoginAsync(factory, w.Roles.Resident, UserRole.CU_DAN), "/cu-dan")).Html;
+        var resident = await LoginAsync(factory, w.Roles.Resident, UserRole.CU_DAN);
+        // Mỗi khối là một trang riêng từ khi tách cổng cư dân: gom HTML của cả nhóm lại để đối chiếu.
+        string[] pages = ["/", "/cu-dan/ho-cua-toi", "/cu-dan/yeu-cau-lien-ket", "/cu-dan/khoan-can-dong",
+            "/cu-dan/lich-su-thanh-toan", "/cu-dan/dich-vu", "/cu-dan/gui-xe"];
+        var html = new System.Text.StringBuilder();
+        foreach (var page in pages)
+            html.Append((await UiFlow.GetAsync(resident, page)).Html);
+        var allHtml = html.ToString();
 
         var script = File.ReadAllText(FindRepoFile("BlueMoonApartementManagementConsole/wwwroot/js/resident-portal.js"));
         // Id viết thẳng trong el('...') và hai id của mỗi lần gọi fillRows('bảng', 'câu báo rỗng', ...)
@@ -348,8 +399,8 @@ public class ResidentServicesApiTests(BlueMoonAppFactory factory) : IClassFixtur
 
         Assert.True(ids.Count > 20, $"Chỉ tìm thấy {ids.Count} id trong resident-portal.js");
         Assert.All(serviceIds, id => Assert.Contains(id, ids));
-        var missing = ids.Where(id => !html.Contains($"id=\"{id}\"")).ToList();
-        Assert.True(missing.Count == 0, "Trang cư dân thiếu id mà resident-portal.js tìm: " + string.Join(", ", missing));
+        var missing = ids.Where(id => !allHtml.Contains($"id=\"{id}\"")).ToList();
+        Assert.True(missing.Count == 0, "Cổng cư dân thiếu id mà resident-portal.js tìm: " + string.Join(", ", missing));
     }
 
     /// <summary>Đi ngược từ thư mục chạy test tới thư mục gốc repo để đọc tệp nguồn.</summary>

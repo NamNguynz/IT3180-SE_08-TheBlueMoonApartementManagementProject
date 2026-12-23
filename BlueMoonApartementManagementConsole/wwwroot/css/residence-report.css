@@ -1,0 +1,20 @@
+/* Trang Báo cáo cư trú (PBI-025): dùng chung reports.css, file này chỉ chỉnh phần riêng của trang. */
+
+/* Tab "Biến động trong kỳ" / "Hiện trạng cư trú" nằm gọn trong một card */
+.report-residence .tabs {
+    margin-bottom: 14px;
+}
+
+/* .data-table td trong dashboard.css đặt nowrap, nhãn dài đẩy cột số ra ngoài khung; ở hai bảng này cho xuống dòng */
+.report-residence .card-box .data-table td {
+    white-space: normal;
+}
+
+/* Hai nút xuất file không bị gãy chữ khi mô tả trang dài */
+.report-residence .page-head-row .filter-actions {
+    flex-shrink: 0;
+}
+
+.report-residence .page-head-row .btn-secondary {
+    white-space: nowrap;
+}

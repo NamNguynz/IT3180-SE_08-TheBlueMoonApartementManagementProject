@@ -1,0 +1,46 @@
+@page "/cu-dan/phan-anh"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>Phản ánh, khiếu nại - Bluemoon</PageTitle>
+
+<HeadContent>
+    <link rel="stylesheet" href="css/community.css?v=3" />
+</HeadContent>
+
+<section id="resident-community-page" class="page community-page">
+    <header class="page-head">
+        <h1>Gửi phản ánh, khiếu nại</h1>
+        <p class="muted">Theo dõi phản hồi của Ban quản trị. <a href="/cu-dan/tuong-tac">Về trang tương tác</a></p>
+    </header>
+    <div id="community-message" class="alert" role="alert" hidden></div>
+
+    <section class="card-box" id="resident-complaints" aria-labelledby="resident-complaints-title">
+        <h2 id="resident-complaints-title" class="card-title">Gửi phản ánh, khiếu nại</h2>
+        <form id="resident-complaint-form" class="filter-bar" enctype="multipart/form-data">
+            <label>Loại phản ánh
+                <select name="type" required>
+                    <option value="Phản ánh">Phản ánh</option>
+                    <option value="Khiếu nại">Khiếu nại</option>
+                </select>
+            </label>
+            <label class="community-wide-field">Nội dung
+                <textarea name="content" required maxlength="4000" rows="4"></textarea>
+            </label>
+            <label>Tệp đính kèm (tối đa 3 tệp JPG, PNG hoặc PDF; mỗi tệp tối đa 5 MB)
+                <input name="attachments" type="file" accept=".jpg,.jpeg,.png,.pdf" multiple />
+            </label>
+            <div class="filter-actions"><button type="submit" class="btn-approve">Gửi phản ánh</button></div>
+        </form>
+
+        <h3>Phản ánh của tôi</h3>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead><tr><th>Mã tra cứu</th><th>Ngày gửi</th><th>Loại</th><th>Nội dung</th><th>Tệp</th><th>Trạng thái</th><th>Phản hồi</th></tr></thead>
+                <tbody id="resident-complaint-rows"></tbody>
+            </table>
+        </div>
+        <p id="resident-complaints-empty" class="muted" hidden>Bạn chưa gửi phản ánh nào.</p>
+    </section>
+</section>

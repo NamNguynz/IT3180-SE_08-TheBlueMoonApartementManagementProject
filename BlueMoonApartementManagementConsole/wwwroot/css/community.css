@@ -29,6 +29,12 @@
     overflow-wrap: anywhere;
 }
 
+/* .data-table td trong dashboard.css đặt nowrap và mạnh hơn .community-content-cell,
+   nên nội dung dài không xuống dòng mà tràn ngang cả trang. Selector này mạnh hơn để ô được xuống dòng. */
+.data-table td.community-content-cell {
+    white-space: pre-wrap;
+}
+
 .community-actions {
     display: flex;
     flex-wrap: wrap;
@@ -93,4 +99,26 @@
     .community-page .filter-bar label {
         min-width: 100%;
     }
+}
+
+/* Ô nhập trong form của các trang cộng đồng dùng cùng style design system
+   (trước đây ô ở trang Biểu quyết và Thông báo/phản ánh hiện kiểu mặc định của trình duyệt). */
+.community-page .card-box input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
+.community-page .card-box select,
+.community-page .card-box textarea {
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    padding: 8px 10px;
+}
+
+.community-page .card-box input:focus-visible,
+.community-page .card-box select:focus-visible,
+.community-page .card-box textarea:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: var(--focus);
 }

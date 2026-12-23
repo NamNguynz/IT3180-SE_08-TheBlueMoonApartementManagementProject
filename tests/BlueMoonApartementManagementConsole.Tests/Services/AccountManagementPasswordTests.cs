@@ -24,7 +24,7 @@ public class AccountManagementPasswordTests
 
     public AccountManagementPasswordTests()
     {
-        _service = new AccountManagementService(_repo, _hasher, _audit);
+        _service = new AccountManagementService(_repo, _hasher, _audit, new FakeNotificationPublisher());
         _admin = SeedUser("admin", "Admin@12345", UserRole.BQT);
     }
 

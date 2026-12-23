@@ -55,6 +55,9 @@ public sealed record CreateFeeItemRequest
     /// <summary>Nhà cung cấp của khoản thu hộ; bắt buộc với loại ThuHo, để trống với khoản khác.</summary>
     public int? ServiceProviderId { get; init; }
 
+    /// <summary>Tòa nhà của quỹ (null = toàn chung cư). Dùng cho khoản bảo trì riêng.</summary>
+    public int? BuildingId { get; init; }
+
     [StringLength(20)]
     public string? Unit { get; init; }
 
@@ -131,7 +134,9 @@ public sealed record FeeItemResponse(
     int? ServiceProviderId = null,
     string? ServiceProviderName = null,
     IReadOnlyList<FeeTierRateResponse>? TierRates = null,
-    IReadOnlyList<FeeApartmentRateResponse>? ApartmentRates = null);
+    IReadOnlyList<FeeApartmentRateResponse>? ApartmentRates = null,
+    int? BuildingId = null,
+    string? BuildingName = null);
 
 public sealed record FeeTierRateResponse(
     int Id,

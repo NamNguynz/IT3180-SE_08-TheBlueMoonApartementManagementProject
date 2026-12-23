@@ -10,6 +10,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 public sealed class CommunityService(
     ICommunityRepository repo,
     IComplaintAttachmentStore attachments,
+    INotificationPublisher notifications,
     TimeProvider clock) : ICommunityService
 {
     public async Task<IReadOnlyList<HouseholdChoiceResponse>> GetHouseholdChoicesAsync(
@@ -29,6 +30,16 @@ public sealed class CommunityService(
         var readIds = await repo.GetReadNotificationIdsAsync(userId, notices.Select(n => n.Id).ToArray(), ct);
         var readSet = readIds.ToHashSet();
         return notices.Select(n => Map(n, readSet.Contains(n.Id))).ToList();
+    }
+
+    public async Task<int> GetUnreadNotificationCountAsync(
+        int userId, bool isBqt, CancellationToken ct = default)
+    {
+        var resident = isBqt ? null : await repo.GetResidentForUserAsync(userId, ct);
+        int? householdId = resident is { ResidenceStatus: not ResidenceStatus.DaChuyenDi }
+            ? resident.HouseholdId
+            : null;
+        return await repo.CountUnreadNotificationsAsync(householdId, isBqt, userId, ct);
     }
 
     public async Task<CommunityResult<NotificationResponse>> CreateNotificationAsync(
@@ -62,14 +73,16 @@ public sealed class CommunityService(
     }
 
     public async Task<CommunityResult<bool>> MarkNotificationReadAsync(
-        int userId, int notificationId, CancellationToken ct = default)
+        int userId, bool isBqt, int notificationId, CancellationToken ct = default)
     {
         var notice = await repo.GetNotificationAsync(notificationId, ct);
         if (notice is null)
             return CommunityResult<bool>.NotFound("Không tìm thấy thông báo.");
 
-        var resident = await repo.GetResidentForUserAsync(userId, ct);
-        var visible = notice.Audience == NotificationAudience.AllResidents
+        var resident = isBqt ? null : await repo.GetResidentForUserAsync(userId, ct);
+        // BQT thấy mọi thông báo trong danh sách quản trị nên cũng đánh dấu đọc được mọi thông báo.
+        var visible = isBqt
+            || notice.Audience == NotificationAudience.AllResidents
             || (resident is { ResidenceStatus: not ResidenceStatus.DaChuyenDi }
                 && resident.HouseholdId == notice.HouseholdId);
         if (!visible)
@@ -125,6 +138,8 @@ public sealed class CommunityService(
                 savedNames.Add(await attachments.SaveAsync(upload, ct));
 
             var now = clock.GetUtcNow();
+            // Chỉ gán khóa HouseholdId, không gán đối tượng Household: resident đọc bằng AsNoTracking nên EF coi hộ là
+            // bản ghi mới và chèn lại, gây lỗi trùng khóa PK_households.
             var complaint = new ComplaintEntity
             {
                 Code = $"PA-{now:yyyyMMdd}-{Guid.NewGuid():N}"[..32],
@@ -135,8 +150,7 @@ public sealed class CommunityService(
                 AttachmentsJson = JsonSerializer.Serialize(savedNames),
                 Status = ComplaintStatus.Received,
                 CreatedAt = now,
-                UpdatedAt = now,
-                Household = resident.Household
+                UpdatedAt = now
             };
             await repo.AddComplaintAsync(complaint, ct);
             committed = true;
@@ -155,7 +169,7 @@ public sealed class CommunityService(
     }
 
     public async Task<CommunityResult<ComplaintResponse>> ReviewComplaintAsync(
-        int complaintId, ComplaintReviewRequest request, CancellationToken ct = default)
+        int actorId, int complaintId, ComplaintReviewRequest request, CancellationToken ct = default)
     {
         if (!Enum.IsDefined(request.Status))
             return CommunityResult<ComplaintResponse>.Invalid("Trạng thái phản ánh không hợp lệ.");
@@ -164,10 +178,29 @@ public sealed class CommunityService(
         if (complaint is null)
             return CommunityResult<ComplaintResponse>.NotFound("Không tìm thấy phản ánh.");
 
+        var previousStatus = complaint.Status;
+        var previousReply = complaint.Reply;
         complaint.Status = request.Status;
         complaint.Reply = string.IsNullOrWhiteSpace(request.Reply) ? null : request.Reply.Trim();
         complaint.UpdatedAt = clock.GetUtcNow();
         await repo.SaveChangesAsync(ct);
+
+        // Cư dân biết khi phản ánh được trả lời (nội dung phản hồi mới) hoặc được kết luận (giải quyết/từ chối).
+        var answered = complaint.Reply is not null
+            && !string.Equals(previousReply, complaint.Reply, StringComparison.Ordinal);
+        var concluded = complaint.Status != previousStatus
+            && complaint.Status is ComplaintStatus.Resolved or ComplaintStatus.Rejected;
+        if (answered || concluded)
+        {
+            await notifications.NotifyHouseholdAsync(
+                complaint.HouseholdId,
+                $"Phản ánh {complaint.Code} đã được Ban quản trị xử lý",
+                answered
+                    ? $"Ban quản trị đã trả lời phản ánh {complaint.Code}. Xem chi tiết ở mục Phản ánh, khiếu nại trên cổng cư dân."
+                    : $"Phản ánh {complaint.Code} đã được kết luận. Xem chi tiết ở mục Phản ánh, khiếu nại trên cổng cư dân.",
+                actorId, ct);
+        }
+
         return CommunityResult<ComplaintResponse>.Success(Map(complaint));
     }
 
@@ -236,6 +269,12 @@ public sealed class CommunityService(
             Options = options.Select(label => new VoteOptionEntity { Label = label }).ToList()
         };
         await repo.AddVoteCampaignAsync(campaign, ct);
+
+        await notifications.NotifyAllResidentsAsync(
+            "Chiến dịch biểu quyết mới",
+            $"Chiến dịch \"{title}\" đã được phát hành. Chủ hộ vào mục Biểu quyết trên cổng cư dân để xem phương án và bỏ phiếu.",
+            actorId, ct);
+
         return CommunityResult<VoteCampaignResponse>.Success(Map(campaign, false, false, true, false));
     }
 

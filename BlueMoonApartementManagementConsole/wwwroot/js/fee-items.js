@@ -168,7 +168,9 @@
     }
 
     function render() {
-        var isListTab = activeTab === 'BatBuoc' || activeTab === 'TuNguyen';
+        // Bảng chính dùng chung cho khoản bắt buộc và bảo trì riêng (cùng cột đơn giá/lịch sử).
+        var isMainTable = activeTab === 'BatBuoc' || activeTab === 'BaoTriRieng';
+        var isListTab = isMainTable || activeTab === 'TuNguyen';
         var filtered = applyFilters(activeItems());
 
         var sizeSelect = byId('feePageSize');
@@ -183,11 +185,11 @@
         var volunteerWrap = byId('feeVolunteerWrap');
         var placeholder = byId('feeTabEmpty');
         var empty = byId('fee-empty');
-        if (mainWrap) mainWrap.hidden = activeTab !== 'BatBuoc';
+        if (mainWrap) mainWrap.hidden = !isMainTable;
         if (volunteerWrap) volunteerWrap.hidden = activeTab !== 'TuNguyen';
         if (placeholder) placeholder.hidden = isListTab;
 
-        if (activeTab === 'BatBuoc') {
+        if (isMainTable) {
             var body = byId('fee-items-body');
             if (body) {
                 body.textContent = '';
@@ -208,7 +210,9 @@
 
         if (empty) {
             empty.hidden = !isListTab || total > 0;
-            empty.textContent = activeTab === 'TuNguyen' ? 'Chưa có khoản thu tự nguyện nào.' : 'Chưa có khoản thu nào.';
+            empty.textContent = activeTab === 'TuNguyen'
+                ? 'Chưa có khoản thu tự nguyện nào.'
+                : activeTab === 'BaoTriRieng' ? 'Chưa có khoản bảo trì riêng nào.' : 'Chưa có khoản thu nào.';
         }
 
         var pager = byId('feePager');
@@ -250,7 +254,7 @@
         tr.appendChild(cell(item.code));
         tr.appendChild(cell(item.name));
         tr.appendChild(cell(TYPE_LABELS[item.feeType] || item.feeType));
-        tr.appendChild(cell(SCOPE_LABELS[item.feeScope] || item.feeScope));
+        tr.appendChild(cell((SCOPE_LABELS[item.feeScope] || item.feeScope) + (item.buildingName ? ' · ' + item.buildingName : '')));
         tr.appendChild(cell(CYCLE_LABELS[item.feeCycle] || item.feeCycle));
         var basisText = BASIS_LABELS[item.calculationBasis] || item.calculationBasis || '';
         tr.appendChild(cell(item.vehicleTypeName ? basisText + ' (' + item.vehicleTypeName + ')' : basisText));
@@ -428,17 +432,18 @@
 
     // ---- Thao tác ----
 
-    async function onCreateSubmit(form) {
+    async function onCreateSubmit(form, feeType) {
         var f = form.elements;
         var body = {
             code: f.namedItem('code').value.trim(),
             name: f.namedItem('name').value.trim(),
-            feeType: 'BatBuoc',
+            feeType: feeType,
             feeScope: f.namedItem('feeScope').value,
             feeCycle: f.namedItem('feeCycle').value,
             calculationBasis: f.namedItem('calculationBasis').value,
             unit: f.namedItem('unit').value.trim(),
             note: f.namedItem('note').value.trim() || null,
+            buildingId: f.namedItem('buildingId') ? (Number(f.namedItem('buildingId').value) || null) : null,
             rateMode: f.namedItem('rateMode').value,
             rate: Number(f.namedItem('rate').value),
             typeRates: f.namedItem('rateMode').value === 'TheoLoai'
@@ -463,7 +468,7 @@
             showMessage('Đã tạo khoản thu ' + result.body.code + '.', 'success');
             await load();
         } finally {
-            var again = document.querySelector('#fee-create-form button[type="submit"]');
+            var again = document.querySelector('#' + form.id + ' button[type="submit"]');
             if (again) again.disabled = false;
         }
     }
@@ -477,6 +482,7 @@
             feeScope: 'Chung',
             feeCycle: f.namedItem('feeCycle').value,
             note: f.namedItem('note').value.trim() || null,
+            buildingId: f.namedItem('buildingId') ? (Number(f.namedItem('buildingId').value) || null) : null,
             effectiveFrom: f.namedItem('effectiveFrom').value,
             effectiveTo: f.namedItem('effectiveTo').value || null
         };
@@ -618,7 +624,9 @@
 
         event.preventDefault();
         if (form.id === 'fee-create-form') {
-            onCreateSubmit(form);
+            onCreateSubmit(form, 'BatBuoc');
+        } else if (form.id === 'fee-maintenance-form') {
+            onCreateSubmit(form, 'BaoTriRieng');
         } else if (form.id === 'fee-volunteer-form') {
             onVolunteerSubmit(form);
         } else if (form.classList.contains('rate-form')) {
@@ -629,7 +637,7 @@
     function onFilter(event) {
         if (event.target.name === 'calculationBasis' || event.target.name === 'rateMode') {
             var form = event.target.closest ? event.target.closest('form') : null;
-            if (form && (form.id === 'fee-create-form' || form.classList.contains('rate-form'))) {
+            if (form && (form.id === 'fee-create-form' || form.id === 'fee-maintenance-form' || form.classList.contains('rate-form'))) {
                 syncRateModeFields(form);
             }
         }
@@ -663,6 +671,23 @@
         // DOM sau điều hướng được render lại mặc định tab Bắt buộc; đưa trạng thái JS về cùng.
         setTab('BatBuoc');
         load();
+        loadMaintenanceBuildings();
+    }
+
+    // Nạp danh sách tòa nhà cho ô "Quỹ theo tòa" của khoản bảo trì (chỉ BQT mới thấy form).
+    async function loadMaintenanceBuildings() {
+        var select = byId('feeMaintenanceBuilding');
+        if (!select || select.dataset.loaded) return;
+        select.dataset.loaded = '1';
+
+        var result = await api('/api/toa-nha');
+        if (!result.ok) return;
+        (result.body || []).forEach(function (building) {
+            var option = document.createElement('option');
+            option.value = String(building.id);
+            option.textContent = building.name;
+            select.appendChild(option);
+        });
     }
 
     if (document.readyState === 'loading') {

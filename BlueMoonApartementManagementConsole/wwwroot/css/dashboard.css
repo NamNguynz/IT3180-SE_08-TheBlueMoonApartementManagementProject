@@ -394,6 +394,15 @@ h1, h2, h3, h4 {
     transition: background 0.15s ease, color 0.15s ease;
 }
 
+/* Link cấp 1 (Trang chủ, Hộ của tôi…) thẳng cột với tiêu đề nhóm:
+   cùng mốc 14px thay vì bị thụt thêm 10px margin như link nằm trong nhóm. */
+.dash-nav > .nav-link {
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 14px;
+    padding-right: 14px;
+}
+
 .nav-link:hover {
     background: var(--sidebar-hover);
 }
@@ -1196,6 +1205,76 @@ h1, h2, h3, h4 {
     background: var(--accent-soft);
     border-radius: var(--radius-control);
     text-decoration: none;
+}
+
+/* Chuông thông báo ở topbar: popover 5 thông báo mới nhất */
+.notif-wrap {
+    position: relative;
+}
+
+.notif-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 50;
+    width: min(340px, calc(100vw - 32px));
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-lg);
+}
+
+.notif-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.notif-head a {
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.notif-popover .notif-list {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.notif-popover .notif-item {
+    padding: 9px 0;
+}
+
+.notif-title {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.notif-item.is-unread .notif-title::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    vertical-align: middle;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+.notif-meta {
+    display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.notif-empty {
+    margin: 8px 0 0;
 }
 
 /* ===== Thẻ / khung nội dung chung ===== */
@@ -2220,4 +2299,281 @@ h1, h2, h3, h4 {
         transition: none !important;
         animation: none !important;
     }
+}
+
+/* ===== Ô chọn tệp: nút "Chọn tệp" theo design system ===== */
+input[type="file"] {
+    width: 100%;
+    max-width: 420px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+input[type="file"]::file-selector-button {
+    margin-right: 10px;
+    padding: 8px 14px 8px 34px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--primary-contrast);
+    background-color: var(--button-bg);
+    /* Icon upload màu trắng, cùng nét với bộ icon outline */
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 11V3M5 6l3-3 3 3'/%3E%3Cpath d='M3 11v1.5A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V11'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 12px center;
+    background-size: 16px;
+    border: none;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+input[type="file"]::file-selector-button:hover {
+    background-color: var(--button-bg-hover);
+}
+
+input[type="file"]:focus-visible {
+    outline: none;
+    box-shadow: var(--focus);
+    border-radius: var(--radius-control);
+}
+
+/* ===== Modern: thông báo mang tông ấm của theme thay vì xanh lá ===== */
+[data-theme="modern"] .alert-success {
+    color: var(--navy);
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+[data-theme="modern"] .alert-warn {
+    color: var(--warning);
+    background: var(--warning-soft);
+    border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+}
+
+/* Form lọc/nhập nằm trong card: chỉ giữ một khung bo góc ngoài, không lồng thêm khung thứ hai */
+.card-box .filter-bar {
+    margin-bottom: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+/* Trang chủ cư dân (/cu-dan): lời chào, căn hộ của tôi, công nợ, phản ánh, thao tác nhanh */
+.rp-home-greeting .card-title {
+    margin: 2px 0 4px;
+}
+
+.rp-home-greeting .ap-eyebrow {
+    color: var(--muted);
+}
+
+.rp-home-list {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.rp-home-item {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card);
+}
+
+.rp-home-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.rp-home-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.rp-home-stat {
+    display: grid;
+    gap: 2px;
+    min-width: 9rem;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card);
+}
+
+.rp-home-stat span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.rp-home-stat strong {
+    font-size: 18px;
+}
+
+.rp-home-period {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-control);
+}
+
+.rp-home-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+}
+
+.rp-home-actions .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}
+/* Gửi xe của cư dân: lưới chỗ đỗ tự chọn */
+.rp-slot-board {
+    display: grid;
+    gap: 16px;
+}
+
+.rp-slot-zone h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+}
+
+.rp-slot-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 8), minmax(2.2rem, 1fr));
+    gap: 6px;
+    max-width: 640px;
+}
+
+.rp-slot {
+    padding: 8px 4px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--muted);
+    cursor: not-allowed;
+}
+
+.rp-slot.is-free {
+    cursor: pointer;
+    color: var(--text);
+    border-color: var(--primary);
+}
+
+.rp-slot.is-free:hover {
+    background: var(--accent-soft);
+}
+
+.rp-slot.is-selected {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.rp-slot:disabled {
+    opacity: .55;
+}
+/* Hub tương tác cư dân: các thẻ dẫn tới trang Thông báo/Phản ánh/Biểu quyết */
+.rp-hub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+}
+
+.rp-hub-card {
+    display: block;
+    margin-bottom: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.rp-hub-card:hover {
+    border-color: var(--primary);
+}
+
+.rp-hub-card .card-title {
+    margin: 0 0 4px;
+}
+/* Badge số thông báo chưa đọc ở mục sidebar */
+.nav-badge {
+    margin-left: auto;
+    min-width: 1.4rem;
+    padding: 0 .35rem;
+    border-radius: 999px;
+    background: var(--danger, #dc2626);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4rem;
+    text-align: center;
+}
+/* Ô chọn tệp: danh sách tệp đã chọn (xem trước trong hộp thoại, xóa từng tệp) */
+.file-picks {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.file-pick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.file-pick-name {
+    overflow-wrap: anywhere;
+}
+
+.file-preview-dialog {
+    width: min(900px, 92vw);
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--surface, #fff);
+    color: inherit;
+}
+
+.file-preview-dialog::backdrop {
+    background: rgb(0 0 0 / 55%);
+}
+
+.file-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+.file-preview-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#filePreviewImage {
+    display: block;
+    max-width: 100%;
+    max-height: 75vh;
+    margin: 0 auto;
+    padding: 12px;
+}
+
+#filePreviewFrame {
+    width: min(900px, 90vw);
+    height: 75vh;
+    border: 0;
 }

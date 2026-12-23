@@ -6,10 +6,106 @@
 
 <PageTitle>Bảo trì riêng - Bluemoon</PageTitle>
 
-@* Khoản bảo trì riêng chờ nghiệp vụ xác nhận (FeeItemService.MaintenanceFeeEnabled = false), nên trang luôn báo chưa khả dụng. *@
-<section class="page">
-    <div class="page-head">
-        <h1>Bảo trì riêng</h1>
+<section id="maintenancePage" class="page">
+    <div class="page-head page-head-row">
+        <div>
+            <h1>Bảo trì riêng</h1>
+            <p class="muted">Quỹ bảo trì: khoản thu bảo trì, phiếu chi và số dư theo tòa nhà hoặc toàn chung cư.</p>
+        </div>
+        <div class="filter-actions">
+            <button type="button" id="mtExport" class="btn-secondary">Xuất Excel</button>
+        </div>
     </div>
-    <div class="alert" role="alert">Tính năng không khả dụng.</div>
+
+    <div id="mtAlert" class="alert" role="alert" aria-live="polite" hidden></div>
+
+    <div class="stat-grid mt-summary">
+        <article class="stat-card">
+            <div class="stat-top"><span class="stat-label">Phải thu bảo trì</span></div>
+            <span class="stat-value" id="mtTotalDue">–</span>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top"><span class="stat-label">Đã thu</span></div>
+            <span class="stat-value" id="mtTotalCollected">–</span>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top"><span class="stat-label">Đã chi</span></div>
+            <span class="stat-value" id="mtTotalSpent">–</span>
+        </article>
+        <article class="stat-card">
+            <div class="stat-top"><span class="stat-label">Tồn quỹ</span></div>
+            <span class="stat-value" id="mtTotalBalance">–</span>
+        </article>
+    </div>
+
+    <section class="card-box" aria-labelledby="mtFundTitle">
+        <h2 id="mtFundTitle" class="card-title">Số dư theo quỹ</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Quỹ</th>
+                        <th class="num">Phải thu</th>
+                        <th class="num">Đã thu</th>
+                        <th class="num">Đã chi</th>
+                        <th class="num">Tồn quỹ</th>
+                        <th class="num">Phiếu chi</th>
+                    </tr>
+                </thead>
+                <tbody id="mtFundBody"></tbody>
+            </table>
+        </div>
+        <p id="mtFundEmpty" class="muted" hidden>Chưa có khoản bảo trì nào được lập.</p>
+    </section>
+
+    <section class="card-box" aria-labelledby="mtExpenseFormTitle">
+        <h2 id="mtExpenseFormTitle" class="card-title">Ghi phiếu chi</h2>
+        <form id="mtExpenseForm" class="filter-bar" enctype="multipart/form-data">
+            <label>Quỹ
+                <select name="buildingId" id="mtBuildingSelect">
+                    <option value="">Toàn chung cư</option>
+                </select>
+            </label>
+            <label>Số tiền (đ)
+                <input name="amount" type="number" min="1" step="1" required />
+            </label>
+            <label>Ngày chi
+                <input name="spentAt" type="date" required />
+            </label>
+            <label>Nội dung
+                <input name="description" maxlength="500" required />
+            </label>
+            <label>Nhà cung cấp
+                <input name="vendorName" maxlength="150" />
+            </label>
+            <label>Chứng từ (JPG/PNG/WebP, tối đa 5 MB)
+                <input name="proofImage" type="file" accept="image/jpeg,image/png,image/webp" />
+            </label>
+            <div class="filter-actions">
+                <button type="submit" class="btn-approve">Ghi chi</button>
+            </div>
+        </form>
+        <p class="muted small">Không cần duyệt 2 cấp. Phiếu đã ghi không sửa/xóa, dùng để đối chiếu quỹ.</p>
+    </section>
+
+    <section class="card-box" aria-labelledby="mtExpenseListTitle">
+        <h2 id="mtExpenseListTitle" class="card-title">Phiếu chi bảo trì</h2>
+        <div class="fee-table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Ngày chi</th>
+                        <th>Quỹ</th>
+                        <th class="num">Số tiền</th>
+                        <th>Nội dung</th>
+                        <th>Nhà cung cấp</th>
+                        <th>Người ghi</th>
+                        <th>Chứng từ</th>
+                    </tr>
+                </thead>
+                <tbody id="mtExpenseBody"></tbody>
+            </table>
+        </div>
+        <p id="mtExpenseEmpty" class="muted" hidden>Chưa có phiếu chi nào.</p>
+    </section>
 </section>

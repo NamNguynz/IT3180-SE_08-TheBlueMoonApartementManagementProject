@@ -24,12 +24,14 @@ const services = {
 };
 
 /** Trang cư dân giả. withTab = false là trang khi cờ ServicesV2 tắt: không có nút tab lẫn khung Dịch vụ. */
+const emptyParking = { maxSlots: 3, usedSlots: 0, vehicles: [], slots: [], vehicleTypes: [] };
+
 function buildPage({ withTab = true } = {}) {
     const claimForm = fakeForm('rpClaimForm', { mode: new FakeElement('select', { name: 'mode', value: 'link' }) });
     claimForm.querySelectorAll = () => [];
     const parts = {
         claimForm,
-        root: named('div', 'rpTabHousehold'),
+        root: named('div', 'rpTabHousehold', { className: 'resident-portal' }),
         duesPanel: named('div', 'rpTabDues', { className: 'tab-panel is-active' }),
         servicesBtn: new FakeElement('button', { id: 'rpTabServicesBtn', dataset: { rpTab: 'rpTabServices' } }),
         servicesPanel: named('div', 'rpTabServices', { className: 'tab-panel' }),
@@ -56,6 +58,7 @@ async function open({ withTab = true, servicesResponse = () => jsonResponse(200,
         absent: ['rpTabServices', 'rpServicesError', 'rpServicesContent'],
         respond: (url) => {
             if (url === '/api/cu-dan/dich-vu') return servicesResponse();
+            if (url === '/api/cu-dan/gui-xe') return jsonResponse(200, emptyParking);
             if (url === '/api/cu-dan/ho-cua-toi') return jsonResponse(404, {});
             return jsonResponse(200, []);
         }

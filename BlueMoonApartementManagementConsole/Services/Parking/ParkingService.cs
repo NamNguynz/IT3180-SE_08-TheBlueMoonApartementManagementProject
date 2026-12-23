@@ -11,6 +11,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 public sealed class ParkingService(
     IParkingRepository repo,
     IAuditService audit,
+    INotificationPublisher notifications,
     TimeProvider clock) : IParkingService
 {
     private static readonly Regex ZoneCodeRegex = new("^[A-Z0-9]{1,10}$", RegexOptions.Compiled);
@@ -46,6 +47,10 @@ public sealed class ParkingService(
 
         await audit.LogAsync(AuditAction.CreateVehicleType, actorName, actorId,
             entity.Id.ToString(), $"Thêm loại xe {entity.Name}", ct);
+        await notifications.NotifyManagementBoardAsync(
+            "Bãi xe: loại xe mới",
+            $"{actorName} đã thêm loại xe {entity.Name}.",
+            actorId, ct);
         return Ok(MapType(entity));
     }
 
@@ -147,6 +152,10 @@ public sealed class ParkingService(
 
         await audit.LogAsync(AuditAction.CreateParkingZone, actorName, actorId,
             zone.Id.ToString(), $"Tạo bãi {zone.Code} ({zone.Rows} × {zone.Cols} ô)", ct);
+        await notifications.NotifyManagementBoardAsync(
+            "Bãi xe: bãi mới",
+            $"{actorName} đã tạo bãi {zone.Code} ({zone.Rows} × {zone.Cols} ô).",
+            actorId, ct);
         return Ok(MapZone(zone));
     }
 
@@ -302,6 +311,10 @@ public sealed class ParkingService(
         // Nhật ký không ghi biển số (dữ liệu cá nhân, G6-7): chỉ Id xe, loại xe, số hộ khẩu, mã chỗ
         await audit.LogAsync(AuditAction.CreateVehicle, actorName, actorId, vehicle.Id.ToString(),
             $"Đăng ký xe {type.Name} cho hộ {householdNumber}{SlotNote(slotCheck.Slot)}", ct);
+        await notifications.NotifyManagementBoardAsync(
+            "Bãi xe: xe đăng ký mới",
+            $"{actorName} đã đăng ký xe {type.Name} cho hộ {householdNumber}{SlotNote(slotCheck.Slot)}.",
+            actorId, ct);
         return Ok(MapVehicle(vehicle, householdNumber, type.Name, slotCheck.Slot?.Code));
     }
 
@@ -382,7 +395,7 @@ public sealed class ParkingService(
     // ===== Kiểm tra dùng chung =====
 
     /// <summary>Chuẩn hóa biển số theo loại xe: loại cần biển thì bắt buộc, có nhập thì phải đúng định dạng.</summary>
-    private static (string? Plate, string? Error) ResolvePlate(VehicleTypeEntity type, string? raw)
+    internal static (string? Plate, string? Error) ResolvePlate(VehicleTypeEntity type, string? raw)
     {
         var normalized = PlateRules.Normalize(raw);
         if (normalized.Length == 0)

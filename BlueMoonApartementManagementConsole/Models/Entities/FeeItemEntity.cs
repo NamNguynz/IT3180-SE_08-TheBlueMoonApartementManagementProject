@@ -26,6 +26,10 @@ public class FeeItemEntity
     public int? ServiceProviderId { get; set; }
     public ServiceProviderEntity? ServiceProvider { get; set; }
 
+    /// <summary>Tòa nhà của quỹ (null = toàn chung cư). Dùng cho khoản bảo trì riêng để tách quỹ theo tòa.</summary>
+    public int? BuildingId { get; set; }
+    public BuildingEntity? Building { get; set; }
+
     /// <summary>Đơn vị tính; null với khoản thu tự nguyện.</summary>
     public string? Unit { get; set; }
 

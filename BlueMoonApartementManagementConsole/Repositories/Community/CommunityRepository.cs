@@ -40,6 +40,16 @@ public sealed class CommunityRepository(AppDbContext db) : ICommunityRepository
             .Select(r => r.NotificationId)
             .ToListAsync(ct);
 
+    /// <summary>Đếm thông báo người dùng thấy được mà chưa đọc (cùng bộ lọc với danh sách thông báo).</summary>
+    public Task<int> CountUnreadNotificationsAsync(
+        int? householdId, bool includeAll, int userId, CancellationToken ct = default) =>
+        db.Notifications.AsNoTracking()
+            .Where(n => includeAll
+                || n.Audience == NotificationAudience.AllResidents
+                || (householdId != null && n.HouseholdId == householdId))
+            .Where(n => !db.NotificationReads.Any(r => r.NotificationId == n.Id && r.UserId == userId))
+            .CountAsync(ct);
+
     public Task<NotificationEntity?> GetNotificationAsync(int notificationId, CancellationToken ct = default) =>
         db.Notifications.AsNoTracking()
             .Include(n => n.Household)
@@ -68,6 +78,13 @@ public sealed class CommunityRepository(AppDbContext db) : ICommunityRepository
     public async Task AddNotificationAsync(NotificationEntity notification, CancellationToken ct = default)
     {
         db.Notifications.Add(notification);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task AddNotificationsAsync(
+        IReadOnlyCollection<NotificationEntity> notifications, CancellationToken ct = default)
+    {
+        db.Notifications.AddRange(notifications);
         await db.SaveChangesAsync(ct);
     }
 

@@ -362,7 +362,9 @@
         workplace: formValue(form, 'workplace').trim() || null,
         identityNumber: formValue(form, 'identityNumber').trim() || null,
         identityIssuedAt: dateTimeValue(formValue(form, 'identityIssuedAt')),
-        identityIssuePlace: formValue(form, 'identityIssuePlace').trim() || null
+        identityIssuePlace: formValue(form, 'identityIssuePlace').trim() || null,
+        phoneNumber: formValue(form, 'phoneNumber').trim() || null,
+        email: formValue(form, 'email').trim() || null
     });
 
     const onChangeSubmit = async (form) => {

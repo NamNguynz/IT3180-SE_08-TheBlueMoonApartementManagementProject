@@ -23,7 +23,7 @@ public class AuthServiceLoginTests
 
     public AuthServiceLoginTests()
     {
-        _service = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance);
+        _service = new AuthService(_repo, _hasher, _audit, NullLogger<AuthService>.Instance, new FakeNotificationPublisher());
     }
 
     private AppUserEntity SeedResident(UserStatus status = UserStatus.Approved, bool isActive = true) =>

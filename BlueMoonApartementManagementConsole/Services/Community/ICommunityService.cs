@@ -8,17 +8,19 @@ public interface ICommunityService
     Task<IReadOnlyList<HouseholdChoiceResponse>> GetHouseholdChoicesAsync(CancellationToken ct = default);
     Task<IReadOnlyList<NotificationResponse>> GetNotificationsAsync(
         int userId, bool isBqt, CancellationToken ct = default);
+    /// <summary>Số thông báo chưa đọc của người dùng, cho badge ở sidebar và chuông thông báo.</summary>
+    Task<int> GetUnreadNotificationCountAsync(int userId, bool isBqt, CancellationToken ct = default);
     Task<CommunityResult<NotificationResponse>> CreateNotificationAsync(
         int actorId, NotificationCreateRequest request, CancellationToken ct = default);
     Task<CommunityResult<bool>> MarkNotificationReadAsync(
-        int userId, int notificationId, CancellationToken ct = default);
+        int userId, bool isBqt, int notificationId, CancellationToken ct = default);
     Task<IReadOnlyList<ComplaintResponse>> GetComplaintsAsync(
         int userId, bool isBqt, CancellationToken ct = default);
     Task<CommunityResult<ComplaintResponse>> CreateComplaintAsync(
         int userId, ComplaintCreateRequest request, IReadOnlyList<ComplaintAttachmentUpload> attachments,
         CancellationToken ct = default);
     Task<CommunityResult<ComplaintResponse>> ReviewComplaintAsync(
-        int complaintId, ComplaintReviewRequest request, CancellationToken ct = default);
+        int actorId, int complaintId, ComplaintReviewRequest request, CancellationToken ct = default);
     Task<(Stream Stream, string ContentType)?> OpenComplaintAttachmentAsync(
         int userId, bool isBqt, int complaintId, string storedName, CancellationToken ct = default);
     Task<IReadOnlyList<VoteCampaignResponse>> GetVoteCampaignsAsync(

@@ -1,0 +1,31 @@
+@page "/cu-dan/khoan-can-dong"
+@attribute [Authorize(Policy = "CuDan")]
+@layout BlueMoonApartementManagementConsole.Components.Layout.DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Options
+@using BlueMoonApartementManagementConsole.Infrastructure.Features
+@inject IOptions<FeatureOptions> Features
+
+<PageTitle>Khoản cần đóng - Bluemoon</PageTitle>
+
+@* Khung thanh toán QR (PBI-020). data-qr-enabled: cờ Features:DemoBank; tắt thì resident-portal.js không hiện phần thanh toán QR *@
+<HeadContent>
+    <link rel="stylesheet" href="css/qr-payment.css?v=2" />
+</HeadContent>
+
+<section class="page resident-portal">
+    <div class="page-head">
+        <h1>Khoản cần đóng</h1>
+        <p class="muted">Các khoản phải nộp của hộ theo từng kỳ thu, kèm thanh toán QR khi được bật.</p>
+    </div>
+
+    <div id="rpAlert" class="alert" role="alert" hidden></div>
+
+    <div id="rpTabDues" data-qr-enabled="@(Features.Value.DemoBank ? "true" : "false")">
+        <div id="rpDuesList"></div>
+        <p id="rpDuesEmpty" class="muted" hidden>Chưa có khoản nào cần đóng.</p>
+    </div>
+</section>
+
+<ResidentLabels />

@@ -33,7 +33,8 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
         [
             ("/can-ho/danh-sach", "<h1>Danh sách căn hộ</h1>"),
             ("/nhan-khau/ho", "<h1>Danh sách nhân khẩu</h1>"),
-            ("/nhan-khau/bien-dong", "<h1>Biến động nhân khẩu</h1>")
+            ("/nhan-khau/bien-dong", "<h1>Biến động nhân khẩu</h1>"),
+            ("/nhan-khau/bao-cao-cu-tru", "<h1>Báo cáo cư trú</h1>")
         ];
     // 2 route tạm đã có trang thật thay thế nên đã xóa @page khỏi InDevelopmentFinancePage.
     // Không còn trong menu; gõ trực tiếp phải ra trang NotFound cho mọi vai trò.
@@ -48,6 +49,7 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
             ("/cong-no", "<h1>Công nợ và nhắc nộp</h1>"),
             ("/dong-gop", "<h1>Đợt đóng góp tự nguyện</h1>"),
             ("/doi-soat", "<h1>Đối soát chuyển khoản</h1>"),
+            ("/chung-tu", "<h1>Chứng từ thu phí</h1>"),
             ("/bao-cao/thu-cong-no", "<h1>Báo cáo thu và công nợ</h1>"),
             ("/bao-cao/thu-chi", "<h1>Báo cáo thu chi</h1>")
         ];
@@ -133,7 +135,7 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
         {
             (bqtA.Username, UserRole.BQT, new[] { "Căn hộ và cư dân", "Tài chính", "Dịch vụ khác", "Báo cáo", "Quản trị" }),
             (ketoan.Username, UserRole.KE_TOAN, new[] { "Tài chính", "Dịch vụ khác", "Báo cáo" }),
-            (cudan.Username, UserRole.CU_DAN, Array.Empty<string>())
+            (cudan.Username, UserRole.CU_DAN, new[] { "Hộ của tôi", "Khoản nộp", "Tương tác cư dân" })
         };
         foreach (var (username, role, groups) in expected)
         {
@@ -290,7 +292,7 @@ public class RoleAuthorizationAcceptanceTests(BlueMoonAppFactory factory)
         var admin = await AdminAsync();
 
         // admin tạo bqt_a, bqt_b. bqt_a (được cấp BQT) đổi mật khẩu tạm rồi tạo ketoan_a1
-        var bqtA = await UiFlow.CreateAccountAsync(admin, Accounts.Name("bqt_a"), UserRole.BQT);
+        var bqtA = await UiFlow.CreateAccountAsync(admin, Accounts.Name("bqt_a"), UserRole.CU_DAN);
         await UiFlow.CreateAccountAsync(admin, Accounts.Name("bqt_b"), UserRole.BQT);
         await UiFlow.GrantRoleAsync(admin, bqtA.Id, UserRole.BQT);
         var browserA = await LoginAsync(Accounts.Name("bqt_a"), UserRole.BQT, bqtA.TempPassword);

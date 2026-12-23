@@ -61,5 +61,22 @@ public interface IParkingRepository
     /// </summary>
     Task<VehicleSaveResult> AddVehicleWithinLimitAsync(VehicleEntity vehicle, CancellationToken ct = default);
 
+    // ===== Cư dân tự chọn chỗ gửi xe =====
+    /// <summary>Nhân khẩu gắn tài khoản đăng nhập, kèm hộ nơi ở.</summary>
+    Task<ResidentEntity?> GetResidentOfUserAsync(int userId, CancellationToken ct = default);
+
+    /// <summary>Toàn bộ ô của mọi bãi, kèm cờ còn trống để cư dân chọn.</summary>
+    Task<IReadOnlyList<ResidentParkingSlotResponse>> GetResidentSlotBoardAsync(CancellationToken ct = default);
+
+    /// <summary>Xe đang gửi của nhân khẩu, kèm loại xe và chỗ đỗ.</summary>
+    Task<IReadOnlyList<VehicleEntity>> GetActiveVehiclesOfResidentAsync(int residentId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Đếm lại hạn mức của nhân khẩu và kiểm ô còn trống rồi mới thêm xe, trong giao dịch Serializable,
+    /// để hai người đăng ký cùng lúc không vượt hạn mức hay chiếm trùng chỗ. Tự lưu (không cần gọi SaveChanges).
+    /// </summary>
+    Task<VehicleSaveResult> AddResidentVehicleWithinLimitAsync(
+        VehicleEntity vehicle, int maxSlots, CancellationToken ct = default);
+
     Task SaveChangesAsync(CancellationToken ct = default);
 }

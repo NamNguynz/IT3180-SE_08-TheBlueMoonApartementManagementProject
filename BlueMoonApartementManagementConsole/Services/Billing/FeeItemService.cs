@@ -14,14 +14,16 @@ namespace BlueMoonApartementManagementConsole.Services;
 public sealed class FeeItemService(
     IFeeItemRepository repo,
     IAuditService audit,
+    INotificationPublisher notifications,
     TimeProvider clock,
     IParkingRepository parking,
     IUtilityRepository utilities,
     IApartmentProfileRepository apartments,
+    IBuildingRepository buildings,
     IOptions<FeatureOptions>? features = null) : IFeeItemService
 {
-    // FEA-012: maintenance fee is only built once the business confirms it. Set to true after confirmation.
-    private const bool MaintenanceFeeEnabled = false;
+    // FEA-012: PO đã chốt nghiệp vụ bảo trì riêng (16/12/2026): thu theo căn hộ, đơn giá định kỳ.
+    private const bool MaintenanceFeeEnabled = true;
 
     private const string VehicleUnit = "xe";
     private const int MaxTiers = 10;
@@ -55,6 +57,11 @@ public sealed class FeeItemService(
         if (await repo.CodeExistsAsync(code, null, ct))
             return Conflict<FeeItemResponse>("Mã khoản thu đã tồn tại.");
 
+        // Tòa nhà của quỹ (không bắt buộc): kiểm tra tồn tại trước khi gắn.
+        if (request.BuildingId is int buildingId
+            && (await buildings.GetAllAsync(ct)).All(b => b.Id != buildingId))
+            return Invalid<FeeItemResponse>("Tòa nhà không tồn tại.");
+
         if (request.VehicleTypeId is not null
             && (feeType == FeeType.TuNguyen || request.CalculationBasis != CalculationBasis.PhuongTien))
             return Invalid<FeeItemResponse>("Chỉ khoản phí gửi xe (tính theo phương tiện) mới gắn loại xe.");
@@ -86,6 +93,7 @@ public sealed class FeeItemService(
                 EffectiveFrom = request.EffectiveFrom,
                 EffectiveTo = request.EffectiveTo,
                 RateMode = RateMode.Chung,
+                BuildingId = request.BuildingId,
                 CreatedById = actorId,
                 CreatedAt = clock.GetUtcNow()
             };
@@ -148,6 +156,7 @@ public sealed class FeeItemService(
                 Unit = unit,
                 Note = NormalizeOptional(request.Note),
                 RateMode = request.RateMode,
+                BuildingId = request.BuildingId,
                 CreatedById = actorId,
                 CreatedAt = clock.GetUtcNow(),
                 Rates = request.RateMode == RateMode.Chung
@@ -186,6 +195,11 @@ public sealed class FeeItemService(
                     : entity.RateMode == RateMode.TheoLoai
                         ? " (đơn giá theo loại căn hộ)"
                         : vehicleType is null ? "" : $" (gửi xe: {vehicleType.Name})"), ct);
+
+        await notifications.NotifyManagementBoardAsync(
+            "Khoản thu mới",
+            $"{actorName} đã tạo khoản thu {entity.Code} - {entity.Name}.",
+            actorId, ct);
 
         return new(FeeItemStatus.Success,
             Map(entity) with { VehicleTypeName = vehicleType?.Name, ServiceProviderName = provider?.Name });
@@ -794,5 +808,7 @@ public sealed class FeeItemService(
                 .ThenByDescending(r => r.EffectiveFrom)
                 .Select(r => new FeeApartmentRateResponse(
                     r.Id, r.ApartmentId, r.Apartment?.Code ?? string.Empty, r.Rate, r.EffectiveFrom, r.EffectiveTo))
-                .ToList());
+                .ToList(),
+            BuildingId: f.BuildingId,
+            BuildingName: f.Building?.Name);
 }

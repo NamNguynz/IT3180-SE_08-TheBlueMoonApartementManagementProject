@@ -14,11 +14,19 @@ public interface IResidentPortalRepository
     Task<bool> UserHasResidentAsync(int userId, CancellationToken ct = default);
     Task<bool> HasPendingClaimAsync(int userId, CancellationToken ct = default);
     Task<ResidentEntity?> GetResidentByIdAsync(int id, CancellationToken ct = default);
+    /// <summary>Nhân khẩu chưa gắn tài khoản (còn cư trú), cho ô chọn khi tạo tài khoản.</summary>
+    Task<List<ResidentEntity>> GetUnlinkedResidentsAsync(CancellationToken ct = default);
     Task AddClaimAsync(ResidentClaimEntity claim, CancellationToken ct = default);
     Task<ResidentClaimEntity?> GetClaimByIdAsync(int id, CancellationToken ct = default);
     Task<List<ResidentClaimEntity>> GetClaimsByUserAsync(int userId, CancellationToken ct = default);
     Task<List<ResidentClaimEntity>> GetPendingClaimsAsync(CancellationToken ct = default);
     Task<int?> GetHouseholdIdByUserIdAsync(int userId, CancellationToken ct = default);
+
+    /// <summary>Quyền sở hữu/thuê còn hiệu lực của nhân khẩu, kèm căn hộ và tòa nhà (trang chủ cư dân).</summary>
+    Task<List<ApartmentOwnershipEntity>> GetActiveOwnershipsByResidentAsync(int residentId, CancellationToken ct = default);
+
+    /// <summary>SĐT/email của nhân khẩu gắn tài khoản (trang hồ sơ); (null, null) nếu chưa liên kết.</summary>
+    Task<(string? PhoneNumber, string? Email)> GetContactByUserIdAsync(int userId, CancellationToken ct = default);
     Task<List<ReceivableEntity>> GetReceivablesByHouseholdAsync(int householdId, CancellationToken ct = default);
     Task<List<PaymentEntity>> GetPaymentsByHouseholdAsync(int householdId, CancellationToken ct = default);
     Task SaveChangesAsync(CancellationToken ct = default);
@@ -47,6 +55,14 @@ public sealed class ResidentPortalRepository(AppDbContext db) : IResidentPortalR
 
     public Task<ResidentEntity?> GetResidentByIdAsync(int id, CancellationToken ct = default) =>
         db.Residents.Include(r => r.Household).FirstOrDefaultAsync(r => r.Id == id, ct);
+
+    public Task<List<ResidentEntity>> GetUnlinkedResidentsAsync(CancellationToken ct = default) =>
+        db.Residents.AsNoTracking()
+            .Include(r => r.Household)
+            .Where(r => r.UserId == null && r.ResidenceStatus != ResidenceStatus.DaChuyenDi)
+            .OrderBy(r => r.Household!.HouseholdNumber)
+            .ThenBy(r => r.FullName)
+            .ToListAsync(ct);
 
     public async Task AddClaimAsync(ResidentClaimEntity claim, CancellationToken ct = default) =>
         await db.ResidentClaims.AddAsync(claim, ct);
@@ -82,6 +98,24 @@ public sealed class ResidentPortalRepository(AppDbContext db) : IResidentPortalR
 
     public Task<int?> GetHouseholdIdByUserIdAsync(int userId, CancellationToken ct = default) =>
         db.Residents.Where(r => r.UserId == userId).Select(r => (int?)r.HouseholdId).FirstOrDefaultAsync(ct);
+
+    public Task<List<ApartmentOwnershipEntity>> GetActiveOwnershipsByResidentAsync(
+        int residentId, CancellationToken ct = default) =>
+        db.ApartmentOwnerships.AsNoTracking()
+            .Include(o => o.Apartment).ThenInclude(a => a.Building)
+            .Where(o => o.ResidentId == residentId && o.ToDate == null)
+            .OrderBy(o => o.Apartment.Code)
+            .ToListAsync(ct);
+
+    public async Task<(string? PhoneNumber, string? Email)> GetContactByUserIdAsync(
+        int userId, CancellationToken ct = default)
+    {
+        var row = await db.Residents.AsNoTracking()
+            .Where(r => r.UserId == userId)
+            .Select(r => new { r.PhoneNumber, r.Email })
+            .FirstOrDefaultAsync(ct);
+        return (row?.PhoneNumber, row?.Email);
+    }
 
     public Task<List<ReceivableEntity>> GetReceivablesByHouseholdAsync(
         int householdId, CancellationToken ct = default) =>

@@ -465,4 +465,70 @@ public class ApartmentProfileAcceptanceTests(BlueMoonAppFactory factory, ITestOu
             await CleanupAsync();
         }
     }
+
+    /// <summary>
+    /// Y11: quyền sở hữu tách khỏi hộ khẩu – một người ở hộ của căn A vẫn được ghi là chủ sở hữu căn B;
+    /// trùng quyền đang hiệu lực bị chặn, kết thúc quyền thì ghi ngày kết thúc và giữ lịch sử.
+    /// </summary>
+    [SkippableFact]
+    [Trait("Acceptance", "Y11")]
+    public async Task Y11_Ownership_IsIndependentOfHousehold_AndCanBeEndedOnce()
+    {
+        SkipIfNoDatabase();
+        var admin = await AdminAsync();
+        try
+        {
+            var apartmentWithHousehold = await CreateApartmentAsync(admin, "11");
+            var household = await CreateHouseholdAsync(admin, apartmentWithHousehold.Id, "11",
+                Resident("Nguyễn Văn Sở Hữu"));
+            var residentId = household.Residents.Single().Id;
+            var ownedApartment = await CreateApartmentAsync(admin, "12");
+
+            var request = new CreateApartmentOwnershipRequest
+            {
+                ResidentId = residentId,
+                Role = ApartmentOwnershipRole.ChuSoHuu,
+                FromDate = new DateOnly(2026, 1, 15)
+            };
+            var created = await ReadAsync<ApartmentOwnershipResponse>(
+                await admin.PostAsJsonAsync($"/api/can-ho/{ownedApartment.Id}/so-huu", request, UiFlow.Json),
+                HttpStatusCode.Created);
+            Assert.Equal(residentId, created.ResidentId);
+            Assert.Equal("Nguyễn Văn Sở Hữu", created.ResidentName);
+            Assert.Equal(ApartmentOwnershipRole.ChuSoHuu, created.Role);
+            Assert.Equal(new DateOnly(2026, 1, 15), created.FromDate);
+            Assert.Null(created.ToDate);
+
+            // Danh sách quyền sở hữu của căn B có đúng người đang ở căn A
+            var list = await UiFlow.GetJsonAsync<List<ApartmentOwnershipResponse>>(
+                admin, $"/api/can-ho/{ownedApartment.Id}/so-huu");
+            Assert.Contains(list, item => item.Id == created.Id);
+
+            // Trùng quyền đang hiệu lực trên cùng căn: bị chặn
+            Assert.Equal(HttpStatusCode.Conflict,
+                (await admin.PostAsJsonAsync($"/api/can-ho/{ownedApartment.Id}/so-huu", request, UiFlow.Json)).StatusCode);
+
+            // Nhân khẩu không tồn tại: chỉ rõ dữ liệu không hợp lệ
+            Assert.Equal(HttpStatusCode.BadRequest,
+                (await admin.PostAsJsonAsync($"/api/can-ho/{ownedApartment.Id}/so-huu",
+                    request with { ResidentId = 999999 }, UiFlow.Json)).StatusCode);
+
+            // Kết thúc: ghi ngày kết thúc, không xóa; kết thúc lần hai bị chặn
+            var ended = await ReadAsync<ApartmentOwnershipResponse>(
+                await admin.DeleteAsync($"/api/can-ho/{ownedApartment.Id}/so-huu/{created.Id}"),
+                HttpStatusCode.OK);
+            Assert.NotNull(ended.ToDate);
+            Assert.Equal(HttpStatusCode.Conflict,
+                (await admin.DeleteAsync($"/api/can-ho/{ownedApartment.Id}/so-huu/{created.Id}")).StatusCode);
+
+            var after = await UiFlow.GetJsonAsync<List<ApartmentOwnershipResponse>>(
+                admin, $"/api/can-ho/{ownedApartment.Id}/so-huu");
+            Assert.Single(after);
+            Assert.NotNull(after[0].ToDate);
+        }
+        finally
+        {
+            await CleanupAsync();
+        }
+    }
 }

@@ -85,6 +85,9 @@ public sealed class TestAccounts(BlueMoonAppFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var mine = db.Users.Where(u => u.Username.StartsWith(Prefix));
+        var myIds = mine.Select(u => u.Id);
+        // Thông báo tự sinh (đăng ký, yêu cầu xác thực) cũng là khóa ngoại Restrict tới users
+        await db.Notifications.Where(n => myIds.Contains(n.CreatedById)).ExecuteDeleteAsync();
         // GrantedById là khóa ngoại Restrict: gỡ quan hệ cha-con trước rồi mới xóa
         await mine.ExecuteUpdateAsync(s => s.SetProperty(u => u.GrantedById, (int?)null));
         await mine.ExecuteDeleteAsync();

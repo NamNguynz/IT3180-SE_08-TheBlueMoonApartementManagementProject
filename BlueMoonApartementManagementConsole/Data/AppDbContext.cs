@@ -33,6 +33,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<PaymentEntity> Payments => Set<PaymentEntity>();
     public DbSet<DebtReminderEntity> DebtReminders => Set<DebtReminderEntity>();
     public DbSet<BuildingEntity> Buildings => Set<BuildingEntity>();
+    public DbSet<MaintenanceExpenseEntity> MaintenanceExpenses => Set<MaintenanceExpenseEntity>();
+    public DbSet<ApartmentOwnershipEntity> ApartmentOwnerships => Set<ApartmentOwnershipEntity>();
     public DbSet<VehicleTypeEntity> VehicleTypes => Set<VehicleTypeEntity>();
     public DbSet<ParkingZoneEntity> ParkingZones => Set<ParkingZoneEntity>();
     public DbSet<ParkingSlotEntity> ParkingSlots => Set<ParkingSlotEntity>();
@@ -49,6 +51,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<ContributionEntity> Contributions => Set<ContributionEntity>();
     public DbSet<PaymentIntentEntity> PaymentIntents => Set<PaymentIntentEntity>();
     public DbSet<BankTransactionEntity> BankTransactions => Set<BankTransactionEntity>();
+    public DbSet<FeeNoticeEntity> FeeNotices => Set<FeeNoticeEntity>();
+
+    /// <summary>Đọc giá trị nhật ký cũ/lạ thành Unknown thay vì ném lỗi (không dùng out var được trong expression tree).</summary>
+    private static AuditAction ParseAuditAction(string stored) =>
+        Enum.TryParse<AuditAction>(stored, out var action) ? action : AuditAction.Unknown;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -129,7 +136,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
 
             e.Property(a => a.OccurredAt).IsRequired();
             e.Property(a => a.Username).HasMaxLength(50).IsRequired();
-            e.Property(a => a.Action).HasConversion<string>().HasMaxLength(30);
+            e.Property(a => a.Action)
+             // Đọc khoan dung: nhật ký cũ có thể chứa giá trị enum đã bị đổi tên/bỏ; không được làm sập trang.
+             .HasConversion(
+                 value => value.ToString(),
+                 stored => ParseAuditAction(stored))
+             .HasMaxLength(30);
             e.Property(a => a.Target).HasMaxLength(100);
             e.Property(a => a.Detail).HasMaxLength(500);
 
@@ -219,6 +231,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.Property(r => r.IdentityNumber).HasColumnType("text").HasConversion(encrypted);
             e.Property(r => r.IdentityIssuePlace).HasColumnType("text").HasConversion(encrypted);
             e.Property(r => r.PreviousResidence).HasColumnType("text").HasConversion(encrypted);
+            // SĐT/email liên hệ cũng là dữ liệu cá nhân: lưu mã hóa như các trường trên.
+            e.Property(r => r.PhoneNumber).HasColumnType("text").HasConversion(encrypted);
+            e.Property(r => r.Email).HasColumnType("text").HasConversion(encrypted);
             e.Property(r => r.Notes).HasMaxLength(500);
             // PBI-007: nhân khẩu có trước khi thêm tình trạng cư trú nhận mặc định ThuongTru
             e.Property(r => r.ResidenceStatus).HasConversion<string>().HasMaxLength(20)
@@ -355,6 +370,59 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             e.HasIndex(f => f.ServiceProviderId).IsUnique().HasFilter("\"ServiceProviderId\" IS NOT NULL");
             e.HasOne(f => f.ServiceProvider).WithMany()
              .HasForeignKey(f => f.ServiceProviderId)
+             .OnDelete(DeleteBehavior.Restrict);
+            // Quỹ bảo trì có thể theo một tòa hoặc toàn chung cư (BuildingId null)
+            e.HasIndex(f => f.BuildingId);
+            e.HasOne(f => f.Building).WithMany()
+             .HasForeignKey(f => f.BuildingId)
+             .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Quỹ bảo trì riêng: phiếu chi gắn tòa nhà (null = toàn chung cư) và người ghi.
+        modelBuilder.Entity<MaintenanceExpenseEntity>(e =>
+        {
+            e.ToTable("maintenance_expenses", t =>
+                t.HasCheckConstraint("ck_maintenance_expenses_amount", "\"Amount\" > 0"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.SpentAt).HasColumnType("date").IsRequired();
+            e.Property(x => x.Description).HasMaxLength(500).IsRequired();
+            e.Property(x => x.VendorName).HasMaxLength(150);
+            e.Property(x => x.ProofImagePath).HasMaxLength(200);
+            e.HasIndex(x => x.BuildingId);
+            e.HasIndex(x => x.SpentAt);
+            e.HasOne(x => x.Building).WithMany()
+             .HasForeignKey(x => x.BuildingId)
+             .OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.RecordedBy).WithMany()
+             .HasForeignKey(x => x.RecordedById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Sở hữu/thuê căn hộ tách khỏi hộ khẩu nơi ở: một người có thể ở hộ này và sở hữu nhiều căn khác.
+        modelBuilder.Entity<ApartmentOwnershipEntity>(e =>
+        {
+            e.ToTable("apartment_ownerships", t =>
+            {
+                t.HasCheckConstraint("ck_apartment_ownerships_role", "\"Role\" IN ('ChuSoHuu','NguoiThue')");
+                t.HasCheckConstraint("ck_apartment_ownerships_period",
+                    "\"ToDate\" IS NULL OR \"ToDate\" >= \"FromDate\"");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.FromDate).HasColumnType("date").IsRequired();
+            e.Property(x => x.ToDate).HasColumnType("date");
+            // Mỗi người chỉ có một quyền đang hiệu lực trên một căn.
+            e.HasIndex(x => new { x.ApartmentId, x.ResidentId }).IsUnique().HasFilter("\"ToDate\" IS NULL");
+            e.HasIndex(x => x.ResidentId);
+            e.HasOne(x => x.Apartment).WithMany()
+             .HasForeignKey(x => x.ApartmentId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Resident).WithMany()
+             .HasForeignKey(x => x.ResidentId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.CreatedBy).WithMany()
+             .HasForeignKey(x => x.CreatedById)
              .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -749,6 +817,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
              .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // PBI-021: giấy báo phí đã gửi lên cổng cư dân; mỗi hộ, mỗi kỳ một lần nên bấm gửi lại không gửi trùng
+        modelBuilder.Entity<FeeNoticeEntity>(e =>
+        {
+            e.ToTable("fee_notices");
+            e.HasKey(n => n.Id);
+            e.HasIndex(n => new { n.BillingPeriodId, n.HouseholdId }).IsUnique();
+            e.HasIndex(n => n.HouseholdId);
+            e.HasIndex(n => n.NotificationId);
+            e.HasIndex(n => n.SentById);
+            e.HasOne(n => n.BillingPeriod).WithMany()
+             .HasForeignKey(n => n.BillingPeriodId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(n => n.Household).WithMany()
+             .HasForeignKey(n => n.HouseholdId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(n => n.Notification).WithMany()
+             .HasForeignKey(n => n.NotificationId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(n => n.SentBy).WithMany()
+             .HasForeignKey(n => n.SentById)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
         // PBI-019: các lần nhắc nộp, chỉ thêm, không sửa, không xóa (lưu vết đôn đốc thu)
         modelBuilder.Entity<DebtReminderEntity>(e =>
         {
@@ -943,9 +1034,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
             // Một chỗ đỗ không gán cho hai xe
             e.HasIndex(v => v.SlotId).IsUnique().HasFilter("\"SlotId\" IS NOT NULL");
             e.HasIndex(v => v.HouseholdId);
+            e.HasIndex(v => v.ResidentId);
             e.HasOne(v => v.Household).WithMany()
              .HasForeignKey(v => v.HouseholdId)
              .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(v => v.Resident).WithMany()
+             .HasForeignKey(v => v.ResidentId)
+             .OnDelete(DeleteBehavior.SetNull);
             e.HasOne(v => v.VehicleType).WithMany()
              .HasForeignKey(v => v.VehicleTypeId)
              .OnDelete(DeleteBehavior.Restrict);

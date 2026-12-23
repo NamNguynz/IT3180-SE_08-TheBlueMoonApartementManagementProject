@@ -119,6 +119,10 @@
                                 aria-selected="false" aria-controls="apTabHousehold" data-ap-tab="apTabHousehold">
                             Hộ khẩu và nhân khẩu
                         </button>
+                        <button type="button" class="tab-button" role="tab" id="apTabOwnershipBtn"
+                                aria-selected="false" aria-controls="apTabOwnership" data-ap-tab="apTabOwnership">
+                            Sở hữu
+                        </button>
                     </div>
 
                     <div id="apTabInfo" class="tab-panel is-active" role="tabpanel" aria-labelledby="apTabInfoBtn">
@@ -219,6 +223,54 @@
                             </form>
                         </div>
                     </div>
+
+                    <div id="apTabOwnership" class="tab-panel" role="tabpanel" aria-labelledby="apTabOwnershipBtn">
+                        <div class="ap-ownership-tab">
+                            <div class="ap-section-heading">
+                                <div>
+                                    <span class="ap-eyebrow">CHỦ SỞ HỮU & NGƯỜI THUÊ</span>
+                                    <h2 class="card-title">Quyền sở hữu căn hộ</h2>
+                                </div>
+                                <span id="ownershipBadge" class="badge badge-muted">Chưa ghi nhận</span>
+                            </div>
+                            <p class="ap-hint">
+                                Quyền sở hữu độc lập với hộ khẩu nơi ở: một người có thể ở hộ này và đồng thời sở hữu
+                                nhiều căn hộ khác. Phí của căn vẫn ghi cho hộ đang ở; quyền sở hữu dùng để đối chiếu
+                                và xác định chủ khi căn hộ trống.
+                            </p>
+
+                            <div id="ownershipList" class="ownership-list"></div>
+                            <div id="ownershipEmpty" class="ap-resident-empty">Căn hộ chưa có chủ sở hữu nào được ghi nhận.</div>
+
+                            <form id="ownershipForm" class="ap-form">
+                                <div class="ap-form-grid">
+                                    <label>Tìm nhân khẩu theo họ tên
+                                        <input id="ownershipResidentSearch" type="search"
+                                               placeholder="Nhập họ tên để tìm..." autocomplete="off" />
+                                    </label>
+                                    <label>Nhân khẩu <span class="required-mark">*</span>
+                                        <select name="residentId" id="ownershipResidentSelect" required>
+                                            <option value="">Chọn nhân khẩu</option>
+                                        </select>
+                                    </label>
+                                    <label>Vai trò
+                                        <select name="role" required>
+                                            @foreach (var (role, label) in ApartmentOwnershipRoleLabels.All)
+                                            {
+                                                <option value="@role">@label</option>
+                                            }
+                                        </select>
+                                    </label>
+                                    <label>Từ ngày <span class="required-mark">*</span>
+                                        <input name="fromDate" type="date" required />
+                                    </label>
+                                </div>
+                                <div class="ap-form-actions">
+                                    <button type="submit" class="btn-approve">Thêm quyền sở hữu</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
                 </section>
             </div>
         </div>
@@ -290,6 +342,12 @@
                     </label>
                     <label class="ap-span-2">Nơi cư trú trước khi chuyển đến
                         <textarea name="previousResidence" rows="2" maxlength="500"></textarea>
+                    </label>
+                    <label>Số điện thoại
+                        <input name="phoneNumber" maxlength="30" inputmode="tel" />
+                    </label>
+                    <label>Email
+                        <input name="email" type="email" maxlength="150" />
                     </label>
                     <label class="ap-span-2">Ghi chú
                         <textarea name="notes" rows="2" maxlength="500"></textarea>

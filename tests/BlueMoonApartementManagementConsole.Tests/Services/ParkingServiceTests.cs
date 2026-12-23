@@ -22,7 +22,7 @@ public class ParkingServiceTests
     private readonly FakeAuditService _audit = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 16, 8, 0, 0, TimeSpan.Zero));
 
-    private ParkingService Service => new(_repo, _audit, _clock);
+    private ParkingService Service => new(_repo, _audit, new FakeNotificationPublisher(), _clock);
 
     private VehicleTypeEntity Motorbike => _repo.Types.FirstOrDefault(t => t.Name == "Xe máy") ?? _repo.AddType("Xe máy", true);
     private VehicleTypeEntity Bicycle => _repo.Types.FirstOrDefault(t => t.Name == "Xe đạp") ?? _repo.AddType("Xe đạp", false);

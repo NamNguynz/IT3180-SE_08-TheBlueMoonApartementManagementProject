@@ -1,7 +1,8 @@
 // Cổng cư dân: xem hộ của mình, gửi yêu cầu liên kết tài khoản với nhân khẩu.
 (() => {
     const el = (id) => document.getElementById(id);
-    const root = () => el('rpTabHousehold');
+    // Mỗi khối tự chạy theo phần tử của mình: Hộ của tôi, Khoản nộp, Gửi xe... đã tách thành trang riêng.
+    const root = () => document.querySelector('.resident-portal');
 
     const labelsFrom = (id) => Object.fromEntries(
         [...(el(id)?.options ?? [])].map((o) => [o.value, o.textContent.trim()]));
@@ -100,6 +101,7 @@
     };
 
     const loadHousehold = async () => {
+        if (!el('rpHouseholdContent')) return;
         const result = await api('/api/cu-dan/ho-cua-toi');
         if (result.status === 401) return;
         if (result.status === 404) {
@@ -141,6 +143,7 @@
     };
 
     const loadClaims = async () => {
+        if (!el('rpClaimList')) return;
         const result = await api('/api/cu-dan/yeu-cau');
         if (result.status === 401 || !result.ok) return;
 
@@ -204,8 +207,70 @@
         return table;
     };
 
+    // ---- Chứng từ: giấy báo phí và biên nhận PDF (PBI-021) ----
+    // Danh sách chứng từ được tải lấy một lần mỗi lượt tải trang, thẻ Khoản cần đóng và Lịch sử nộp dùng chung.
+    // Người đã chuyển đi chỉ có chứng từ các kỳ cũ; quy tắc ở FeeDocumentService.
+
+    let documentsRequest = null;
+
+    const fetchDocuments = async () => {
+        const result = await api('/api/cu-dan/chung-tu');
+        const data = result.ok ? result.data : null;
+        return {
+            noticePeriodIds: new Set(data?.noticePeriodIds ?? []),
+            receipts: new Map((data?.receipts ?? []).map((receipt) => [receipt.paymentId, receipt.receiptNumber]))
+        };
+    };
+    const residentDocuments = () => {
+        documentsRequest ??= fetchDocuments();
+        return documentsRequest;
+    };
+
+    const documentButton = (text, url, fileName) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn-link';
+        button.textContent = text;
+        button.dataset.docUrl = url;
+        button.dataset.docFile = fileName;
+        return button;
+    };
+
+    // Lấy file qua fetch để báo lỗi rõ ràng (hết phiên, không còn quyền xem) thay vì mở trang JSON lỗi
+    const downloadDocument = async (button) => {
+        button.disabled = true;
+        try {
+            const response = await fetch(button.dataset.docUrl, { credentials: 'same-origin', headers: { Accept: 'application/pdf' } });
+            if (response.status === 401) {
+                window.redirectToLogin();
+                return;
+            }
+            if (!response.ok) {
+                let data = null;
+                try { data = await response.json(); } catch { /* bỏ qua */ }
+                showAlert(data?.message || 'Không tải được file PDF.', false);
+                return;
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            const match = (response.headers.get('content-disposition') ?? '').match(/filename="?([^";]+)"?/i);
+            link.download = match?.[1] ?? button.dataset.docFile;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+            showAlert('Không tải được file PDF. Vui lòng thử lại.', false);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
     const loadDues = async () => {
-        const result = await api('/api/cu-dan/khoan-can-dong');
+        if (!el('rpDuesList')) return;
+        const [result, documents] = await Promise.all([api('/api/cu-dan/khoan-can-dong'), residentDocuments()]);
         if (result.status === 401 || !result.ok) return;
         intents.clear();
 
@@ -254,11 +319,19 @@
                 `Phải nộp ${formatMoney(due.totalDue)} · Đã nộp ${formatMoney(due.totalPaid)} · Còn thiếu ${formatMoney(due.remaining)}`;
 
             card.append(heading, table, footer);
+            if (documents.noticePeriodIds.has(due.billingPeriodId)) {
+                const actions = document.createElement('p');
+                actions.className = 'small';
+                actions.append(documentButton('Tải giấy báo phí (PDF)',
+                    `/api/cu-dan/chung-tu/giay-bao/${due.billingPeriodId}`, 'giay-bao-phi.pdf'));
+                card.append(actions);
+            }
             if (qrEnabled() && Number(due.remaining) > 0) card.append(qrPanel(due));
             return card;
         }));
 
         if (qrEnabled()) await loadPendingIntents();
+        renderHomeDues(dues);
     };
 
     // ---- Thanh toán QR (PBI-020) ----
@@ -375,7 +448,7 @@
             link.href = intent.demoBankUrl;
             link.target = '_blank';
             link.rel = 'noopener';
-            link.textContent = 'Mở ngân hàng demo (nếu không quét được QR)';
+            link.textContent = 'Mở trang ngân hàng (nếu không quét được QR)';
             details.append(link);
         }
         if (intent.unmatchedNote) {
@@ -395,6 +468,7 @@
     };
 
     const loadPendingIntents = async () => {
+        if (!el('rpDuesList')) return;
         const result = await api('/api/cu-dan/thanh-toan/dang-cho');
         if (!result.ok) return;
         (result.data ?? []).forEach(renderIntent);
@@ -457,6 +531,7 @@
                 if (updated.status === 'DaThanhToan') {
                     showAlert(`Đã nhận thanh toán ${formatMoney(updated.amount)} theo mã ${updated.reference}. ` +
                         `Biên nhận ${updated.receiptNumber}.`, true);
+                    documentsRequest = null; // lần nộp mới có biên nhận mới
                     await Promise.all([loadDues(), loadPayments()]);
                 }
             }
@@ -470,7 +545,8 @@
     };
 
     const loadPayments = async () => {
-        const result = await api('/api/cu-dan/lich-su-thanh-toan');
+        if (!el('rpPaymentList')) return;
+        const [result, documents] = await Promise.all([api('/api/cu-dan/lich-su-thanh-toan'), residentDocuments()]);
         if (result.status === 401 || !result.ok) return;
 
         const payments = result.data ?? [];
@@ -495,11 +571,342 @@
                 td.textContent = value;
                 tr.append(td);
             });
+            const receipt = document.createElement('td');
+            const receiptNumber = documents.receipts.get(payment.id);
+            if (receiptNumber) {
+                receipt.append(documentButton(`${receiptNumber} (PDF)`,
+                    `/api/cu-dan/chung-tu/bien-nhan/${payment.id}`, `bien-nhan-${receiptNumber}.pdf`));
+            } else {
+                receipt.textContent = '—';
+            }
+            tr.append(receipt);
             return tr;
         }));
+        renderHomePayments(payments);
+    };
+
+    // ---- Trang chủ: lời chào, căn hộ của tôi, công nợ, phản ánh, thanh toán gần đây ----
+    // Các khối này chỉ có ở tab Tổng quan; tab khác vẫn dùng dữ liệu tải chung ở trên nên không gọi API hai lần.
+
+    const ownershipLabels = () => labelsFrom('rpOwnershipRoleLabels');
+
+    const renderHomeApartments = (apartments) => {
+        const list = el('rpHomeApartmentList');
+        if (!list) return;
+        const roles = ownershipLabels();
+        list.replaceChildren(...apartments.map((apartment) => {
+            const item = document.createElement('article');
+            item.className = 'rp-home-item';
+            const head = document.createElement('div');
+            head.className = 'rp-home-item-head';
+            const code = document.createElement('strong');
+            code.textContent = apartment.code;
+            head.append(code);
+            if (apartment.isResiding) {
+                const badge = document.createElement('span');
+                badge.className = 'badge badge-ok';
+                badge.textContent = 'Đang ở';
+                head.append(badge);
+            }
+            if (apartment.ownershipRole) {
+                const badge = document.createElement('span');
+                badge.className = apartment.ownershipRole === 'ChuSoHuu' ? 'badge badge-ok' : 'badge badge-muted';
+                badge.textContent = roles[apartment.ownershipRole] ?? apartment.ownershipRole;
+                head.append(badge);
+            }
+            const meta = document.createElement('span');
+            meta.className = 'muted small';
+            meta.textContent = [
+                apartment.buildingName,
+                `Tầng ${apartment.floor}`,
+                `${formatNumber(apartment.area)} m²`
+            ].filter(Boolean).join(' · ');
+            item.append(head, meta);
+            return item;
+        }));
+        el('rpHomeApartmentEmpty').hidden = apartments.length > 0;
+        el('rpHomeApartmentCount').textContent = apartments.length ? `${apartments.length} căn hộ` : 'Chưa có';
+    };
+
+    const renderHome = (home) => {
+        el('rpHomeGreeting').textContent = `Xin chào, ${home.fullName}`;
+        const living = (home.apartments ?? []).find((apartment) => apartment.isResiding);
+        el('rpHomeSubtitle').textContent = living
+            ? `Bạn đang ở căn hộ ${living.code}${living.buildingName ? ` · ${living.buildingName}` : ''}.`
+            : 'Tài khoản chưa có căn hộ đang ở; dưới đây là các căn hộ bạn có quyền sở hữu hoặc thuê.';
+        renderHomeApartments(home.apartments ?? []);
+    };
+
+    const loadHome = async () => {
+        if (!el('rpHomeGreeting')) return;
+        const [result, duesResult] = await Promise.all([
+            api('/api/cu-dan/trang-chu'),
+            api('/api/cu-dan/khoan-can-dong')
+        ]);
+        if (result.status === 401) return;
+        // Công nợ của khối Tổng quan: không còn tab riêng nên tải ngay ở đây
+        if (duesResult.ok) renderHomeDues(duesResult.data ?? []);
+        else {
+            const badge = el('rpHomeDebtBadge');
+            if (badge) { badge.textContent = 'Chưa có dữ liệu'; badge.className = 'badge badge-muted'; }
+            el('rpHomeDebtSummary')?.replaceChildren();
+            el('rpHomeCurrentPeriod')?.replaceChildren();
+        }
+        if (result.status === 404) {
+            el('rpHomeGreeting').textContent = 'Xin chào';
+            el('rpHomeSubtitle').textContent =
+                'Tài khoản chưa được liên kết với nhân khẩu nào. Hãy gửi yêu cầu liên kết để Ban quản trị duyệt.';
+            renderHomeApartments([]);
+            return;
+        }
+        if (!result.ok) {
+            el('rpHomeSubtitle').textContent = result.data?.message || 'Không tải được thông tin trang chủ.';
+            return;
+        }
+        renderHome(result.data);
+    };
+
+    const renderHomeDues = (dues) => {
+        const stats = el('rpHomeDebtSummary');
+        if (!stats) return;
+
+        const totalRemaining = dues.reduce((sum, due) => sum + Number(due.remaining), 0);
+        const unpaidPeriods = dues.filter((due) => Number(due.remaining) > 0).length;
+        const badge = el('rpHomeDebtBadge');
+        badge.textContent = totalRemaining > 0 ? 'Còn khoản chưa đóng' : 'Đã đóng đủ';
+        badge.className = totalRemaining > 0 ? 'badge badge-warn' : 'badge badge-ok';
+
+        stats.replaceChildren(...[
+            ['Tổng còn thiếu', formatMoney(totalRemaining)],
+            ['Kỳ chưa đóng đủ', `${unpaidPeriods} kỳ`],
+            ['Số kỳ phát sinh', `${dues.length} kỳ`]
+        ].map(([label, value]) => {
+            const item = document.createElement('div');
+            item.className = 'rp-home-stat';
+            const term = document.createElement('span');
+            term.textContent = label;
+            const amount = document.createElement('strong');
+            amount.textContent = value;
+            item.append(term, amount);
+            return item;
+        }));
+
+        const container = el('rpHomeCurrentPeriod');
+        const current = [...dues].sort((a, b) =>
+            (b.year - a.year) || (b.month - a.month) || (b.billingPeriodId - a.billingPeriodId))[0];
+        if (!current) {
+            container.replaceChildren();
+            return;
+        }
+        const box = document.createElement('div');
+        box.className = 'rp-home-period';
+        const title = document.createElement('strong');
+        title.textContent = `Kỳ phí hiện tại: ${periodName(current)}`;
+        const meta = document.createElement('span');
+        meta.className = 'muted small';
+        meta.textContent =
+            `Hạn nộp ${formatDate(current.dueDate)} · Phải nộp ${formatMoney(current.totalDue)} · ` +
+            `Đã nộp ${formatMoney(current.totalPaid)} · Còn thiếu ${formatMoney(current.remaining)}`;
+        box.append(title, meta);
+        container.replaceChildren(box);
+    };
+
+    const renderHomePayments = (payments) => {
+        const body = el('rpHomePaymentRows');
+        if (!body) return;
+        const methods = labelsFrom('rpPaymentMethodLabels');
+        const recent = payments.slice(0, 5);
+        body.replaceChildren(...recent.map((payment) => {
+            const tr = document.createElement('tr');
+            [
+                periodName(payment),
+                formatMoney(payment.amount),
+                formatDate(payment.paidAt),
+                methods[payment.method] ?? payment.method
+            ].forEach((value) => tr.append(cell(value)));
+            return tr;
+        }));
+        el('rpHomePaymentEmpty').hidden = recent.length > 0;
+    };
+
+    const loadHomeComplaints = async () => {
+        if (!el('rpHomeComplaints')) return;
+        const result = await api('/api/cong-dong/phan-anh');
+        if (result.status === 401 || !result.ok) return;
+
+        const statusLabels = {
+            Received: 'Đã tiếp nhận', InProgress: 'Đang xử lý', Resolved: 'Đã giải quyết', Rejected: 'Từ chối'
+        };
+        const complaints = result.data ?? [];
+        el('rpHomeComplaints').replaceChildren(...complaints.slice(0, 5).map((complaint) => {
+            const item = document.createElement('article');
+            item.className = 'rp-home-item';
+            const head = document.createElement('div');
+            head.className = 'rp-home-item-head';
+            const code = document.createElement('strong');
+            code.textContent = complaint.code;
+            const type = document.createElement('span');
+            type.className = 'badge badge-muted';
+            type.textContent = complaint.type;
+            const status = document.createElement('span');
+            status.className = complaint.status === 'Resolved' ? 'badge badge-ok'
+                : complaint.status === 'Rejected' ? 'badge badge-warn' : 'badge badge-muted';
+            status.textContent = statusLabels[complaint.status] ?? complaint.status;
+            head.append(code, type, status);
+            const content = document.createElement('span');
+            content.className = 'muted small';
+            content.textContent = complaint.content;
+            const meta = document.createElement('span');
+            meta.className = 'muted small';
+            meta.textContent = `Gửi ${formatDateTime(complaint.createdAt)}` +
+                (complaint.reply ? ` · Phản hồi: ${complaint.reply}` : '');
+            item.append(head, content, meta);
+            return item;
+        }));
+        el('rpHomeComplaintsEmpty').hidden = complaints.length > 0;
+    };
+
+    // ---- Gửi xe: tự chọn chỗ trống (PBI-039) ----
+    // Hạn mức do máy chủ quyết định (ParkingOptions, mặc định 3 chỗ/người); giao diện chỉ khóa ô khi đã đủ.
+
+    let parkingState = null;
+    let selectedSlot = null;
+
+    const loadParking = async () => {
+        if (!el('rpTabParking')) return;
+        const result = await api('/api/cu-dan/gui-xe');
+        if (result.status === 401) return;
+        if (!result.ok) {
+            el('rpParkingSummary').textContent = result.data?.message || 'Không tải được dữ liệu gửi xe.';
+            return;
+        }
+        parkingState = result.data;
+        selectedSlot = null;
+        renderParking();
+    };
+
+    const renderParking = () => {
+        if (!parkingState) return;
+        const { maxSlots, usedSlots, vehicles, slots, vehicleTypes } = parkingState;
+        el('rpParkingSummary').textContent = `Bạn đang dùng ${usedSlots}/${maxSlots} chỗ gửi xe.`;
+        const full = usedSlots >= maxSlots;
+        el('rpParkingLimitBadge').textContent = full ? 'Đã đủ chỗ' : `Còn ${maxSlots - usedSlots} chỗ`;
+        el('rpParkingLimitBadge').className = full ? 'badge badge-warn' : 'badge badge-ok';
+
+        const typeSelect = el('rpParkingTypeSelect');
+        const currentType = typeSelect.value;
+        typeSelect.replaceChildren(new Option('Chọn loại xe', ''),
+            ...vehicleTypes.map((type) => new Option(type.name, String(type.id))));
+        if ([...typeSelect.children].some((option) => option.value === currentType))
+            typeSelect.value = currentType;
+
+        const zones = new Map();
+        slots.forEach((slot) => {
+            if (!zones.has(slot.zoneCode)) zones.set(slot.zoneCode, { name: slot.zoneName, slots: [] });
+            zones.get(slot.zoneCode).slots.push(slot);
+        });
+        el('rpParkingGrid').replaceChildren(...[...zones.entries()].map(([zoneCode, zone]) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'rp-slot-zone';
+            const heading = document.createElement('h3');
+            heading.textContent = `${zoneCode} – ${zone.name}`;
+            const cells = document.createElement('div');
+            cells.className = 'rp-slot-grid';
+            cells.style.setProperty('--cols', String(Math.max(...zone.slots.map((slot) => slot.col), 1)));
+            cells.append(...zone.slots.map((slot) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'rp-slot';
+                button.textContent = `${slot.row}-${String(slot.col).padStart(2, '0')}`;
+                button.title = slot.available ? `${slot.code} – còn trống`
+                    : `${slot.code} – đã có xe hoặc không dùng được`;
+                button.disabled = !slot.available || full;
+                button.dataset.slotId = String(slot.id);
+                button.classList.toggle('is-free', slot.available);
+                button.classList.toggle('is-selected', selectedSlot?.id === slot.id);
+                return button;
+            }));
+            wrap.append(heading, cells);
+            return wrap;
+        }));
+
+        const body = el('rpMyVehicleRows');
+        body.replaceChildren(...vehicles.map((vehicle) => {
+            const tr = document.createElement('tr');
+            [vehicle.vehicleTypeName, vehicle.plate ?? 'Không biển',
+                vehicle.slotCode ?? 'Chưa có chỗ', formatDate(vehicle.createdAt)]
+                .forEach((value) => tr.append(cell(value)));
+            const actions = document.createElement('td');
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'btn-link';
+            cancel.dataset.cancelVehicle = String(vehicle.id);
+            cancel.textContent = 'Hủy gửi';
+            actions.append(cancel);
+            tr.append(actions);
+            return tr;
+        }));
+        el('rpMyVehicleEmpty').hidden = vehicles.length > 0;
+
+        el('rpParkingSelectedSlot').value = selectedSlot?.code ?? '';
+        el('rpParkingSubmit').disabled = !selectedSlot || full;
+    };
+
+    const selectParkingSlot = (slotId) => {
+        const slot = parkingState?.slots.find((item) => item.id === slotId);
+        if (!slot?.available) return;
+        selectedSlot = slot;
+        renderParking();
+    };
+
+    const registerParking = async (form) => {
+        if (!selectedSlot) {
+            showAlert('Hãy chọn một chỗ trống trên lưới.', false);
+            return;
+        }
+        if (!form.reportValidity()) return;
+        const button = el('rpParkingSubmit');
+        button.disabled = true;
+        try {
+            const result = await api('/api/cu-dan/gui-xe', {
+                method: 'POST',
+                body: {
+                    vehicleTypeId: Number(form.elements.namedItem('vehicleTypeId').value) || null,
+                    plate: form.elements.namedItem('plate').value.trim() || null,
+                    slotId: selectedSlot.id
+                }
+            });
+            if (result.status === 401) return;
+            if (!result.ok) {
+                showAlert(result.data?.message || 'Không đăng ký được gửi xe.', false);
+                return;
+            }
+            form.reset();
+            showAlert(`Đã đăng ký gửi xe tại chỗ ${result.data.slotCode}.`, true);
+            await loadParking();
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    const cancelVehicleRegistration = async (vehicleId) => {
+        if (!window.confirm('Hủy gửi xe này và nhả chỗ đỗ?')) return;
+        const result = await api(`/api/cu-dan/gui-xe/${vehicleId}`, { method: 'DELETE' });
+        if (result.status === 401) return;
+        if (!result.ok) {
+            showAlert(result.data?.message || 'Không hủy được gửi xe.', false);
+            return;
+        }
+        showAlert('Đã hủy gửi xe và nhả chỗ đỗ.', true);
+        await loadParking();
     };
 
     const onSubmit = async (event) => {
+        if (event.target.id === 'rpParkingForm') {
+            event.preventDefault();
+            await registerParking(event.target);
+            return;
+        }
         if (event.target.dataset?.qrForm && event.target.closest('#rpTabDues')) {
             event.preventDefault();
             await createIntent(event.target);
@@ -551,7 +958,22 @@
             return;
         }
         const goto = event.target.closest?.('[data-rp-goto]');
-        if (goto) switchTab(goto.dataset.rpGoto);
+        if (goto) {
+            switchTab(goto.dataset.rpGoto);
+            return;
+        }
+        const slot = event.target.closest?.('[data-slot-id]');
+        if (slot && el('rpTabParking')?.contains(slot)) {
+            selectParkingSlot(Number(slot.dataset.slotId));
+            return;
+        }
+        const cancelVehicle = event.target.closest?.('[data-cancel-vehicle]');
+        if (cancelVehicle && el('rpTabParking')?.contains(cancelVehicle)) {
+            void cancelVehicleRegistration(Number(cancelVehicle.dataset.cancelVehicle));
+            return;
+        }
+        const documentLink = event.target.closest?.('[data-doc-url]');
+        if (documentLink && root()) void downloadDocument(documentLink);
     });
     document.addEventListener('submit', onSubmit);
     document.addEventListener('change', (event) => {
@@ -624,12 +1046,16 @@
 
     const load = () => {
         if (!root()) return;
+        documentsRequest = null;
         syncClaimMode();
+        loadHome();
         loadHousehold();
         loadClaims();
         loadDues();
         loadPayments();
         loadServices();
+        loadParking();
+        loadHomeComplaints();
     };
     load();
     if (window.Blazor?.addEventListener) window.Blazor.addEventListener('enhancedload', load);

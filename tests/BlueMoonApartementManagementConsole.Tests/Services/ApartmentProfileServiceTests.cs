@@ -3,6 +3,7 @@ using BlueMoonApartementManagementConsole.Models.Entities;
 using BlueMoonApartementManagementConsole.Repositories;
 using BlueMoonApartementManagementConsole.Services;
 using BlueMoonApartementManagementConsole.Tests.Fakes;
+using Microsoft.Extensions.Time.Testing;
 
 namespace BlueMoonApartementManagementConsole.Tests.Services;
 
@@ -10,10 +11,11 @@ public sealed class ApartmentProfileServiceTests
 {
     private readonly FakeApartmentProfileRepository _repository = new();
     private readonly FakeAuditService _audit = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 23, 8, 0, 0, TimeSpan.Zero));
     private readonly ApartmentProfileService _service;
 
     public ApartmentProfileServiceTests() =>
-        _service = new ApartmentProfileService(_repository, _audit);
+        _service = new ApartmentProfileService(_repository, _audit, _clock);
 
     [Fact]
     public async Task CreateApartment_NormalizesUniqueCode_AndWritesAudit()
@@ -78,6 +80,33 @@ public sealed class ApartmentProfileServiceTests
         Assert.Equal(ProfileStatus.Invalid, result.Status);
         Assert.Contains("chủ hộ", result.Message);
         Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task CreateHousehold_SavesResidentContact()
+    {
+        var apartment = _repository.SeedApartment("A-101");
+        var registeredAt = DateTimeOffset.Parse("2026-11-08T00:00:00+00:00");
+
+        var result = await _service.CreateHouseholdAsync(
+            1, "admin", apartment.Id, new CreateHouseholdRequest
+            {
+                HouseholdNumber = "HK-1",
+                HouseNumber = "A-101",
+                RegisteredAt = registeredAt,
+                Residents =
+                [
+                    Resident("Nguyen Van An", registeredAt) with
+                    {
+                        PhoneNumber = "0901234567",
+                        Email = "an@example.com"
+                    }
+                ]
+            });
+
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        Assert.Equal("0901234567", result.Data!.Residents[0].PhoneNumber);
+        Assert.Equal("an@example.com", result.Data.Residents[0].Email);
     }
 
     [Fact]
@@ -237,6 +266,130 @@ public sealed class ApartmentProfileServiceTests
         Assert.Empty(_audit.Entries);
     }
 
+    [Fact]
+    public async Task AddOwnership_IsIndependentOfHousehold_AndWritesAudit()
+    {
+        var apartment = _repository.SeedApartment("A-201");
+        var household = _repository.SeedHousehold(apartment.Id, "HK-20");
+        var resident = _repository.SeedResident(household, "Nguyen Van Chu", "020");
+        var ownedApartment = _repository.SeedApartment("A-202");
+
+        // Nhân khẩu đang ở hộ của A-201 nhưng có thể sở hữu A-202.
+        var result = await _service.AddOwnershipAsync(1, "admin", ownedApartment.Id,
+            new CreateApartmentOwnershipRequest
+            {
+                ResidentId = resident.Id,
+                Role = ApartmentOwnershipRole.ChuSoHuu,
+                FromDate = new DateOnly(2026, 1, 1)
+            });
+
+        Assert.Equal(ProfileStatus.Success, result.Status);
+        Assert.Equal("Nguyen Van Chu", result.Data!.ResidentName);
+        Assert.Null(result.Data.ToDate);
+        Assert.Equal(AuditAction.CreateApartmentOwnership, Assert.Single(_audit.Entries).Action);
+        Assert.Single(await _service.GetOwnershipsAsync(ownedApartment.Id));
+        Assert.Empty(await _service.GetOwnershipsAsync(apartment.Id));
+    }
+
+    [Fact]
+    public async Task AddOwnership_RejectsDuplicateActiveOwnership()
+    {
+        var apartment = _repository.SeedApartment("A-203");
+        var household = _repository.SeedHousehold(apartment.Id, "HK-21");
+        var resident = _repository.SeedResident(household, "Tran Van Trung", "021");
+        var request = new CreateApartmentOwnershipRequest
+        {
+            ResidentId = resident.Id,
+            Role = ApartmentOwnershipRole.ChuSoHuu,
+            FromDate = new DateOnly(2026, 2, 1)
+        };
+
+        Assert.Equal(ProfileStatus.Success,
+            (await _service.AddOwnershipAsync(1, "admin", apartment.Id, request)).Status);
+        var duplicate = await _service.AddOwnershipAsync(1, "admin", apartment.Id, request);
+
+        Assert.Equal(ProfileStatus.Conflict, duplicate.Status);
+        Assert.Single(await _service.GetOwnershipsAsync(apartment.Id));
+        Assert.Single(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task AddOwnership_ReturnsNotFound_WhenApartmentMissing()
+    {
+        var result = await _service.AddOwnershipAsync(1, "admin", 999,
+            new CreateApartmentOwnershipRequest
+            {
+                ResidentId = 1,
+                Role = ApartmentOwnershipRole.ChuSoHuu,
+                FromDate = new DateOnly(2026, 1, 1)
+            });
+
+        Assert.Equal(ProfileStatus.NotFound, result.Status);
+    }
+
+    [Fact]
+    public async Task AddOwnership_RejectsUnknownResident()
+    {
+        var apartment = _repository.SeedApartment("A-204");
+
+        var result = await _service.AddOwnershipAsync(1, "admin", apartment.Id,
+            new CreateApartmentOwnershipRequest
+            {
+                ResidentId = 999,
+                Role = ApartmentOwnershipRole.NguoiThue,
+                FromDate = new DateOnly(2026, 1, 1)
+            });
+
+        Assert.Equal(ProfileStatus.Invalid, result.Status);
+        Assert.Contains("Nhân khẩu", result.Message);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task EndOwnership_SetsToDate_AndWritesAudit_Once()
+    {
+        var apartment = _repository.SeedApartment("A-205");
+        var household = _repository.SeedHousehold(apartment.Id, "HK-22");
+        var resident = _repository.SeedResident(household, "Le Thi Ket", "022");
+        var created = await _service.AddOwnershipAsync(1, "admin", apartment.Id,
+            new CreateApartmentOwnershipRequest
+            {
+                ResidentId = resident.Id,
+                Role = ApartmentOwnershipRole.NguoiThue,
+                FromDate = new DateOnly(2026, 1, 1)
+            });
+
+        var ended = await _service.EndOwnershipAsync(1, "admin", apartment.Id, created.Data!.Id);
+
+        Assert.Equal(ProfileStatus.Success, ended.Status);
+        // Đồng hồ giả là 23/12/2026 (UTC)
+        Assert.Equal(new DateOnly(2026, 12, 23), ended.Data!.ToDate);
+        Assert.Equal(AuditAction.EndApartmentOwnership, _audit.Entries[^1].Action);
+
+        var again = await _service.EndOwnershipAsync(1, "admin", apartment.Id, created.Data.Id);
+        Assert.Equal(ProfileStatus.Conflict, again.Status);
+    }
+
+    [Fact]
+    public async Task EndOwnership_StartedToday_UsesFromDateAsEndDate()
+    {
+        var apartment = _repository.SeedApartment("A-206");
+        var household = _repository.SeedHousehold(apartment.Id, "HK-23");
+        var resident = _repository.SeedResident(household, "Pham Van Hom Nay", "023");
+        var created = await _service.AddOwnershipAsync(1, "admin", apartment.Id,
+            new CreateApartmentOwnershipRequest
+            {
+                ResidentId = resident.Id,
+                Role = ApartmentOwnershipRole.ChuSoHuu,
+                FromDate = new DateOnly(2026, 12, 23)
+            });
+
+        var ended = await _service.EndOwnershipAsync(1, "admin", apartment.Id, created.Data!.Id);
+
+        Assert.Equal(ProfileStatus.Success, ended.Status);
+        Assert.Equal(new DateOnly(2026, 12, 23), ended.Data!.ToDate);
+    }
+
     private static CreateApartmentRequest ApartmentRequest(string code, ApartmentType type = ApartmentType.CanHo) => new()
     {
         Code = code,
@@ -272,9 +425,11 @@ public sealed class ApartmentProfileServiceTests
         private readonly List<BuildingEntity> _buildings = [new BuildingEntity { Id = 1, Name = "A" }];
         private readonly List<ApartmentEntity> _apartments = [];
         private readonly List<HouseholdEntity> _households = [];
+        private readonly List<ApartmentOwnershipEntity> _ownerships = [];
         private int _nextApartmentId = 1;
         private int _nextHouseholdId = 1;
         private int _nextResidentId = 1;
+        private int _nextOwnershipId = 1;
 
         public Task<List<ApartmentEntity>> GetApartmentsAsync(CancellationToken ct = default) =>
             Task.FromResult(_apartments);
@@ -323,6 +478,31 @@ public sealed class ApartmentProfileServiceTests
             foreach (var resident in household.Residents)
                 resident.Id = _nextResidentId++;
             _households.Add(household);
+            return Task.CompletedTask;
+        }
+
+        public Task<List<ApartmentOwnershipEntity>> GetOwnershipsAsync(int apartmentId, CancellationToken ct = default) =>
+            Task.FromResult(_ownerships.Where(o => o.ApartmentId == apartmentId)
+                .OrderBy(o => o.ToDate == null ? 0 : 1)
+                .ThenByDescending(o => o.FromDate)
+                .ToList());
+
+        public Task<ApartmentOwnershipEntity?> GetOwnershipByIdAsync(
+            int apartmentId, int ownershipId, CancellationToken ct = default) =>
+            Task.FromResult(_ownerships.SingleOrDefault(o =>
+                o.Id == ownershipId && o.ApartmentId == apartmentId));
+
+        public Task<ResidentEntity?> GetResidentByIdAsync(int residentId, CancellationToken ct = default) =>
+            Task.FromResult(_households.SelectMany(h => h.Residents).SingleOrDefault(r => r.Id == residentId));
+
+        public Task<bool> ActiveOwnershipExistsAsync(int apartmentId, int residentId, CancellationToken ct = default) =>
+            Task.FromResult(_ownerships.Any(o =>
+                o.ApartmentId == apartmentId && o.ResidentId == residentId && o.ToDate == null));
+
+        public Task AddOwnershipAsync(ApartmentOwnershipEntity ownership, CancellationToken ct = default)
+        {
+            ownership.Id = _nextOwnershipId++;
+            _ownerships.Add(ownership);
             return Task.CompletedTask;
         }
 

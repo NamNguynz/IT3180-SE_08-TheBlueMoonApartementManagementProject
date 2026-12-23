@@ -47,6 +47,7 @@ namespace BlueMoonApartementManagementConsole.Services;
 public sealed class BillingPeriodService(
     IBillingPeriodRepository repo,
     IAuditService audit,
+    INotificationPublisher notifications,
     TimeProvider clock,
     IOptions<FeatureOptions>? features = null) : IBillingPeriodService
 {
@@ -239,6 +240,14 @@ public sealed class BillingPeriodService(
                   $"{typedItemCount} khoản giá theo loại, {householdCount} hộ, " +
                   $"tổng phải thu {total:N0} đ", ct);
 
+        // Thông báo cho từng hộ có dòng phải thu mới trong kỳ (một lần lưu cho cả đợt)
+        await notifications.NotifyHouseholdsAsync(
+            receivables.Select(r => r.HouseholdId).Distinct().ToList(),
+            BillingPeriodLabels.Name(kind, period.Year, period.Month),
+            $"Hộ của bạn có khoản phải nộp trong {BillingPeriodLabels.Phrase(kind, period.Year, period.Month)}. " +
+            "Xem chi tiết ở mục Công nợ trên cổng cư dân.",
+            actorId, ct);
+
         var response = (await GetByIdAsync(period.Id, ct))!;
         List<string> warnings;
         if (kind == BillingPeriodKind.ThuHo)
@@ -334,6 +343,13 @@ public sealed class BillingPeriodService(
         await audit.LogAsync(AuditAction.SupplementBillingPeriod, actorName, actorId, period.Id.ToString(),
             $"Bổ sung hộ nhập chỉ số muộn vào {BillingPeriodLabels.Phrase(period.Kind, period.Year, period.Month)}: " +
             $"{added.Select(r => r.HouseholdId).Distinct().Count()} hộ, {added.Count} dòng, tổng {added.Sum(r => r.Amount):N0} đ", ct);
+
+        await notifications.NotifyHouseholdsAsync(
+            added.Select(r => r.HouseholdId).Distinct().ToList(),
+            BillingPeriodLabels.Name(period.Kind, period.Year, period.Month),
+            $"Hộ của bạn được bổ sung khoản phải nộp trong {BillingPeriodLabels.Phrase(period.Kind, period.Year, period.Month)}. " +
+            "Xem chi tiết ở mục Công nợ trên cổng cư dân.",
+            actorId, ct);
 
         return new(FeeItemStatus.Success, await GetByIdAsync(period.Id, ct));
     }
@@ -614,15 +630,13 @@ public sealed class BillingPeriodService(
         method.Mode == RateMode.Chung ? method.Common!.EffectiveFrom : method.ByType[apartmentType].EffectiveFrom;
 
     /// <summary>
-    /// Khoản thu đúng nhóm của loại kỳ: khoản thu hộ chỉ vào kỳ thu hộ, khoản bắt buộc chỉ vào kỳ phí chung cư;
-    /// khoản tự nguyện thu theo đợt riêng, bảo trì riêng chưa khả dụng.
+    /// Khoản thu đúng nhóm của loại kỳ: khoản thu hộ chỉ vào kỳ thu hộ, khoản bắt buộc và bảo trì riêng vào kỳ phí chung cư;
+    /// khoản tự nguyện thu theo đợt riêng.
     /// </summary>
     private static string? ValidateFeeItem(FeeItemEntity feeItem, BillingPeriodKind kind) => feeItem switch
     {
         { FeeType: FeeType.TuNguyen } =>
             $"Khoản thu {feeItem.Code} là đóng góp tự nguyện, thu theo đợt riêng, không đưa vào kỳ thu.",
-        { FeeType: FeeType.BaoTriRieng } =>
-            $"Khoản thu {feeItem.Code} (bảo trì riêng) chưa khả dụng.",
         { FeeType: FeeType.ThuHo } when kind != BillingPeriodKind.ThuHo =>
             $"Khoản thu {feeItem.Code} là khoản thu hộ, chỉ lập được ở kỳ thu hộ (chọn loại kỳ Thu hộ).",
         { FeeType: not FeeType.ThuHo } when kind == BillingPeriodKind.ThuHo =>

@@ -623,3 +623,47 @@
         padding: 16px;
     }
 }
+
+/* Tab Sở hữu: danh sách chủ sở hữu/người thuê của căn hộ */
+.ownership-list {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.ownership-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card);
+}
+
+.ownership-card.is-ended {
+    opacity: .65;
+}
+
+.ownership-card-info {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+.ownership-card-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ownership-card-meta {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.ap-ownership-tab .ap-form {
+    margin-top: 8px;
+}

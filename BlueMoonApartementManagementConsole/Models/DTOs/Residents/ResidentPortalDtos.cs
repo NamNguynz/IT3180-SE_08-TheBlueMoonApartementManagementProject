@@ -11,6 +11,25 @@ public sealed record ResidentHouseholdResponse(
     string BuildingName,
     IReadOnlyList<ResidentMemberResponse> Members);
 
+/// <summary>
+/// Căn hộ gắn với tài khoản cư dân: đang ở (theo hộ khẩu) và/hoặc có quyền sở hữu/thuê.
+/// Một người có thể ở hộ này và sở hữu nhiều căn khác; cùng một căn thì gộp thành một dòng.
+/// </summary>
+public sealed record ResidentHomeApartmentResponse(
+    int ApartmentId,
+    string Code,
+    string BuildingName,
+    int Floor,
+    decimal Area,
+    ApartmentStatus Status,
+    bool IsResiding,
+    ApartmentOwnershipRole? OwnershipRole);
+
+/// <summary>Trang chủ cư dân: lời chào theo nhân khẩu gắn tài khoản và các căn hộ liên quan.</summary>
+public sealed record ResidentHomeResponse(
+    string FullName,
+    IReadOnlyList<ResidentHomeApartmentResponse> Apartments);
+
 /// <summary>Một thành viên trong hộ, đã che dữ liệu cá nhân nhạy cảm.</summary>
 public sealed record ResidentMemberResponse(
     int Id,

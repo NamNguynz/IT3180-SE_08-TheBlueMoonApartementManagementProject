@@ -1,0 +1,116 @@
+@page "/chung-tu"
+@attribute [Authorize(Policy = "TaiChinh")]
+@layout DashboardLayout
+
+@using Microsoft.AspNetCore.Authorization
+@using BlueMoonApartementManagementConsole.Models
+
+<PageTitle>Chứng từ thu phí - Bluemoon</PageTitle>
+
+@* Dùng chung bảng, thẻ tổng với trang Ghi nhận thu tiền (class .payments, .pm-*) *@
+<HeadContent>
+    <link rel="stylesheet" href="css/payments.css?v=4" />
+</HeadContent>
+
+@* PBI-021: xử lý ở wwwroot/js/fee-documents.js, gọi api/chung-tu. Số liệu ở FeeDocumentService, mẫu PDF ở FeeDocumentPdf. *@
+<section id="feeDocuments" class="page payments fee-documents">
+    <div class="page-head">
+        <h1>Chứng từ thu phí</h1>
+        <p class="muted">
+            Xuất giấy báo phí (theo hộ và kỳ thu) và biên nhận (theo lần nộp) dạng PDF, gửi giấy báo lên cổng cư dân.
+            Đây là chứng từ nội bộ, không phải hóa đơn điện tử.
+        </p>
+    </div>
+
+    <div id="fdAlert" class="alert" role="alert" aria-live="polite" hidden></div>
+
+    <div class="filter-bar">
+        <label>Kỳ thu
+            <select id="fdPeriod" aria-label="Kỳ thu"></select>
+        </label>
+        <div class="filter-actions">
+            <button type="button" class="btn-secondary" data-action="download-all" disabled>Tải giấy báo cả kỳ (PDF)</button>
+            <button type="button" class="btn-approve" data-action="send" disabled>Gửi giấy báo lên cổng cư dân</button>
+            <button type="button" class="btn-link" data-action="einvoice"
+                    data-message="@FeeDocumentLabels.EInvoiceUnavailable">Xuất hóa đơn điện tử</button>
+        </div>
+    </div>
+
+    <p id="fdNoPeriod" class="empty-state" hidden>Chưa có kỳ thu nào. Lập kỳ thu ở trang Kỳ thu trước.</p>
+
+    <div id="fdPeriodView" hidden>
+        <div class="pm-summary">
+            <div class="card-box"><span class="muted small">Số hộ phải nộp</span><strong id="fdHouseholdCount"></strong></div>
+            <div class="card-box"><span class="muted small">Đã gửi giấy báo</span><strong id="fdSentCount"></strong></div>
+            <div class="card-box"><span class="muted small">Biên nhận trong kỳ</span><strong id="fdReceiptCount"></strong></div>
+        </div>
+
+        <section class="card-box">
+            <h2>Giấy báo phí theo hộ</h2>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Căn hộ</th>
+                            <th>Tòa</th>
+                            <th>Số hộ khẩu</th>
+                            <th class="num">Phải nộp (đ)</th>
+                            <th class="num">Đã nộp (đ)</th>
+                            <th class="num">Còn thiếu (đ)</th>
+                            <th>Trạng thái</th>
+                            <th>Gửi lên cổng</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="fdHouseholds"></tbody>
+                </table>
+                <p id="fdHouseholdsEmpty" class="empty-state" hidden>Kỳ thu chưa có hộ nào phải nộp.</p>
+            </div>
+            <nav id="fdHouseholdsPager" class="pager" aria-label="Phân trang hộ của kỳ" hidden>
+                <button type="button" id="fdHouseholdsPrev" class="btn-link" data-fd-page="households" data-step="-1">← Trước</button>
+                <span id="fdHouseholdsPageInfo"></span>
+                <button type="button" id="fdHouseholdsNext" class="btn-link" data-fd-page="households" data-step="1">Sau →</button>
+            </nav>
+        </section>
+
+        <section class="card-box">
+            <h2>Biên nhận của kỳ</h2>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Số biên nhận</th>
+                            <th>Căn hộ</th>
+                            <th>Số hộ khẩu</th>
+                            <th class="num">Số tiền (đ)</th>
+                            <th>Ngày nộp</th>
+                            <th>Phương thức</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="fdReceipts"></tbody>
+                </table>
+                <p id="fdReceiptsEmpty" class="empty-state" hidden>Kỳ thu chưa có lần nộp nào.</p>
+            </div>
+            <nav id="fdReceiptsPager" class="pager" aria-label="Phân trang biên nhận của kỳ" hidden>
+                <button type="button" id="fdReceiptsPrev" class="btn-link" data-fd-page="receipts" data-step="-1">← Trước</button>
+                <span id="fdReceiptsPageInfo"></span>
+                <button type="button" id="fdReceiptsNext" class="btn-link" data-fd-page="receipts" data-step="1">Sau →</button>
+            </nav>
+        </section>
+    </div>
+
+    @* Nhãn lấy từ PaymentLabels; fee-documents.js đọc nhãn từ các option này, không tự viết lại *@
+    <datalist id="fdMethodLabels">
+        @foreach (var (method, label) in PaymentLabels.Methods)
+        {
+            <option value="@method">@label</option>
+        }
+    </datalist>
+    <datalist id="fdStatusLabels">
+        @foreach (var (status, label) in PaymentLabels.Statuses)
+        {
+            <option value="@status">@label</option>
+        }
+    </datalist>
+</section>
