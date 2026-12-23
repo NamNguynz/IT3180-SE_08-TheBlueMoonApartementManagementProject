@@ -4,6 +4,7 @@ using BlueMoonApartementManagementConsole.Models.Entities;
 using BlueMoonApartementManagementConsole.Repositories;
 using BlueMoonApartementManagementConsole.Services;
 using BlueMoonApartementManagementConsole.Tests.Fakes;
+using ClosedXML.Excel;
 using Microsoft.Extensions.Time.Testing;
 
 namespace BlueMoonApartementManagementConsole.Tests.Services;
@@ -104,6 +105,36 @@ public class MaintenanceServiceTests
 
         Assert.Equal(ProfileStatus.Invalid, result.Status);
         Assert.Empty(_repo.Expenses);
+    }
+
+    [Fact]
+    public async Task ExportExcel_ContainsFundAndExpenseSheets()
+    {
+        _repo.Receivables.Add(new(1, 1, 1, 1, 100_000m));
+        _repo.Due.Add(new(1, 1, 100_000m));
+        _repo.Paid.Add(new(1, 1, 100_000m));
+        _repo.Expenses.Add(new MaintenanceExpenseEntity
+        {
+            Id = 1, BuildingId = 1, Amount = 30_000m, SpentAt = new DateOnly(2026, 12, 20),
+            Description = "Sửa mái", VendorName = "Công ty X",
+            RecordedBy = new AppUserEntity { Username = "admin" }
+        });
+
+        var bytes = await _service.ExportExcelAsync();
+
+        using var stream = new MemoryStream(bytes);
+        using var workbook = new XLWorkbook(stream);
+
+        var fund = workbook.Worksheet("Quỹ bảo trì");
+        Assert.Equal("Quỹ", fund.Cell(1, 1).GetString());
+        Assert.Equal("Tòa A", fund.Cell(2, 1).GetString());
+        Assert.Equal(100_000m, fund.Cell(2, 2).GetValue<decimal>());
+        Assert.Equal(70_000m, fund.Cell(2, 5).GetValue<decimal>()); // tồn quỹ
+
+        var expenseSheet = workbook.Worksheet("Chi bảo trì");
+        Assert.Equal("Ngày chi", expenseSheet.Cell(1, 1).GetString());
+        Assert.Equal("Sửa mái", expenseSheet.Cell(2, 4).GetString());
+        Assert.Equal(30_000m, expenseSheet.Cell(2, 3).GetValue<decimal>());
     }
 
     private sealed class FakeMaintenanceRepository : IMaintenanceRepository
