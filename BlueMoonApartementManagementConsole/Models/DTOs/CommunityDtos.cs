@@ -83,17 +83,13 @@ public sealed record FacilityItemSaveRequest(
     FacilityStatus Status,
     [param: StringLength(1000)] string? Note);
 
-public sealed record MaintenanceTaskSaveRequest(
-    MaintenanceStatus Status,
-    [param: StringLength(100)] string? Assignee,
-    [param: StringLength(2000)] string? Note);
-
-public sealed record MaintenanceTaskResponse(
+public sealed record FacilityMaintenanceHistoryResponse(
     int Id,
-    MaintenanceStatus Status,
-    string? Assignee,
+    FacilityStatus? FromStatus,
+    FacilityStatus ToStatus,
     string? Note,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset ChangedAt,
+    string ChangedBy);
 
 public sealed record FacilityItemResponse(
     int Id,
@@ -101,7 +97,8 @@ public sealed record FacilityItemResponse(
     string Name,
     FacilityStatus Status,
     string? Note,
-    IReadOnlyList<MaintenanceTaskResponse> MaintenanceTasks);
+    DateTimeOffset DeclaredAt,
+    IReadOnlyList<FacilityMaintenanceHistoryResponse> MaintenanceHistories);
 
 public enum CommunityResultStatus
 {

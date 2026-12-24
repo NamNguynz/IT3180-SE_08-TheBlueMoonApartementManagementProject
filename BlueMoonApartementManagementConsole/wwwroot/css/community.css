@@ -48,16 +48,6 @@
     min-width: 8rem;
 }
 
-.community-task-form {
-    display: grid;
-    min-width: 16rem;
-    gap: .45rem;
-}
-
-.community-task-form textarea {
-    min-height: 3.5rem;
-}
-
 .community-chart-list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));

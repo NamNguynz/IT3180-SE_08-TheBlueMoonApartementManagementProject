@@ -120,19 +120,13 @@ public sealed class CommunityController(ICommunityService community) : Controlle
     [Authorize(Policy = "QuanTriHeThong")]
     public async Task<IActionResult> CreateFacilityItem(
         [FromBody] FacilityItemSaveRequest request, CancellationToken ct) =>
-        ToActionResult(await community.SaveFacilityItemAsync(0, request, ct));
+        ToActionResult(await community.SaveFacilityItemAsync(ActorId, 0, request, ct));
 
     [HttpPut("co-so-vat-chat/{itemId:int}")]
     [Authorize(Policy = "QuanTriHeThong")]
     public async Task<IActionResult> UpdateFacilityItem(
         int itemId, [FromBody] FacilityItemSaveRequest request, CancellationToken ct) =>
-        ToActionResult(await community.SaveFacilityItemAsync(itemId, request, ct));
-
-    [HttpPost("co-so-vat-chat/{itemId:int}/bao-tri")]
-    [Authorize(Policy = "QuanTriHeThong")]
-    public async Task<IActionResult> CreateMaintenanceTask(
-        int itemId, [FromBody] MaintenanceTaskSaveRequest request, CancellationToken ct) =>
-        ToActionResult(await community.SaveMaintenanceTaskAsync(itemId, request, ct));
+        ToActionResult(await community.SaveFacilityItemAsync(ActorId, itemId, request, ct));
 
     private IActionResult ToActionResult<T>(CommunityResult<T> result) =>
         result.Status switch

@@ -43,7 +43,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
     public DbSet<VoteOptionEntity> VoteOptions => Set<VoteOptionEntity>();
     public DbSet<BallotEntity> Ballots => Set<BallotEntity>();
     public DbSet<FacilityItemEntity> FacilityItems => Set<FacilityItemEntity>();
-    public DbSet<MaintenanceTaskEntity> MaintenanceTasks => Set<MaintenanceTaskEntity>();
+    public DbSet<FacilityMaintenanceHistoryEntity> FacilityMaintenanceHistories => Set<FacilityMaintenanceHistoryEntity>();
     public DbSet<ContributionCampaignEntity> ContributionCampaigns => Set<ContributionCampaignEntity>();
     public DbSet<ContributionEntity> Contributions => Set<ContributionEntity>();
     public DbSet<PaymentIntentEntity> PaymentIntents => Set<PaymentIntentEntity>();
@@ -934,20 +934,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IPersonalDataE
                 e.Property(i => i.Name).HasMaxLength(150).IsRequired();
                 e.Property(i => i.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
                 e.Property(i => i.Note).HasMaxLength(1000);
+                e.Property(i => i.DeclaredAt).IsRequired();
                 e.HasIndex(i => i.Code).IsUnique();
+                e.HasOne(i => i.CreatedBy).WithMany()
+                 .HasForeignKey(i => i.CreatedById).OnDelete(DeleteBehavior.Restrict);
             });
 
-            modelBuilder.Entity<MaintenanceTaskEntity>(e =>
+            modelBuilder.Entity<FacilityMaintenanceHistoryEntity>(e =>
             {
-                e.ToTable("maintenance_tasks");
-                e.HasKey(t => t.Id);
-                e.Property(t => t.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
-                e.Property(t => t.Assignee).HasMaxLength(100);
-                e.Property(t => t.Note).HasMaxLength(2000);
-                e.Property(t => t.UpdatedAt).IsRequired();
-                e.HasIndex(t => new { t.ItemId, t.UpdatedAt });
-                e.HasOne(t => t.Item).WithMany(i => i.MaintenanceTasks).HasForeignKey(t => t.ItemId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                e.ToTable("facility_maintenance_histories");
+                e.HasKey(h => h.Id);
+                e.Property(h => h.FromStatus).HasConversion<string>().HasMaxLength(30);
+                e.Property(h => h.ToStatus).HasConversion<string>().HasMaxLength(30).IsRequired();
+                e.Property(h => h.Note).HasMaxLength(1000);
+                e.Property(h => h.ChangedAt).IsRequired();
+                e.HasIndex(h => new { h.ItemId, h.ChangedAt });
+                e.HasOne(h => h.Item).WithMany(i => i.MaintenanceHistories).HasForeignKey(h => h.ItemId)
+                 .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(h => h.ChangedBy).WithMany()
+                 .HasForeignKey(h => h.ChangedById).OnDelete(DeleteBehavior.Restrict);
             });
             e.HasKey(r => r.Id);
             e.Property(r => r.Remaining).HasPrecision(18, 2);

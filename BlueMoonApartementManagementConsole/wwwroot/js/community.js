@@ -21,6 +21,9 @@
     const dateTime = (value) => value
         ? new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
         : '—';
+    const facilityDateTime = (value) => value
+        ? new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'medium' })
+        : '—';
     const enumText = (value, labels) => labels[value] || value || '—';
 
     const noticeAudience = {
@@ -40,13 +43,6 @@
         UnderMaintenance: 'Đang bảo trì',
         OutOfService: 'Ngừng sử dụng'
     };
-    const taskStatus = {
-        Open: 'Mới mở',
-        InProgress: 'Đang xử lý',
-        Completed: 'Hoàn thành',
-        Cancelled: 'Đã hủy'
-    };
-
     const showMessage = (message, success) => {
         const box = byId('community-message') || byId('rpAlert');
         if (!box) return;
@@ -379,42 +375,25 @@
         const items = result.data || [];
         body.replaceChildren(...items.map((item) => {
             const row = document.createElement('tr');
-            row.append(cell(item.code), cell(item.name), cell(facilityStatus[item.status] || item.status), cell(item.note));
-            const taskCell = document.createElement('td');
-            const taskList = document.createElement('ul');
-            (item.maintenanceTasks || []).forEach((task) => {
+            row.append(
+                cell(item.code),
+                cell(item.name),
+                cell(facilityStatus[item.status] || item.status),
+                cell(facilityDateTime(item.declaredAt)),
+                cell(item.note)
+            );
+            const historyCell = document.createElement('td');
+            const list = document.createElement('ul');
+            (item.maintenanceHistories || []).forEach((h) => {
                 const li = document.createElement('li');
-                li.textContent = `${taskStatus[task.status] || task.status} · ${task.assignee || 'Chưa phân công'} · ${dateTime(task.updatedAt)}${task.note ? ` · ${task.note}` : ''}`;
-                taskList.append(li);
+                const change = h.fromStatus
+                    ? `${facilityStatus[h.fromStatus] || h.fromStatus} → ${facilityStatus[h.toStatus] || h.toStatus}`
+                    : `Khai báo: ${facilityStatus[h.toStatus] || h.toStatus}`;
+                li.textContent = `${facilityDateTime(h.changedAt)} · ${change} · ${h.changedBy || '—'}${h.note ? ` · ${h.note}` : ''}`;
+                list.append(li);
             });
-            taskCell.append(taskList);
-            const form = document.createElement('form');
-            form.className = 'community-task-form';
-            form.dataset.maintenanceForm = '';
-            form.dataset.itemId = String(item.id);
-            const status = document.createElement('select');
-            status.name = 'status';
-            Object.entries(taskStatus).forEach(([value, label]) => {
-                const option = document.createElement('option');
-                option.value = value;
-                option.textContent = label;
-                status.append(option);
-            });
-            const assignee = document.createElement('input');
-            assignee.name = 'assignee';
-            assignee.maxLength = 100;
-            assignee.placeholder = 'Người phụ trách';
-            const note = document.createElement('textarea');
-            note.name = 'note';
-            note.maxLength = 2000;
-            note.placeholder = 'Ghi chú công việc';
-            const submit = document.createElement('button');
-            submit.type = 'submit';
-            submit.className = 'btn-link';
-            submit.textContent = 'Ghi nhận công việc';
-            form.append(status, assignee, note, submit);
-            taskCell.append(form);
-            row.append(taskCell);
+            historyCell.append(list);
+            row.append(historyCell);
             const actions = document.createElement('td');
             actions.append(button('Sửa', 'btn-link', 'edit-facility', item.id));
             row.append(actions);
@@ -518,24 +497,6 @@
             await loadVoteCampaigns(false);
         }
 
-        if (form.matches('[data-maintenance-form]')) {
-            event.preventDefault();
-            const itemId = form.dataset.itemId;
-            const result = await api(`${apiRoot}/co-so-vat-chat/${itemId}/bao-tri`, {
-                method: 'POST',
-                body: {
-                    status: form.elements.namedItem('status').value,
-                    assignee: form.elements.namedItem('assignee').value || null,
-                    note: form.elements.namedItem('note').value || null
-                }
-            });
-            if (!result.ok) {
-                showMessage(errorMessage(result, 'Không lưu được công việc bảo trì'), false);
-                return;
-            }
-            showMessage('Đã ghi nhận công việc bảo trì.', true);
-            await loadFacilities();
-        }
     };
 
     const resetFacilityForm = () => {

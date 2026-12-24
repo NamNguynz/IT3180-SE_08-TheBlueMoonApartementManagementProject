@@ -33,7 +33,5 @@ public interface ICommunityService
         int campaignId, CancellationToken ct = default);
     Task<IReadOnlyList<FacilityItemResponse>> GetFacilityItemsAsync(CancellationToken ct = default);
     Task<CommunityResult<FacilityItemResponse>> SaveFacilityItemAsync(
-        int itemId, FacilityItemSaveRequest request, CancellationToken ct = default);
-    Task<CommunityResult<FacilityItemResponse>> SaveMaintenanceTaskAsync(
-        int itemId, MaintenanceTaskSaveRequest request, CancellationToken ct = default);
+        int actorId, int itemId, FacilityItemSaveRequest request, CancellationToken ct = default);
 }

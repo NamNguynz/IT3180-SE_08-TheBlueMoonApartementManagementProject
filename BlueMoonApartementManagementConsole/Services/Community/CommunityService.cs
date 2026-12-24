@@ -333,7 +333,7 @@ public sealed class CommunityService(
         (await repo.GetFacilityItemsAsync(ct)).Select(Map).ToList();
 
     public async Task<CommunityResult<FacilityItemResponse>> SaveFacilityItemAsync(
-        int itemId, FacilityItemSaveRequest request, CancellationToken ct = default)
+        int actorId, int itemId, FacilityItemSaveRequest request, CancellationToken ct = default)
     {
         var code = request.Code?.Trim().ToUpperInvariant() ?? string.Empty;
         var name = request.Name?.Trim() ?? string.Empty;
@@ -342,10 +342,24 @@ public sealed class CommunityService(
         if (!Enum.IsDefined(request.Status))
             return CommunityResult<FacilityItemResponse>.Invalid("Trạng thái hạng mục không hợp lệ.");
 
+        var now = clock.GetUtcNow();
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         FacilityItemEntity item;
         if (itemId == 0)
         {
-            item = new FacilityItemEntity();
+            item = new FacilityItemEntity
+            {
+                DeclaredAt = now,
+                CreatedById = actorId
+            };
+            item.MaintenanceHistories.Add(new FacilityMaintenanceHistoryEntity
+            {
+                FromStatus = null,
+                ToStatus = request.Status,
+                Note = note is null ? "Khai báo hạng mục" : $"Khai báo hạng mục · {note}",
+                ChangedAt = now,
+                ChangedById = actorId
+            });
         }
         else
         {
@@ -353,41 +367,25 @@ public sealed class CommunityService(
             if (existing is null)
                 return CommunityResult<FacilityItemResponse>.NotFound("Không tìm thấy hạng mục CSVC.");
             item = existing;
+            if (item.Status != request.Status)
+            {
+                var oldStatus = item.Status;
+                item.MaintenanceHistories.Add(new FacilityMaintenanceHistoryEntity
+                {
+                    FromStatus = oldStatus,
+                    ToStatus = request.Status,
+                    Note = note,
+                    ChangedAt = now,
+                    ChangedById = actorId
+                });
+            }
         }
         item.Code = code;
         item.Name = name;
         item.Status = request.Status;
-        item.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        item.Note = note;
         if (!await repo.SaveFacilityItemAsync(item, ct))
             return CommunityResult<FacilityItemResponse>.Conflict("Mã hạng mục đã được sử dụng.");
-        return CommunityResult<FacilityItemResponse>.Success(Map(item));
-    }
-
-    public async Task<CommunityResult<FacilityItemResponse>> SaveMaintenanceTaskAsync(
-        int itemId, MaintenanceTaskSaveRequest request, CancellationToken ct = default)
-    {
-        if (!Enum.IsDefined(request.Status))
-            return CommunityResult<FacilityItemResponse>.Invalid("Trạng thái bảo trì không hợp lệ.");
-        var item = await repo.GetFacilityItemAsync(itemId, ct);
-        if (item is null)
-            return CommunityResult<FacilityItemResponse>.NotFound("Không tìm thấy hạng mục CSVC.");
-
-        var task = new MaintenanceTaskEntity
-        {
-            Status = request.Status,
-            Assignee = string.IsNullOrWhiteSpace(request.Assignee) ? null : request.Assignee.Trim(),
-            Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
-            UpdatedAt = clock.GetUtcNow()
-        };
-        item.MaintenanceTasks.Add(task);
-        if (request.Status == MaintenanceStatus.Open)
-            item.Status = FacilityStatus.NeedsMaintenance;
-        else if (request.Status == MaintenanceStatus.InProgress)
-            item.Status = FacilityStatus.UnderMaintenance;
-        else if (request.Status == MaintenanceStatus.Completed)
-            item.Status = FacilityStatus.Operational;
-
-        await repo.SaveChangesAsync(ct);
         return CommunityResult<FacilityItemResponse>.Success(Map(item));
     }
 
@@ -420,9 +418,10 @@ public sealed class CommunityService(
     }
 
     private static FacilityItemResponse Map(FacilityItemEntity item) =>
-        new(item.Id, item.Code, item.Name, item.Status, item.Note,
-            item.MaintenanceTasks.OrderByDescending(t => t.UpdatedAt)
-                .Select(t => new MaintenanceTaskResponse(
-                    t.Id, t.Status, t.Assignee, t.Note, t.UpdatedAt))
+        new(item.Id, item.Code, item.Name, item.Status, item.Note, item.DeclaredAt,
+            item.MaintenanceHistories.OrderBy(h => h.ChangedAt).ThenBy(h => h.Id)
+                .Select(h => new FacilityMaintenanceHistoryResponse(
+                    h.Id, h.FromStatus, h.ToStatus, h.Note, h.ChangedAt,
+                    h.ChangedBy?.Username ?? string.Empty))
                 .ToList());
 }

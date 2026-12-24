@@ -4,13 +4,13 @@
 @using Microsoft.AspNetCore.Authorization
 
 <HeadContent>
-    <link rel="stylesheet" href="css/community.css?v=3" />
+    <link rel="stylesheet" href="css/community.css?v=4" />
 </HeadContent>
 
 <section id="facility-admin-page" class="page community-page">
     <header class="page-head">
         <h1>Cơ sở vật chất và bảo trì</h1>
-        <p class="muted">Theo dõi hạng mục, tình trạng và lịch sử công việc bảo trì.</p>
+        <p class="muted">Theo dõi hạng mục, thời điểm khai báo và lịch sử đổi trạng thái bảo trì.</p>
     </header>
     <div id="community-message" class="alert" role="alert" hidden></div>
 
@@ -42,10 +42,10 @@
     </section>
 
     <section class="card-box">
-        <h2 class="card-title">Danh sách hạng mục và công việc</h2>
+        <h2 class="card-title">Danh sách hạng mục và lịch sử bảo trì</h2>
         <div class="fee-table-scroll">
             <table class="data-table">
-                <thead><tr><th>Mã</th><th>Hạng mục</th><th>Tình trạng</th><th>Ghi chú</th><th>Công việc bảo trì</th><th></th></tr></thead>
+                <thead><tr><th>Mã</th><th>Hạng mục</th><th>Tình trạng</th><th>Khai báo lúc</th><th>Ghi chú</th><th>Lịch sử bảo trì</th><th></th></tr></thead>
                 <tbody id="admin-facility-rows"></tbody>
             </table>
         </div>

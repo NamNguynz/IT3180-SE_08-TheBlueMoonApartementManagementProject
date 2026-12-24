@@ -157,12 +157,12 @@ public sealed class CommunityRepository(AppDbContext db) : ICommunityRepository
 
     public Task<List<FacilityItemEntity>> GetFacilityItemsAsync(CancellationToken ct = default) =>
         db.FacilityItems.AsNoTracking()
-            .Include(i => i.MaintenanceTasks)
+            .Include(i => i.MaintenanceHistories).ThenInclude(h => h.ChangedBy)
             .OrderBy(i => i.Code)
             .ToListAsync(ct);
 
     public Task<FacilityItemEntity?> GetFacilityItemAsync(int itemId, CancellationToken ct = default) =>
-        db.FacilityItems.Include(i => i.MaintenanceTasks)
+        db.FacilityItems.Include(i => i.MaintenanceHistories).ThenInclude(h => h.ChangedBy)
             .FirstOrDefaultAsync(i => i.Id == itemId, ct);
 
     public async Task<bool> SaveFacilityItemAsync(FacilityItemEntity item, CancellationToken ct = default)

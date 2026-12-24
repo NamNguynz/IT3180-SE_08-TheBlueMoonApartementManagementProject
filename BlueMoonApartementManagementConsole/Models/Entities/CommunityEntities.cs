@@ -26,14 +26,6 @@ public enum FacilityStatus
     OutOfService
 }
 
-public enum MaintenanceStatus
-{
-    Open,
-    InProgress,
-    Completed,
-    Cancelled
-}
-
 public sealed class NotificationEntity
 {
     public int Id { get; set; }
@@ -120,16 +112,27 @@ public sealed class FacilityItemEntity
     public string Name { get; set; } = string.Empty;
     public FacilityStatus Status { get; set; }
     public string? Note { get; set; }
-    public ICollection<MaintenanceTaskEntity> MaintenanceTasks { get; set; } = new List<MaintenanceTaskEntity>();
+
+    /// <summary>Thời điểm khai báo hạng mục.</summary>
+    public DateTimeOffset DeclaredAt { get; set; }
+
+    public int CreatedById { get; set; }
+    public AppUserEntity CreatedBy { get; set; } = null!;
+
+    public ICollection<FacilityMaintenanceHistoryEntity> MaintenanceHistories { get; set; }
+        = new List<FacilityMaintenanceHistoryEntity>();
 }
 
-public sealed class MaintenanceTaskEntity
+/// <summary>Một mốc lịch sử: khai báo hạng mục (FromStatus = null) hoặc đổi trạng thái.</summary>
+public sealed class FacilityMaintenanceHistoryEntity
 {
     public int Id { get; set; }
     public int ItemId { get; set; }
-    public MaintenanceStatus Status { get; set; }
-    public string? Assignee { get; set; }
+    public FacilityStatus? FromStatus { get; set; }
+    public FacilityStatus ToStatus { get; set; }
     public string? Note { get; set; }
-    public DateTimeOffset UpdatedAt { get; set; }
+    public DateTimeOffset ChangedAt { get; set; }
+    public int ChangedById { get; set; }
+    public AppUserEntity ChangedBy { get; set; } = null!;
     public FacilityItemEntity Item { get; set; } = null!;
 }

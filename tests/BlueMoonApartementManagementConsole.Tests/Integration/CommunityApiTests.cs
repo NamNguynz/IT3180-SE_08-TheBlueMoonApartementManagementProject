@@ -33,26 +33,33 @@ public sealed class CommunityApiTests(BlueMoonAppFactory factory) : IClassFixtur
         Assert.Contains(notifications!, n => n.Title == $"G7 {marker}");
 
         var facility = await admin.PostAsJsonAsync("/api/cong-dong/co-so-vat-chat",
-            new FacilityItemSaveRequest($"G7_{marker[..12]}", "Hạng mục kiểm tra reload.", FacilityStatus.Operational, null));
+            new FacilityItemSaveRequest($"G7_{marker[..12]}", "Hạng mục kiểm tra reload.",
+                FacilityStatus.Operational, "Khai báo mới"));
         Assert.True(facility.StatusCode == HttpStatusCode.OK,
             $"Facility create returned {(int)facility.StatusCode}: {await facility.Content.ReadAsStringAsync()}");
         var created = await facility.Content.ReadFromJsonAsync<FacilityItemResponse>(Json);
+        var first = Assert.Single(created!.MaintenanceHistories);
+        Assert.Null(first.FromStatus);
+        Assert.Equal(FacilityStatus.Operational, first.ToStatus);
+        Assert.Equal(created.DeclaredAt, first.ChangedAt);
 
-        var facilities = await admin.GetFromJsonAsync<List<FacilityItemResponse>>("/api/cong-dong/co-so-vat-chat", Json);
-        Assert.Contains(facilities!, item => item.Id == created!.Id && item.Name == "Hạng mục kiểm tra reload.");
+        var updated = await admin.PutAsJsonAsync($"/api/cong-dong/co-so-vat-chat/{created.Id}",
+            new FacilityItemSaveRequest($"G7_{marker[..12]}", "Hạng mục kiểm tra reload.",
+                FacilityStatus.NeedsMaintenance, "Cần kiểm tra thang máy"));
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
 
-        var maintenance = await admin.PostAsJsonAsync(
-            $"/api/cong-dong/co-so-vat-chat/{created!.Id}/bao-tri",
-            new MaintenanceTaskSaveRequest(MaintenanceStatus.Open, "Kỹ thuật", "Kiểm thử lưu bảo trì."),
-            Json);
-        Assert.True(maintenance.StatusCode == HttpStatusCode.OK,
-            $"Maintenance task create returned {(int)maintenance.StatusCode}: {await maintenance.Content.ReadAsStringAsync()}");
-
-        var afterMaintenance = await admin.GetFromJsonAsync<List<FacilityItemResponse>>("/api/cong-dong/co-so-vat-chat", Json);
-        var persistedFacility = Assert.Single(afterMaintenance!, item => item.Id == created.Id);
+        var afterUpdate = await admin.GetFromJsonAsync<List<FacilityItemResponse>>("/api/cong-dong/co-so-vat-chat", Json);
+        var persistedFacility = Assert.Single(afterUpdate!, item => item.Id == created.Id);
         Assert.Equal(FacilityStatus.NeedsMaintenance, persistedFacility.Status);
-        Assert.Contains(persistedFacility.MaintenanceTasks,
-            task => task.Status == MaintenanceStatus.Open && task.Note == "Kiểm thử lưu bảo trì.");
+        var history = persistedFacility.MaintenanceHistories;
+        Assert.Equal(2, history.Count);
+        Assert.Null(history[0].FromStatus);
+        Assert.Equal(FacilityStatus.Operational, history[0].ToStatus);
+        Assert.Equal(persistedFacility.DeclaredAt, history[0].ChangedAt);
+        Assert.Equal(FacilityStatus.Operational, history[1].FromStatus);
+        Assert.Equal(FacilityStatus.NeedsMaintenance, history[1].ToStatus);
+        Assert.Equal("Cần kiểm tra thang máy", history[1].Note);
+        Assert.True(history[1].ChangedAt >= history[0].ChangedAt);
     }
 
     [SkippableFact]
